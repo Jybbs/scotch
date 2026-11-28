@@ -49,7 +49,7 @@ jobs:
             tools: python rust
           - command: mise x -- uv sync
             shared-key: scotch-python
-            tools: coreutils jq python rust uv
+            tools: jq python rust uv
           - command: mise run rs:wasm
             shared-key: scotch-wasm
             tools: bun github:wasm-bindgen/wasm-bindgen lychee node rust

@@ -733,7 +733,9 @@ class Report(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         leaving out each pin it holds where it stands and each pin `coupled`
         holds together with one.
         """
-        held = frozenset().union(*(coupled(lift.name) for lift in self.rows if lift.held))
+        held = frozenset().union(
+            *(coupled(lift.name) for lift in self.rows if lift.held)
+        )
 
         return tuple(lift for lift in self.rows if lift.name not in held)
 
