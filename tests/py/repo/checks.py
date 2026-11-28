@@ -941,6 +941,24 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         param(
             ReleaseAgeCheck,
             [(
+                ".mise/tasks/gha/scoresheet",
+                '# exclude-newer = "3 days"\n',
+                '# exclude-newer = "3 days"\n'
+                '# exclude-newer-package = { sample = "2000-01-01T00:00:00Z" }\n'
+            )],
+            [
+                (
+                    ".mise/tasks/gha/scoresheet",
+                    None,
+                    "`sample` is exempt through `2000-01-01T00:00:00Z`, which a "
+                    "window has passed since"
+                )
+            ],
+            id = "release-age-script-exemption-aged"
+        ),
+        param(
+            ReleaseAgeCheck,
+            [(
                 "pyproject.toml",
                 'exclude-newer                 = "3 days"\n',
                 'exclude-newer                 = "3 days"\n'
