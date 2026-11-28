@@ -358,17 +358,15 @@ class Checkout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             if folder.is_relative_to(self.root)
             and (path := folder / ".cargo" / "config.toml").is_file()
         ]
-        aged = next((file for file in files if file.age), None)
+        aged   = next((file for file in files if file.age), None)
         pinned = next((file for file in files if file.policy), None)
 
         return CargoConfig.model_validate(
             {
                 "path": aged.path if aged else self.root / ".cargo" / "config.toml",
-                "registry" : {"global-min-publish-age": aged and aged.age},
-                "resolver" : {
-                    "incompatible-publish-age": pinned and pinned.policy
-                },
-                "policy_path": pinned and pinned.path
+                "policy_path" : pinned and pinned.path,
+                "registry"    : {"global-min-publish-age": aged and aged.age},
+                "resolver"    : {"incompatible-publish-age": pinned and pinned.policy}
             }
         )
 

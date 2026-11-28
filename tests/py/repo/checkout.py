@@ -83,6 +83,43 @@ def test_a_task_a_config_above_the_root_declares_keeps_no_source(
     ]
 
 
+def test_cargo_names_the_file_setting_the_policy_apart_from_the_one_setting_the_age(
+    sample: Sample
+):
+    """
+    Asserts that a policy set in the crate's folder while only the root sets
+    the age is named at the crate's file, and the age at the root's.
+    """
+    (sample.root / "rust" / ".cargo").mkdir()
+    (sample.root / "rust" / ".cargo" / "config.toml").write_text(
+        '[resolver]\nincompatible-publish-age = "allow"\n'
+    )
+
+    config = sample.checkout.cargo(sample.root / "rust")
+
+    assert (config.path, config.policy, config.policy_path) == (
+        sample.root / ".cargo" / "config.toml",
+        "allow",
+        sample.root / "rust" / ".cargo" / "config.toml"
+    )
+
+
+def test_cargo_reads_the_policy_from_the_deepest_file_that_sets_it(sample: Sample):
+    """
+    Asserts that a `deny` in the crate's config wins over an `allow` in the
+    config at the root.
+    """
+    (sample.root / ".cargo" / "config.toml").write_text(
+        '[resolver]\nincompatible-publish-age = "allow"\n'
+    )
+    (sample.root / "rust" / ".cargo").mkdir()
+    (sample.root / "rust" / ".cargo" / "config.toml").write_text(
+        '[resolver]\nincompatible-publish-age = "deny"\n'
+    )
+
+    assert sample.checkout.cargo(sample.root / "rust").policy == "deny"
+
+
 def test_the_bunfig_is_the_file_beside_the_sites_manifest_where_one_stands(
     sample: Sample
 ):
@@ -183,38 +220,6 @@ def test_the_steps_pair_with_the_file_declaring_them(sample: Sample):
     ]
 
 
-def test_the_tasks_join_each_file_mise_prints_onto_the_root(
-    answered    : Sample,
-    fp          : FakeProcess,
-    monkeypatch : MonkeyPatch
-):
-    """
-    Asserts that each task's file and source, which mise prints resolved and
-    absolute, join back onto the checkout's root, a relative root included,
-    and that a task declared in TOML keeps no file and takes the TOML file
-    declaring it as its source.
-    """
-    monkeypatch.chdir(answered.root)
-    tasks = {task.name: task for task in Checkout(app=app, root=Path()).tasks}
-
-    assert tasks["repo:ci"].file == Path(".mise") / "tasks" / "repo" / "ci"
-    assert tasks["repo:ci"].depends == (
-        "lock:check", "py:coverage", "site:links", "site:press"
-    )
-    assert tasks["repo:inline"].file is None
-    assert tasks["repo:inline"].source == Path(".mise") / "config.toml"
-    assert tasks["site:links"].source == Path(".mise") / "tasks" / "site.toml"
-    assert fp.calls[0] == ["mise", "tasks", "ls", "--json", "--local"]
-
-
-def test_the_wrappers_come_from_the_folder_the_path_entry_names(sample: Sample):
-    """
-    Asserts that the wrappers are the files in the folder the `_.path` entry
-    in `.mise/config.toml` names, in name order.
-    """
-    assert [wrapper.name for wrapper in sample.checkout.wrappers] == ["prose", "pytest"]
-
-
 @mark.parametrize(
     ("folder", "age", "policy", "where"),
     [
@@ -256,41 +261,36 @@ def test_cargo_reads_each_setting_from_the_deepest_config_above_its_folder(
     )
 
 
-def test_cargo_reads_the_policy_from_the_deepest_file_that_sets_it(sample: Sample):
-    """
-    Asserts that a `deny` in the crate's config wins over an `allow` in the
-    config at the root.
-    """
-    (sample.root / ".cargo" / "config.toml").write_text(
-        '[resolver]\nincompatible-publish-age = "allow"\n'
-    )
-    (sample.root / "rust" / ".cargo").mkdir()
-    (sample.root / "rust" / ".cargo" / "config.toml").write_text(
-        '[resolver]\nincompatible-publish-age = "deny"\n'
-    )
-
-    assert sample.checkout.cargo(sample.root / "rust").policy == "deny"
-
-
-def test_cargo_names_the_file_setting_the_policy_apart_from_the_one_setting_the_age(
-    sample: Sample
+def test_the_tasks_join_each_file_mise_prints_onto_the_root(
+    answered    : Sample,
+    fp          : FakeProcess,
+    monkeypatch : MonkeyPatch
 ):
     """
-    Asserts that a policy set in the crate's folder while only the root sets
-    the age is named at the crate's file, and the age at the root's.
+    Asserts that each task's file and source, which mise prints resolved and
+    absolute, join back onto the checkout's root, a relative root included,
+    and that a task declared in TOML keeps no file and takes the TOML file
+    declaring it as its source.
     """
-    (sample.root / "rust" / ".cargo").mkdir()
-    (sample.root / "rust" / ".cargo" / "config.toml").write_text(
-        '[resolver]\nincompatible-publish-age = "allow"\n'
-    )
+    monkeypatch.chdir(answered.root)
+    tasks = {task.name: task for task in Checkout(app=app, root=Path()).tasks}
 
-    config = sample.checkout.cargo(sample.root / "rust")
-
-    assert (config.path, config.policy, config.policy_path) == (
-        sample.root / ".cargo" / "config.toml",
-        "allow",
-        sample.root / "rust" / ".cargo" / "config.toml"
+    assert tasks["repo:ci"].file == Path(".mise") / "tasks" / "repo" / "ci"
+    assert tasks["repo:ci"].depends == (
+        "lock:check", "py:coverage", "site:links", "site:press"
     )
+    assert tasks["repo:inline"].file is None
+    assert tasks["repo:inline"].source == Path(".mise") / "config.toml"
+    assert tasks["site:links"].source == Path(".mise") / "tasks" / "site.toml"
+    assert fp.calls[0] == ["mise", "tasks", "ls", "--json", "--local"]
+
+
+def test_the_wrappers_come_from_the_folder_the_path_entry_names(sample: Sample):
+    """
+    Asserts that the wrappers are the files in the folder the `_.path` entry
+    in `.mise/config.toml` names, in name order.
+    """
+    assert [wrapper.name for wrapper in sample.checkout.wrappers] == ["prose", "pytest"]
 
 
 @mark.parametrize(

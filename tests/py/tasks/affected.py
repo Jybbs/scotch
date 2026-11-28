@@ -8,8 +8,8 @@ Pins what the `affected` tasks hand the test runners they wrap:
 - The reference `site:affected` hands Vitest's `--changed`
 
 Each `py:affected` case runs the task through `mise run` inside a scratch
-git checkout, with a stand-in executable first on `PATH` that logs each
-call it receives.
+git checkout, with a stand-in executable first on `PATH` that logs each call
+it receives.
 """
 
 from collections.abc  import Callable
@@ -18,18 +18,15 @@ from pytest           import Config, mark, param
 from tomllib          import loads
 
 
-def test_the_config_hashes_task_sources(pytestconfig: Config):
+def test_a_full_run_with_failures_records_nothing(affected: Affected):
     """
-    Asserts that the project's mise configuration hashes the contents of
-    task sources, so a touched file whose text is unchanged leaves `py:full`
-    skipped, and keeps the testmon data file under `.cache/testmon`.
+    Asserts that a full run whose tests fail exits one without selecting,
+    and records nothing, so the next run is full again.
     """
-    config = loads((pytestconfig.rootpath / ".mise" / "config.toml").read_text())
-
-    assert config["settings"]["task"]["source_freshness_hash_contents"] is True
-    assert config["env"]["TESTMON_DATAFILE"] == (
-        "{{config_root}}/.cache/testmon/data"
-    )
+    assert affected.run(status=1).returncode == 1
+    assert affected.calls == ["--testmon-noselect"]
+    assert affected.run(status=1).returncode == 1
+    assert affected.calls == ["--testmon-noselect"] * 2
 
 
 @mark.parametrize(
@@ -56,15 +53,15 @@ def test_a_change_testmon_traces_selects(files: dict[str, str], recorded: Affect
     assert recorded.calls == ["--testmon-forceselect -x"]
 
 
-def test_a_full_run_with_failures_records_nothing(affected: Affected):
+def test_a_narrowed_run_narrows_only_the_selecting_call(affected: Affected):
     """
-    Asserts that a full run whose tests fail exits one without selecting,
-    and records nothing, so the next run is full again.
+    Asserts that an argument reaches the selecting call alone, so the full
+    run it follows runs every test and records the files.
     """
-    assert affected.run(status=1).returncode == 1
-    assert affected.calls == ["--testmon-noselect"]
-    assert affected.run(status=1).returncode == 1
-    assert affected.calls == ["--testmon-noselect"] * 2
+    assert affected.run("-k", "name").returncode == 0
+    assert affected.calls == ["--testmon-noselect", "--testmon-forceselect -k name"]
+    assert affected.run().returncode == 0
+    assert affected.calls[2:] == ["--testmon-forceselect"]
 
 
 @mark.parametrize(
@@ -106,6 +103,31 @@ def test_a_change_testmon_cannot_trace_runs_every_test(
     assert recorded.calls[2:] == ["--testmon-forceselect"]
 
 
+def test_an_interrupted_full_run_records_nothing(affected: Affected):
+    """
+    Asserts that a full run ending on a status above one, the status pytest
+    gives an interrupted run, exits with that status without selecting and
+    records nothing, so the next run is full again.
+    """
+    assert affected.run(status=2).returncode != 0
+    assert affected.run().returncode == 0
+    assert affected.calls == [
+        "--testmon-noselect", "--testmon-noselect", "--testmon-forceselect"
+    ]
+
+
+def test_the_config_hashes_task_sources(pytestconfig: Config):
+    """
+    Asserts that the project's mise configuration hashes the contents of
+    task sources, so a touched file whose text is unchanged leaves `py:full`
+    skipped, and keeps the testmon data file under `.cache/testmon`.
+    """
+    config = loads((pytestconfig.rootpath / ".mise" / "config.toml").read_text())
+
+    assert config["settings"]["task"]["source_freshness_hash_contents"] is True
+    assert config["env"]["TESTMON_DATAFILE"] == "{{config_root}}/.cache/testmon/data"
+
+
 def test_the_first_run_runs_every_test_and_records_the_files(affected: Affected):
     """
     Asserts that a run finding no recorded files runs the whole suite under
@@ -116,30 +138,6 @@ def test_the_first_run_runs_every_test_and_records_the_files(affected: Affected)
     assert affected.calls == ["--testmon-noselect", "--testmon-forceselect"]
     assert affected.run().returncode == 0
     assert affected.calls[2:] == ["--testmon-forceselect"]
-
-
-def test_a_narrowed_run_narrows_only_the_selecting_call(affected: Affected):
-    """
-    Asserts that an argument reaches the selecting call alone, so the full
-    run it follows runs every test and records the files.
-    """
-    assert affected.run("-k", "name").returncode == 0
-    assert affected.calls == ["--testmon-noselect", "--testmon-forceselect -k name"]
-    assert affected.run().returncode == 0
-    assert affected.calls[2:] == ["--testmon-forceselect"]
-
-
-def test_an_interrupted_full_run_records_nothing(affected: Affected):
-    """
-    Asserts that a full run ending on a status above one, the status
-    pytest gives an interrupted run, exits with that status without
-    selecting and records nothing, so the next run is full again.
-    """
-    assert affected.run(status=2).returncode != 0
-    assert affected.run().returncode == 0
-    assert affected.calls == [
-        "--testmon-noselect", "--testmon-noselect", "--testmon-forceselect"
-    ]
 
 
 def test_the_site_selects_against_main(

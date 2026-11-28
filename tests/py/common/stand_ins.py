@@ -188,12 +188,12 @@ class Affected(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             env            = {
                 **environ,
                 **self.launcher.environment(self.stand_ins),
-                "MISE_AUTO_INSTALL"        : "false",
-                "MISE_CACHE_DIR"           : str(mise / "cache"),
-                "MISE_CONFIG_DIR"          : str(mise / "config"),
-                "MISE_DATA_DIR"            : str(mise / "data"),
-                "MISE_STATE_DIR"           : str(mise / "state"),
-                "MISE_TRUSTED_CONFIG_PATHS": str(self.root)
+                "MISE_AUTO_INSTALL"         : "false",
+                "MISE_CACHE_DIR"            : str(mise / "cache"),
+                "MISE_CONFIG_DIR"           : str(mise / "config"),
+                "MISE_DATA_DIR"             : str(mise / "data"),
+                "MISE_STATE_DIR"            : str(mise / "state"),
+                "MISE_TRUSTED_CONFIG_PATHS" : str(self.root)
             }
         )
 

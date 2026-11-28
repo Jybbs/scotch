@@ -114,25 +114,20 @@ def test_a_bulletin_reads_as_the_advisory_its_address_names():
     )
 
 
-def test_a_held_release_lifts_through_an_exemption_clearing_an_advisory():
+def test_a_held_pin_leaves_the_pin_coupled_with_it_out_of_what_a_report_writes():
     """
-    Asserts that a lift whose newest release is younger than the window and
-    clears an advisory keeps its edits and takes the exemptions it is given,
-    naming no instant the window ends.
+    Asserts that `writable` leaves out `node` where the window holds
+    `@types/node`, since the two pins have to move together.
     """
-    pardon = Pardon(
-        kind  = Exemption.BUN,
-        name  = "polars",
-        path  = Path("docs/bunfig.toml"),
-        value = "1.5.0"
+    report = Report(
+        lifts = (
+            lift("@types/node", held=datetime(2026, 10, 25, tzinfo=UTC)),
+            lift("node"),
+            lift("free")
+        )
     )
-    lifted = lift(
-        advisories = (Advisory(id="GHSA-x", link="https://x", package="polars"),),
-        name       = "polars",
-        released   = datetime(2026, 10, 22, tzinfo=UTC)
-    ).holding(datetime(2026, 10, 24, tzinfo=UTC), (pardon,), timedelta(days=3))
 
-    assert (lifted.pardons, lifted.held) == ((pardon,), None)
+    assert [lift.name for lift in report.writable] == ["free"]
 
 
 @mark.parametrize(
@@ -189,6 +184,27 @@ def test_release_reads_the_first_run_of_dotted_numbers(
     assert release(version) == numbers
 
 
+def test_a_held_release_lifts_through_an_exemption_clearing_an_advisory():
+    """
+    Asserts that a lift whose newest release is younger than the window and
+    clears an advisory keeps its edits and takes the exemptions it is given,
+    naming no instant the window ends.
+    """
+    pardon = Pardon(
+        kind  = Exemption.BUN,
+        name  = "polars",
+        path  = Path("docs/bunfig.toml"),
+        value = "1.5.0"
+    )
+    lifted = lift(
+        advisories = (Advisory(id="GHSA-x", link="https://x", package="polars"),),
+        name       = "polars",
+        released   = datetime(2026, 10, 22, tzinfo=UTC)
+    ).holding(datetime(2026, 10, 24, tzinfo=UTC), (pardon,), timedelta(days=3))
+
+    assert (lifted.pardons, lifted.held) == ((pardon,), None)
+
+
 def test_a_lift_carries_the_advisories_concerning_its_package_in_order():
     """
     Asserts that a lift keeps each advisory naming its package, ordered by
@@ -203,17 +219,6 @@ def test_a_lift_carries_the_advisories_concerning_its_package_in_order():
     assert [
         advisory.id for advisory in lift("polars").clearing(advisories).advisories
     ] == ["GHSA-a", "GHSA-b"]
-
-
-def test_a_lift_counts_its_age_in_days_up_to_today():
-    """
-    Asserts that a dated lift counts the whole days from the newest
-    release's date to the day given, and that an undated one counts none.
-    """
-    dated = lift("pin", released=datetime(2026, 10, 1, 23, 30, tzinfo=UTC))
-
-    assert dated.age(date(2026, 10, 23)) == 22
-    assert lift("pin").age(date(2026, 10, 23)) is None
 
 
 @mark.parametrize(
@@ -267,6 +272,17 @@ def test_a_hold_naming_one_pin_of_a_coupled_pair_holds_both(
 
     assert report.leads == ("node", "@vitest/coverage-v8", "pluggy")
     assert tuple(held.name for held in report.without({hold}).rows) == left
+
+
+def test_a_lift_counts_its_age_in_days_up_to_today():
+    """
+    Asserts that a dated lift counts the whole days from the newest
+    release's date to the day given, and that an undated one counts none.
+    """
+    dated = lift("pin", released=datetime(2026, 10, 1, 23, 30, tzinfo=UTC))
+
+    assert dated.age(date(2026, 10, 23)) == 22
+    assert lift("pin").age(date(2026, 10, 23)) is None
 
 
 def test_a_package_settles_the_second_after_its_last_upload():
@@ -337,22 +353,6 @@ def test_a_report_leaves_each_held_pin_out_of_what_it_writes_and_tries():
     assert [lift.name for lift in report.rows] == ["free", "held"]
     assert [lift.name for lift in report.writable] == ["free"]
     assert report.leads == ("free",)
-
-
-def test_a_held_pin_leaves_the_pin_coupled_with_it_out_of_what_a_report_writes():
-    """
-    Asserts that `writable` leaves out `node` where the window holds
-    `@types/node`, since the two pins have to move together.
-    """
-    report = Report(
-        lifts = (
-            lift("@types/node", held=datetime(2026, 10, 25, tzinfo=UTC)),
-            lift("node"),
-            lift("free")
-        )
-    )
-
-    assert [lift.name for lift in report.writable] == ["free"]
 
 
 @mark.parametrize(

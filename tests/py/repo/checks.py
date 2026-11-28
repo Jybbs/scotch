@@ -949,8 +949,7 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         param(
             ReleaseAgeCheck,
             [(
-                "pyproject.toml",
-                'exclude-newer                 = "3 days"\n',
+                "pyproject.toml", 'exclude-newer                 = "3 days"\n',
                 'exclude-newer                 = "3 days"\n'
                 "exclude-newer-package         = { sample = "
                 f'"{datetime.now(UTC) - timedelta(days=1):%Y-%m-%dT%H:%M:%SZ}" }}\n'
