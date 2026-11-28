@@ -256,6 +256,22 @@ def test_cargo_reads_each_setting_from_the_deepest_config_above_its_folder(
     )
 
 
+def test_cargo_reads_the_policy_from_the_deepest_file_that_sets_it(sample: Sample):
+    """
+    Asserts that a `deny` in the crate's config wins over an `allow` in the
+    config at the root.
+    """
+    (sample.root / ".cargo" / "config.toml").write_text(
+        '[resolver]\nincompatible-publish-age = "allow"\n'
+    )
+    (sample.root / "rust" / ".cargo").mkdir()
+    (sample.root / "rust" / ".cargo" / "config.toml").write_text(
+        '[resolver]\nincompatible-publish-age = "deny"\n'
+    )
+
+    assert sample.checkout.cargo(sample.root / "rust").policy == "deny"
+
+
 def test_cargo_names_the_file_setting_the_policy_apart_from_the_one_setting_the_age(
     sample: Sample
 ):

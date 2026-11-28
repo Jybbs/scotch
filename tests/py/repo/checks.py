@@ -1009,6 +1009,20 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
             id = "release-age-bun-exemption-of-every-version"
         ),
         param(
+            ReleaseAgeCheck,
+            [(
+                "docs/bunfig.toml", "259200\n",
+                '259200\nminimumReleaseAgeExcludes = ["vitest@^5.0.0"]\n'
+            )],
+            [
+                (
+                    "docs/bunfig.toml", None,
+                    "`vitest@^5.0.0` exempts more than one exact version"
+                )
+            ],
+            id = "release-age-bun-exemption-of-a-version-range"
+        ),
+        param(
             RowCheck,
             [(".github/workflows/ci.yml", "task: py:coverage", "task: py:test")],
             [

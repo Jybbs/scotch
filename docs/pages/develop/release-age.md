@@ -24,7 +24,7 @@ A release that clears an advisory the table names lifts at once, by exempting th
 
 | **Resolver** | **Exemption** |
 |---|---|
-| uv | `exclude-newer-package`, naming the package with `false` or a later timestamp, written beside the pin |
+| uv | `exclude-newer-package`, naming the package with the instant one second after the release's last upload, written beside the pin |
 | bun | `minimumReleaseAgeExcludes`, naming `name@version`, written to `docs/bunfig.toml` |
 | Cargo | `resolver.incompatible-publish-age="allow"` on the one `cargo update --precise` that moves the crate, never written to a file |
 
