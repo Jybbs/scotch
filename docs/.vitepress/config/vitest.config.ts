@@ -11,7 +11,7 @@ const root     = repoRoot(import.meta.url)
 
 /** Files whose mocks, fake timers, or mounted apps leak into the next file of a shared worker. */
 const isolated = [
-  'tests/site/lib/markdown/terms.test.ts',
+  'tests/site/lib/markdown/**/*.test.ts',
   'tests/site/theme/components/data/**/*.test.ts',
   'tests/site/theme/components/viewer/tool/**/*.test.ts'
 ]
