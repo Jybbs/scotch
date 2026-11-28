@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "affected"
 #MISE depends     = ["py:full"]
-#MISE description = "Run the tests a change reaches under pytest-testmon, beside each test that failed on its last run, after `py:full` reruns the whole suite where a file testmon cannot trace, or a file under `src/scotch/cli/` whose docstrings the help snapshots read, changed since its last successful run, and passing any further arguments to pytest"
+#MISE description = "Run the tests a change reaches under pytest-testmon, beside each test that failed on its last run, after `py:full` reruns the whole suite where a file testmon cannot trace, or a file under `src/scotch/cli/` whose docstrings the help snapshots read, changed since the last run that passed or failed its tests, and passing any further arguments to pytest"
 
 pytest --testmon-forceselect "$@"

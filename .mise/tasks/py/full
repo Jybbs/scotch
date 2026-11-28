@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Run every test under pytest-testmon, skipping the run while no file testmon cannot trace, and no file under `src/scotch/cli/` whose docstrings the help snapshots read, has changed since the last successful run"
+#MISE description = "Run every test under pytest-testmon, skipping the run while no file testmon cannot trace, and no file under `src/scotch/cli/` whose docstrings the help snapshots read, has changed since the last run that passed or failed its tests"
 #MISE outputs     = { auto = true }
 #MISE sources     = ["**", "!**/*.py", "**/fixtures/**", "src/scotch/cli/**", "!@gitignore"]
 
-pytest --testmon-noselect
+pytest --testmon-noselect || { status=$?; (( status == 1 )) || exit "$status"; }

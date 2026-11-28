@@ -18,15 +18,17 @@ from pytest           import Config, mark, param
 from tomllib          import loads
 
 
-def test_a_full_run_with_failures_records_nothing(affected: Affected):
+def test_a_full_run_with_failures_records_the_files(affected: Affected):
     """
-    Asserts that a full run whose tests fail exits one without selecting,
-    and records nothing, so the next run is full again.
+    Asserts that a full run whose tests fail exits one after selecting, and
+    records the files, so the next run only selects.
     """
     assert affected.run(status=1).returncode == 1
-    assert affected.calls == ["--testmon-noselect"]
+    assert affected.calls == ["--testmon-noselect", "--testmon-forceselect"]
     assert affected.run(status=1).returncode == 1
-    assert affected.calls == ["--testmon-noselect"] * 2
+    assert affected.calls == [
+        "--testmon-noselect", "--testmon-forceselect", "--testmon-forceselect"
+    ]
 
 
 @mark.parametrize(
