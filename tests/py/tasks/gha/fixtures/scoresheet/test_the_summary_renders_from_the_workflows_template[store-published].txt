@@ -5,6 +5,6 @@
 | `build` | success |
 | `publish` | success |
 
-The run published `474151645cdb4cc7.bin` to the store and named it in the manifest, and the `♟️ Deploy` run this one starts publishes the site that reads it.
+The run published `474151645cdb4cc7.bin` to the store and named it in the manifest, and starts a `♟️ Deploy` run for the site that reads it.
 
 The run checked `560c4d8` on `4/ci-gate`.

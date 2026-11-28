@@ -662,6 +662,7 @@ def test_a_workflow_follows_each_workflow_its_workflow_run_trigger_names(
     assert deploy.follows(store) is True
     assert deploy.follows(Workflow.read(root / "site.yml")) is False
     assert store.follows(deploy) is False
+    assert deploy.follows(store.model_copy(update={"name": "Site"})) is False
 
 
 def test_a_workflow_lists_each_job_its_gate_leaves_out(sample: Sample):
