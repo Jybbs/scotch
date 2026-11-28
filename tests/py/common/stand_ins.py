@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from os              import environ, pathsep
 from pathlib         import Path
 from pydantic        import BaseModel
+from shutil          import copy2
 from stat            import S_IMODE
 from subprocess      import CompletedProcess, run
 
@@ -96,9 +97,9 @@ class Wrapper(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
 class Affected(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    A scratch checkout whose stand-in `git` lists the files `write` writes,
-    beside a stand-in `pytest` logging the data file pytest-testmon reads
-    and the arguments of each call it receives.
+    A scratch git checkout holding the `py:affected` and `py:full` tasks,
+    its own mise configuration, and a stand-in `pytest` logging the
+    arguments of each call it receives.
     """
 
     launcher: Launcher
@@ -108,7 +109,7 @@ class Affected(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
 
     project: Path
     """
-    The worktree root, whose `.mise/tasks/py/` holds the task.
+    The worktree root, whose `.mise/tasks/py/` holds the tasks.
     """
 
     root: Path
@@ -119,8 +120,8 @@ class Affected(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     @property
     def calls(self) -> list[str]:
         """
-        Reads each call the stand-in `pytest` logged, in the order the task
-        made them, the data file opening each line.
+        Reads the arguments of each call the stand-in `pytest` logged, in
+        the order the tasks made them.
         """
         return (self.root / ".calls").read_text().splitlines()
 
@@ -129,19 +130,12 @@ class Affected(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         """
         Reads the arguments of the last call the stand-in `pytest` logged.
         """
-        return self.calls[-1].split()[1:]
-
-    @property
-    def recorded(self) -> Path:
-        """
-        Locates the fingerprint `py:affected` records after a full run.
-        """
-        return self.root / ".cache" / "testmon" / "files"
+        return self.calls[-1].split()
 
     @property
     def stand_ins(self) -> Path:
         """
-        Locates the directory holding the stand-ins, which the task finds
+        Locates the directory holding the stand-ins, which the tasks find
         first on `PATH`.
         """
         return self.root / ".bin"
@@ -149,39 +143,44 @@ class Affected(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
     @classmethod
     def laid(cls, launcher: Launcher, project: Path, root: Path) -> "Affected":
         """
-        Lays out a checkout in `root` listing `fixture.txt` and `module.py`,
-        with a stand-in `git` that prints the names the checkout lists
-        when called with the arguments `py:affected` passes and exits one
-        otherwise.
+        Lays out a checkout in `root` holding `fixture.txt` and `module.py`,
+        a copy of the two tasks, and a mise configuration hashing the
+        contents of task sources, in a git repository ignoring the log, the
+        stand-ins, and mise's own state.
         """
         affected = cls(launcher=launcher, project=project, root=root)
+        tasks    = root / ".mise" / "tasks" / "py"
+        tasks.mkdir(parents=True)
         affected.stand_ins.mkdir()
-        launcher.link(
-            affected.stand_ins,
-            "git",
-            '[ "$*" = "ls-files --cached --deduplicate --exclude-standard --others" ]'
-            " || exit 1\n"
-            f'cat "{root / ".listed"}"\n'
+
+        for name in ("affected", "full"):
+            copy2(project / ".mise" / "tasks" / "py" / name, tasks / name)
+
+        (root / ".mise" / "config.toml").write_text(
+            "[settings.task]\nsource_freshness_hash_contents = true\n"
         )
+        (root / ".gitignore").write_text(".bin/\n.cache/\n.calls\n")
+        run(["git", "init", "--quiet"], check=True, cwd=root)
         affected.write(**{"fixture.txt": "one", "module.py": "one"})
 
         return affected
 
     def run(self, *arguments: str, status: int = 0) -> CompletedProcess[str]:
         """
-        Runs `py:affected` from the checkout with `arguments`, against a
-        stand-in `pytest` exiting with `status`, naming the checkout in
-        `MISE_PROJECT_ROOT` and its data file in `TESTMON_DATAFILE`, as
-        `mise run` sets each, and putting the stand-ins first on `PATH`.
+        Runs `mise run py:affected` from the checkout with `arguments`,
+        against a stand-in `pytest` exiting with `status`, with the
+        stand-ins first on `PATH` and mise's data, state, cache, and
+        configuration folders inside the checkout's `.cache`.
         """
         self.launcher.link(
             self.stand_ins,
             "pytest",
-            f'echo "$TESTMON_DATAFILE $*" >> "{self.root / ".calls"}"\nexit {status}\n'
+            f'echo "$*" >> "{self.root / ".calls"}"\nexit {status}\n'
         )
+        mise = self.root / ".cache" / "mise"
 
         return run(
-            [self.project / ".mise" / "tasks" / "py" / "affected", *arguments],
+            ["mise", "run", "--quiet", "py:affected", "--", *arguments],
             capture_output = True,
             check          = False,
             cwd            = self.root,
@@ -189,16 +188,19 @@ class Affected(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             env            = {
                 **environ,
                 **self.launcher.environment(self.stand_ins),
-                "MISE_PROJECT_ROOT" : str(self.root),
-                "TESTMON_DATAFILE"  : str(self.root / ".cache" / "testmon" / "data")
+                "MISE_AUTO_INSTALL"        : "false",
+                "MISE_CACHE_DIR"           : str(mise / "cache"),
+                "MISE_CONFIG_DIR"          : str(mise / "config"),
+                "MISE_DATA_DIR"            : str(mise / "data"),
+                "MISE_STATE_DIR"           : str(mise / "state"),
+                "MISE_TRUSTED_CONFIG_PATHS": str(self.root)
             }
         )
 
     def write(self, **files: str | None):
         """
         Writes each file `files` maps a name to, holding the text given or
-        removed where the text is `None`, and has the stand-in `git` list
-        every name, as it lists a tracked file deleted from the checkout.
+        removed where the text is `None`.
         """
         for name, text in files.items():
             if text is None:
@@ -206,8 +208,6 @@ class Affected(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             else:
                 (self.root / name).parent.mkdir(exist_ok=True, parents=True)
                 (self.root / name).write_text(text)
-
-        (self.root / ".listed").write_text("".join(f"{name}\n" for name in files))
 
 
 class Scratch(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
