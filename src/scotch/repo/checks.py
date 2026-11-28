@@ -234,8 +234,8 @@ class ContributingCheck(Check):
 
 class DeployCheck(Check):
     """
-    Fails where the `push` filters of `deploy.yml` and of each workflow its
-    `workflow_run` trigger names leave a tracked file the jobs of
+    Fails where the `push` filters of `deploy.yml` and of each workflow
+    its `workflow_run` trigger names leave a tracked file the jobs of
     `deploy.yml` build from firing none of them, or hold a glob matching no
     tracked file, a negated one included, those files being:
 

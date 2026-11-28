@@ -567,12 +567,9 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
                     f"`{path}`, which its jobs build from"
                 )
                 for path in (
-                    ".github/actions/provision/action.yml",
-                    ".mise/bin/prose",
-                    ".mise/bin/pytest",
-                    ".mise/config.toml",
-                    "rust/Cargo.toml",
-                    "rust/src/boards.rs"
+                    ".github/actions/provision/action.yml", ".mise/bin/prose",
+                    ".mise/bin/pytest", ".mise/config.toml",
+                    "rust/Cargo.toml", "rust/src/boards.rs"
                 )
             ],
             id = "filters-of-a-workflow-the-trigger-leaves-out"

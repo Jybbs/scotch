@@ -56,10 +56,10 @@ def test_a_run_on_main_for_another_commit_builds_the_head_of_main(
 ):
     """
     Asserts that a run dispatched on `main`, or started by `workflow_run`,
-    for any commit other than the one `main` points at, older on `main` or
-    on no branch `main` holds, builds the commit `main` points at in its place, and skips the build
-    exactly where `gh run list` counts a `♟️ Store` push run on that commit,
-    which starts a deploy of its own.
+    for any commit other than the one `main` points at, older on `main`
+    or on no branch `main` holds, builds the commit `main` points at in
+    its place, and skips the build exactly where `gh run list` counts a `♟️
+    Store` push run on that commit, which starts a deploy of its own.
     """
     outputs = tmp_path / "outputs"
 

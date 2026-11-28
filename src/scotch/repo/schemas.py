@@ -1507,6 +1507,13 @@ class Workflow(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=
         """
         return event in self.triggers and self.triggers[event].fires(path)
 
+    def follows(self, other: Self) -> bool:
+        """
+        Reads whether the workflow's `workflow_run` trigger names `other`,
+        so that each run of `other` starts it.
+        """
+        return other.name in self.triggers.get("workflow_run", Trigger()).workflows
+
     @classmethod
     def read(cls, path: Path) -> Self:
         """
@@ -1525,13 +1532,6 @@ class Workflow(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=
                 "triggers": workflow[True]
             }
         )
-
-    def follows(self, other: Self) -> bool:
-        """
-        Reads whether the workflow's `workflow_run` trigger names `other`, so
-        that each run of `other` starts it.
-        """
-        return other.name in self.triggers.get("workflow_run", Trigger()).workflows
 
     def unfiltered(self, paths: Iterable[Path], root: Path) -> list[Path]:
         """
