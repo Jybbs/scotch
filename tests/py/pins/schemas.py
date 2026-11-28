@@ -339,6 +339,22 @@ def test_a_report_leaves_each_held_pin_out_of_what_it_writes_and_tries():
     assert report.leads == ("free",)
 
 
+def test_a_held_pin_leaves_the_pin_coupled_with_it_out_of_what_a_report_writes():
+    """
+    Asserts that `writable` leaves out `node` where the window holds
+    `@types/node`, since the two pins have to move together.
+    """
+    report = Report(
+        lifts = (
+            lift("@types/node", held=datetime(2026, 10, 25, tzinfo=UTC)),
+            lift("node"),
+            lift("free")
+        )
+    )
+
+    assert [lift.name for lift in report.writable] == ["free"]
+
+
 @mark.parametrize(
     ("link", "expected"),
     [

@@ -5,6 +5,7 @@ once a file in the sample checkout departs from the rule the check holds.
 
 from collections.abc import Iterable
 from common.sample   import Sample
+from datetime        import UTC, datetime, timedelta
 from json            import dumps
 from pathlib         import Path
 from pytest          import MonkeyPatch, mark, param
@@ -934,6 +935,25 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
                 'exclude-newer                 = "3 days"\n',
                 'exclude-newer                 = "3 days"\n'
                 'exclude-newer-package         = { sample = "2999-01-01T00:00:00Z" }\n'
+            )],
+            [
+                (
+                    "pyproject.toml",
+                    None,
+                    "`sample` is exempt through `2999-01-01T00:00:00Z`, which is "
+                    "still to come and exempts every release before it"
+                )
+            ],
+            id = "release-age-uv-exemption-to-come"
+        ),
+        param(
+            ReleaseAgeCheck,
+            [(
+                "pyproject.toml",
+                'exclude-newer                 = "3 days"\n',
+                'exclude-newer                 = "3 days"\n'
+                "exclude-newer-package         = { sample = "
+                f'"{datetime.now(UTC) - timedelta(days=1):%Y-%m-%dT%H:%M:%SZ}" }}\n'
             )],
             [],
             id = "release-age-uv-exemption-inside-the-window"

@@ -704,7 +704,15 @@ class ReleaseAgeCheck(Check):
                     )
                     continue
 
-                if self.now - instant >= window:
+                if instant > self.now:
+                    yield Finding(
+                        message = (
+                            f"`{name}` is exempt through `{until}`, which is still "
+                            "to come and exempts every release before it"
+                        ),
+                        path = path
+                    )
+                elif self.now - instant >= window:
                     yield Finding(
                         message = (
                             f"`{name}` is exempt through `{until}`, which a window "
@@ -799,7 +807,7 @@ class ReleaseAgeCheck(Check):
                         f"starts in `{where}`, which lets a release inside the "
                         "window resolve"
                     ),
-                    path = cargo.path
+                    path = cargo.policy_path
                 )
 
         yield from self.exemptions(timedelta(days=window))

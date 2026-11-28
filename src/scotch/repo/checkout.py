@@ -349,7 +349,8 @@ class Checkout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
 
         Returns:
             The merged settings, at the path of the file setting the age,
-            or of the root's file where none does.
+            or of the root's file where none does, with the path of the
+            file setting the policy beside them.
         """
         files = [
             CargoConfig.read(path)
@@ -358,17 +359,16 @@ class Checkout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             and (path := folder / ".cargo" / "config.toml").is_file()
         ]
         aged = next((file for file in files if file.age), None)
+        pinned = next((file for file in files if file.policy), None)
 
         return CargoConfig.model_validate(
             {
                 "path": aged.path if aged else self.root / ".cargo" / "config.toml",
                 "registry" : {"global-min-publish-age": aged and aged.age},
                 "resolver" : {
-                    "incompatible-publish-age": next(
-                        (file.policy for file in files if file.policy),
-                        None
-                    )
-                }
+                    "incompatible-publish-age": pinned and pinned.policy
+                },
+                "policy_path": pinned and pinned.path
             }
         )
 

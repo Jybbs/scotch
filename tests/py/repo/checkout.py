@@ -256,6 +256,27 @@ def test_cargo_reads_each_setting_from_the_deepest_config_above_its_folder(
     )
 
 
+def test_cargo_names_the_file_setting_the_policy_apart_from_the_one_setting_the_age(
+    sample: Sample
+):
+    """
+    Asserts that a policy set in the crate's folder while only the root sets
+    the age is named at the crate's file, and the age at the root's.
+    """
+    (sample.root / "rust" / ".cargo").mkdir()
+    (sample.root / "rust" / ".cargo" / "config.toml").write_text(
+        '[resolver]\nincompatible-publish-age = "allow"\n'
+    )
+
+    config = sample.checkout.cargo(sample.root / "rust")
+
+    assert (config.path, config.policy, config.policy_path) == (
+        sample.root / ".cargo" / "config.toml",
+        "allow",
+        sample.root / "rust" / ".cargo" / "config.toml"
+    )
+
+
 @mark.parametrize(
     ("times", "published"),
     [

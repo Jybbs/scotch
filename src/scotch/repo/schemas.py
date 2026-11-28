@@ -484,6 +484,11 @@ class CargoConfig(ConfigFile):
     `None` where the file sets none.
     """
 
+    policy_path: Path | None = None
+    """
+    The file setting `policy`, or `None` where no file sets it.
+    """
+
 
 class Crate(ConfigFile):
     """
