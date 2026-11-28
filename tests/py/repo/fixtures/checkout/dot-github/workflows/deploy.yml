@@ -29,3 +29,8 @@ on:
       - .mise/tasks/site.toml
       - .mise/tasks/site/**
   workflow_dispatch:
+  workflow_run:
+    types:
+      - completed
+    workflows:
+      - Store

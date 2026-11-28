@@ -1,13 +1,13 @@
 jobs:
-  deploy:
+  publish:
     runs-on: ubuntu-26.04
     steps:
-      - name: Start the deploy
-        run: gh workflow run deploy.yml --ref main
+      - name: Publish the store
+        run: echo published
   scoresheet:
     if: ${{ always() }}
     name: 🖋️ Scoresheet
-    needs: deploy
+    needs: publish
     runs-on: ubuntu-26.04
     steps:
       - name: Write the summary

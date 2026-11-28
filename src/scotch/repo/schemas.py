@@ -356,6 +356,11 @@ class Trigger(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
     default types.
     """
 
+    workflows: tuple[str, ...] = ()
+    """
+    The names of the workflows whose runs a `workflow_run` event fires on.
+    """
+
     def fires(self, path: Path) -> bool:
         """
         Reads whether a change to `path` fires the event, as it does
@@ -1521,12 +1526,12 @@ class Workflow(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=
             }
         )
 
-    def starts(self, name: str) -> bool:
+    def follows(self, other: Self) -> bool:
         """
-        Reads whether a step's script holds `gh workflow run` followed
-        directly by the workflow file `name`.
+        Reads whether the workflow's `workflow_run` trigger names `other`, so
+        that each run of `other` starts it.
         """
-        return any(f"gh workflow run {name}" in step.run for step in self.steps)
+        return other.name in self.triggers.get("workflow_run", Trigger()).workflows
 
     def unfiltered(self, paths: Iterable[Path], root: Path) -> list[Path]:
         """

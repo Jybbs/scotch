@@ -200,7 +200,6 @@ def test_the_gate_passes_only_where_every_job_succeeded_or_was_skipped(
                         } if built == "success" else {},
                         "result"  : built
                     },
-                    "deploy"  : {"result": published, "outputs": {}},
                     "publish" : {"result": published, "outputs": {}}
                 },
                 id = f"store-{name}"

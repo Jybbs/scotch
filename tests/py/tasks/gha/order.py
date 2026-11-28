@@ -32,6 +32,7 @@ def register(answers: dict[str, str], fp: FakeProcess):
         )
 
 
+@mark.parametrize("event", ["WORKFLOW_DISPATCH", "WORKFLOW_RUN"])
 @mark.parametrize(
     ("commit", "resolved"),
     [
@@ -43,9 +44,10 @@ def register(answers: dict[str, str], fp: FakeProcess):
     ("count", "skip"),
     [param(0, "false", id="no-store"), param(1, "true", id="store-follows")]
 )
-def test_a_dispatch_on_main_for_another_commit_builds_the_head_of_main(
+def test_a_run_on_main_for_another_commit_builds_the_head_of_main(
     commit   : str,
     count    : int,
+    event    : str,
     fp       : FakeProcess,
     resolved : str,
     skip     : str,
@@ -53,9 +55,9 @@ def test_a_dispatch_on_main_for_another_commit_builds_the_head_of_main(
     tmp_path : Path
 ):
     """
-    Asserts that a run dispatched on `main` for any commit other than the
-    one `main` points at, older on `main` or on no branch `main` holds,
-    builds the commit `main` points at in its place, and skips the build
+    Asserts that a run dispatched on `main`, or started by `workflow_run`,
+    for any commit other than the one `main` points at, older on `main` or
+    on no branch `main` holds, builds the commit `main` points at in its place, and skips the build
     exactly where `gh run list` counts a `♟️ Store` push run on that commit,
     which starts a deploy of its own.
     """
@@ -65,7 +67,7 @@ def test_a_dispatch_on_main_for_another_commit_builds_the_head_of_main(
     fp.register(["gh", "run", "list", fp.any()], stdout=f"{count}\n")
     task.Deploy(
         commit = commit,
-        event  = task.Event.WORKFLOW_DISPATCH,
+        event  = task.Event[event],
         ref    = "refs/heads/main"
     ).order(
         outputs
@@ -140,6 +142,7 @@ def test_a_push_leaves_the_publish_to_its_store_run(
     [
         param({}, HEAD, "push", ("run", "list"), id="store-runs"),
         param({}, HEAD, "workflow_dispatch", ("api",), id="main"),
+        param({}, HEAD, "workflow_run", ("api",), id="main-on-a-store-run"),
         param(
             {"a1b2c3d": "a1b2c3d" + "0" * 33, "heads/main": HEAD},
             "a1b2c3d",
@@ -189,20 +192,23 @@ def test_a_failed_lookup_fails_the_job(
     assert not outputs.exists()
 
 
+@mark.parametrize("event", ["WORKFLOW_DISPATCH", "WORKFLOW_RUN"])
 @mark.parametrize(
     "commit",
     [param(HEAD, id="current"), param(HEAD[:7], id="current-short")]
 )
-def test_a_dispatch_on_main_for_its_head_builds_that_commit(
+def test_a_run_on_main_for_its_head_builds_that_commit(
     commit   : str,
+    event    : str,
     fp       : FakeProcess,
     task     : ModuleType,
     tmp_path : Path
 ):
     """
-    Asserts that a run dispatched on `main` for the commit `main` points at,
-    whether named by its full hash or a short one, builds the commit it was
-    dispatched for and reads no `♟️ Store` runs.
+    Asserts that a run dispatched on `main`, or started by `workflow_run`,
+    for the commit `main` points at, whether named by its full hash or a
+    short one, builds the commit it was started for and reads no `♟️ Store`
+    runs.
     """
     outputs = tmp_path / "outputs"
     outputs.write_text("earlier=1\n")
@@ -210,7 +216,7 @@ def test_a_dispatch_on_main_for_its_head_builds_that_commit(
     register({"heads/main": HEAD, commit: HEAD}, fp)
     task.Deploy(
         commit = commit,
-        event  = task.Event.WORKFLOW_DISPATCH,
+        event  = task.Event[event],
         ref    = "refs/heads/main"
     ).order(
         outputs
@@ -222,8 +228,9 @@ def test_a_dispatch_on_main_for_its_head_builds_that_commit(
 
 def test_the_run_reads_the_variables_the_step_sets(task: ModuleType):
     """
-    Asserts that the run reads the commit it builds, the event, and the ref
-    from `COMMIT`, `EVENT`, and `REF`.
+    Asserts that the run reads the commit it builds, the event, which a
+    `workflow_run` run names as such, and the ref from `COMMIT`, `EVENT`,
+    and `REF`.
     """
     assert task.Deploy.from_environ(
         {
@@ -232,3 +239,10 @@ def test_the_run_reads_the_variables_the_step_sets(task: ModuleType):
             "REF"    : "refs/heads/main"
         }
     ) == task.Deploy(commit=HEAD, event=task.Event.PUSH, ref="refs/heads/main")
+    assert task.Deploy.from_environ(
+        {
+            "COMMIT" : HEAD,
+            "EVENT"  : "workflow_run",
+            "REF"    : "refs/heads/main"
+        }
+    ).event is task.Event.WORKFLOW_RUN

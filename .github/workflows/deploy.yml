@@ -107,7 +107,7 @@ jobs:
           tools: gh
       - name: Decide which commit the run builds and whether it builds one
         env:
-          COMMIT: ${{ inputs.ref || github.sha }}
+          COMMIT: ${{ inputs.ref || github.event.workflow_run.head_sha || github.sha }}
           EVENT: ${{ github.event_name }}
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
@@ -164,5 +164,12 @@ on:
       ref:
         default: ''
         description: The commit the run builds and publishes, an empty value building the one the branch names
+  workflow_run:
+    branches:
+      - main
+    types:
+      - completed
+    workflows:
+      - ♟️ Store
 permissions:
   contents: read
