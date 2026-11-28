@@ -9,10 +9,13 @@ import { cacheDir, repoRoot } from '../lib/site/paths.ts'
 const { gate } = projectFacts(import.meta.url)
 const root     = repoRoot(import.meta.url)
 
-/** Files whose mocks, fake timers, or mounted apps leak into the next file of a shared worker. */
+/** Files that keep their own environment, each group beside the state it would leave for the next file. */
 const isolated = [
+  // A renderer built with VitePress's markdown plugins keeps its rules and caches between files
   'tests/site/lib/markdown/**/*.test.ts',
+  // Each file mocks `@vueuse/core` and reads pages through the markdown renderer, so a shared registry hands it the mock or renderer state of the file before
   'tests/site/theme/components/data/**/*.test.ts',
+  // Each case mounts an app under fake timers, whose unflushed callbacks and focus survive into the next file
   'tests/site/theme/components/viewer/tool/**/*.test.ts'
 ]
 
