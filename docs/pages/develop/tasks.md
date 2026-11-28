@@ -53,7 +53,7 @@ Every task the repository declares sits below beside its alias and its descripti
 | `py:check` | `check` | Report every formatting rewrite and lint finding, as annotations under GitHub Actions, passing any further arguments to the formatter |
 | `py:coverage` | `coverage` | Run the test suite under coverage, failing below `fail_under`, writing the HTML report, and passing any further arguments to pytest |
 | `py:format` | `format` | Rewrite the Python source to the house style, passing any further arguments to the formatter |
-| `py:full` |  | Run every test under pytest-testmon, skipping the run while no file testmon cannot trace, and no file under `src/scotch/cli/` whose docstrings the help snapshots read, has changed since the last run that passed or failed its tests |
+| `py:full` |  | Run every test under pytest-testmon, exiting zero where tests fail so `py:affected` reruns them, and skipping the run while no file testmon cannot trace, and no file under `src/scotch/cli/` whose docstrings the help snapshots read, has changed since the last run that passed or failed its tests |
 | `py:test` | `test` | Run the test suite, passing any further arguments to pytest |
 
 ### `repo`

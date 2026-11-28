@@ -3,7 +3,8 @@ Pins what the `affected` tasks hand the test runners they wrap:
 
 - The pytest-testmon flags `py:affected` and the `py:full` task it depends
   on hand pytest, selecting where every file testmon cannot trace matches
-  the last successful full run and running the whole suite first otherwise
+  the last full run that passed or failed its tests and running the whole
+  suite first otherwise
 - The mise settings that task's freshness check reads
 - The reference `site:affected` hands Vitest's `--changed`
 
