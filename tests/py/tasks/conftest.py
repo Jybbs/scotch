@@ -50,41 +50,20 @@ def stand_in(
 def affected(launcher: Launcher, pytestconfig: Config, tmp_path: Path) -> Affected:
     """
     Lays out an `Affected` checkout in `tmp_path`, before any run of
-    `py:affected` has recorded its files.
+    `py:affected` has recorded its untraced files.
     """
     return Affected.laid(launcher, pytestconfig.rootpath, tmp_path)
 
 
-@fixture(scope="session")
-def fingerprint(
-    launcher         : Launcher,
-    pytestconfig     : Config,
-    tmp_path_factory : TempPathFactory
-) -> str:
-    """
-    Runs `py:affected` once in a checkout `Affected.laid` lays out and
-    returns the files that full run records, which match what any checkout
-    laid out the same way records, since each line names a file by its path
-    inside the checkout.
-    """
-    affected = Affected.laid(
-        launcher,
-        pytestconfig.rootpath,
-        tmp_path_factory.mktemp("full")
-    )
-    affected.run()
-
-    return affected.recorded.read_text()
-
-
 @fixture
-def recorded(affected: Affected, fingerprint: str) -> Affected:
+def recorded(affected: Affected) -> Affected:
     """
-    Gives the `affected` checkout the files a full run of `py:affected`
-    records, as it stands after one.
+    Runs `py:affected` once in the `affected` checkout, which runs every
+    test and records its untraced files, then empties the log of calls, so
+    each test reads only the calls of its own runs.
     """
-    affected.recorded.parent.mkdir(parents=True)
-    affected.recorded.write_text(fingerprint)
+    affected.run()
+    (affected.root / ".calls").write_text("")
 
     return affected
 

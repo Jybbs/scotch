@@ -62,7 +62,7 @@ jobs:
           - name: ☂️ Coverage
             shared-key: scotch-python
             task: py:coverage
-            tools: coreutils jq python rust uv
+            tools: jq python rust uv
           - name: 📋 Audit
             shared-key: scotch-python
             task: repo:audit
