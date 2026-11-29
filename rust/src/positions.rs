@@ -31,6 +31,10 @@ use std::{
 use integer_encoding::{VarIntReader, VarIntWriter};
 use itertools::{Itertools, izip};
 use memmap2::Mmap;
+use rayon::{
+    iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator},
+    slice::{ParallelSlice, ParallelSliceMut},
+};
 use sucds::{
     Serializable, SucdsError,
     bit_vectors::{Access, BitVector},
@@ -1451,27 +1455,26 @@ impl Positions {
     }
 }
 
-/// Plays each game `by_slot` lists, its place there being its slot, and lists
-/// every position each one reaches.
-fn reached<'a>(by_slot: impl Iterator<Item = Stored<'a>> + Clone) -> Vec<Row> {
-    let mut rows = Vec::with_capacity(
-        by_slot
-            .clone()
-            .map(|game| usize::from(game.plies) + 1)
-            .sum(),
-    );
-
-    for (slot, game) in (0u32..).zip(by_slot) {
-        if let Some(board) = Board::started(game.fen, game.variant) {
-            rows.extend(
-                (0u16..)
-                    .zip(Reader::new(game.moves).keys(board, game.plies))
-                    .map(|(ply, key)| Row { key, ply, slot }),
-            );
-        }
-    }
-
-    rows
+/// Plays each game `by_slot` lists, its place there being its slot, across
+/// every core, and lists every position each one reaches in slot order.
+fn reached(by_slot: &[Stored<'_>]) -> Vec<Row> {
+    by_slot
+        .par_iter()
+        .enumerate()
+        .flat_map_iter(|(slot, game)| {
+            Board::started(game.fen, game.variant)
+                .into_iter()
+                .flat_map(move |board| {
+                    (0u16..)
+                        .zip(Reader::new(game.moves).keys(board, game.plies))
+                        .map(move |(ply, key)| Row {
+                            key,
+                            ply,
+                            slot: u32::try_from(slot).unwrap(),
+                        })
+                })
+        })
+        .collect()
 }
 
 /// Writes the list of slots of one shared key, per `KeyPiece::list`, from its
@@ -1504,17 +1507,17 @@ fn write_list(rows: &[Row], lists: &mut Vec<u8>) -> io::Result<()> {
 /// piece, then `slots`, in the order `Positions::parsed` and the pieces' own
 /// `parsed` read them.
 fn image(stored: &[Stored<'_>]) -> sucds::Result<Vec<u8>> {
-    let games = (0u32..)
-        .take(stored.len())
-        .sorted_by_key(|&game| stored[game as usize].moves)
-        .collect_vec();
+    let mut games = (0u32..).take(stored.len()).collect_vec();
+
+    games.par_sort_by_key(|&game| stored[game as usize].moves);
+
     let by_slot = games
         .iter()
         .map(|&game| stored[game as usize])
         .collect_vec();
-    let mut rows = reached(by_slot.iter().copied());
+    let mut rows = reached(&by_slot);
 
-    rows.sort_unstable();
+    rows.par_sort_unstable();
 
     let distinct = rows.chunk_by(|a, b| a.key == b.key).count() as u64;
     let bits = (distinct.bit_width().saturating_sub(PIECE_BITS)).max(1);
@@ -1522,23 +1525,43 @@ fn image(stored: &[Stored<'_>]) -> sucds::Result<Vec<u8>> {
     let mut body = Vec::new();
     let mut pieces = vec![0];
     let mut rest = rows.as_slice();
+    let mut held = Vec::new();
 
     for at in 0..1u64 << bits {
-        let held = rest.partition_point(|row| row.key >> (u64::BITS - bits) == at);
+        let (piece, after) =
+            rest.split_at(rest.partition_point(|row| row.key >> (u64::BITS - bits) == at));
 
-        KeyPiece::image(&rest[..held], bits, shift, &mut body)?;
+        held.push(piece);
+        rest = after;
+    }
+
+    for piece in held
+        .par_iter()
+        .map(|rows| {
+            let mut image = Vec::new();
+
+            KeyPiece::image(rows, bits, shift, &mut image).map(|()| image)
+        })
+        .collect::<sucds::Result<Vec<_>>>()?
+    {
+        body.extend(piece);
         pieces.push(body.len() as u64);
-        rest = &rest[held..];
     }
 
     let keyed = body.len() as u64;
     let mut shelves = vec![0];
 
-    for (numbers, shelf) in games
-        .chunks(1 << SHELF_BITS)
-        .zip(by_slot.chunks(1 << SHELF_BITS))
+    for shelf in games
+        .par_chunks(1 << SHELF_BITS)
+        .zip(by_slot.par_chunks(1 << SHELF_BITS))
+        .map(|(numbers, shelf)| {
+            let mut image = Vec::new();
+
+            GamePiece::image(numbers, shelf, &mut image).map(|()| image)
+        })
+        .collect::<sucds::Result<Vec<_>>>()?
     {
-        GamePiece::image(numbers, shelf, &mut body)?;
+        body.extend(shelf);
         shelves.push(body.len() as u64 - keyed);
     }
 

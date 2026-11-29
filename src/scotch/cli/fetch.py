@@ -54,7 +54,7 @@ def games():
 
     failure = None
 
-    with ThreadPoolExecutor() as pool:
+    with ThreadPoolExecutor(max_workers=max(1, min(len(sources), 32))) as pool:
         for source, download in zip(sources, pool.map(fetch, sources)):
             if isinstance(download, OSError):
                 failure = failure or f"Could not fetch {source.address}: {download}"
@@ -62,8 +62,10 @@ def games():
 
             known    = recorded.get(source.address)
             manifest = manifest.recording(source.address, download)
-            manifest.write(settings.downloads)
             print(f"{'Unchanged' if download is known else 'Fetched'} {source.address}")
+
+    if manifest.downloads != recorded:
+        manifest.write(settings.downloads)
 
     if failure:
         raise SystemExit(failure)

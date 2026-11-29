@@ -103,13 +103,20 @@ def games():
     floors  = list(map(declared.floor, sources))
     folder  = settings.batches / code()
 
+    largest = sorted(
+        range(len(sources)),
+        key     = lambda at: sources[at].path(settings.downloads).stat().st_size,
+        reverse = True
+    )
+
     with ProcessPoolExecutor() as pool:
-        batches = list(
-            pool.map(
-                partial(Batch.cached, directory=settings.downloads, folder=folder),
-                digests,
-                floors,
-                sources
+        batches = dict(
+            zip(
+                largest,
+                pool.map(
+                    partial(Batch.cached, directory=settings.downloads, folder=folder),
+                    *zip(*((digests[at], floors[at], sources[at]) for at in largest))
+                )
             )
         )
 
@@ -121,6 +128,8 @@ def games():
     for path in (*settings.batches.glob("*"), *folder.glob("*")):
         if path not in kept and path != folder:
             rmtree(path) if path.is_dir() else path.unlink()
+
+    batches = [batches[at] for at in range(len(sources))]
 
     for batch in batches:
         print(batch.summary)
