@@ -13,24 +13,25 @@ const root     = repoRoot(import.meta.url)
 const isolated = [
   // A renderer built with VitePress's markdown plugins keeps its rules and caches between files
   'tests/site/lib/markdown/**/*.test.ts',
-  // Each file mocks `@vueuse/core` or renders pages, so a shared registry hands it the previous file's mock or renderer state
+  // The folder holds files that mock `@vueuse/core` or render pages, so a shared registry hands each the previous file's mock or renderer state
   'tests/site/theme/components/data/**/*.test.ts',
   // Each folder holds files that mock a module, which never reaches a module an earlier file in the worker already imported with the real one
   'tests/site/lib/front/**/*.test.ts',
   'tests/site/theme/components/front/**/*.test.ts',
   'tests/site/theme/components/reference/**/*.test.ts',
-  'tests/site/theme/components/viewer/controls.test.ts',
   // Each file mocks a module the same way
-  'tests/site/lib/cards/draw.test.ts',
-  'tests/site/lib/methods/passes.test.ts',
-  'tests/site/lib/methods/stepping.test.ts',
-  'tests/site/lib/motion/control.test.ts',
   'tests/site/lib/readme/reel.test.ts',
   'tests/site/lib/viewer/matcher.test.ts',
   'tests/site/theme/components/colophon.test.ts',
   'tests/site/theme/components/figure.test.ts',
+  'tests/site/theme/components/viewer/controls.test.ts',
   'tests/site/theme/index.test.ts',
   'tests/site/theme/layout.test.ts',
+  // Each file imports a module again under a mock, which stays loaded against the mock for the next file once the case unmocks it
+  'tests/site/lib/cards/draw.test.ts',
+  'tests/site/lib/methods/passes.test.ts',
+  'tests/site/lib/methods/stepping.test.ts',
+  'tests/site/lib/motion/control.test.ts',
   // Each case mounts an app under fake timers, whose unflushed callbacks and focus survive into the next file
   'tests/site/theme/components/viewer/tool/**/*.test.ts'
 ]
