@@ -6,10 +6,12 @@ by its path.
 """
 
 from concurrent.futures import ProcessPoolExecutor
-from cyclopts           import App
+from cyclopts           import App, Parameter
+from cyclopts.types     import NonNegativeInt, PositiveInt
 from functools          import partial
 from hashlib            import sha256
 from shutil             import rmtree
+from typing             import Annotated
 
 from scotch.cli.settings    import Settings, root
 from scotch.index.tables    import Batch, PositionIndex
@@ -72,7 +74,21 @@ def fetched() -> tuple[Sources, Manifest, Settings, list[Source]]:
     return declared, manifest, settings, sources
 
 
-def games(shard: int | None = None, shards: int = 1):
+def games(
+    *,
+    shard  : Annotated[
+        NonNegativeInt | None,
+        Parameter(
+            help = (
+                "The shard to keep the batches of, counting from 0, or none to build "
+                "the index."
+            )
+        )
+    ] = None,
+    shards : Annotated[
+        PositiveInt, Parameter(help="The count of shards the files are dealt into.")
+    ] = 1
+):
     """
     Reads the games of every file `scotch fetch games` downloaded into the
     `downloads` folder of the data directory, handing the files to a pool
@@ -98,19 +114,15 @@ def games(shard: int | None = None, shards: int = 1):
     the bytes the manifest records.
 
     Where `shard` is given, keeps only the batches of the files at every
-    `shards`th place the manifest records from the `shard`th, counted
-    from zero, and writes no index, so a file stays in its shard while
-    `sources.toml` and `shards` are unchanged and the shards' batches, put
-    under one folder, let a run without `shard` merge them with no file
-    to parse.
-
-    Parameters
-    ----------
-    shard
-        The shard to keep the batches of, or none to build the index.
-    shards
-        The count of shards the files are dealt into.
+    place of `shards` the manifest records, starting at the place `shard`
+    names counted from zero, and writes no index, so a file stays in its
+    shard while `sources.toml` and `shards` are unchanged and the shards'
+    batches, put under one folder, let a run without `shard` merge them with
+    no file to parse. Exits nonzero where `shard` is not below `shards`.
     """
+    if shard is not None and shard >= shards:
+        raise SystemExit(f"Shard {shard} is not below the {shards} shards")
+
     declared, manifest, settings, sources = fetched()
     batches = opened(
         declared = declared,

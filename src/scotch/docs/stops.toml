@@ -125,6 +125,12 @@ message  = "The index under <index> holds another layout"
 when     = "The index was built in a layout other than the one this version reads"
 
 [[stops]]
+clears   = "Pass a `--shard` below `--shards`"
+commands = ["index games"]
+message  = "Shard <shard> is not below the <shards> shards"
+when     = "`--shard` is not below `--shards`"
+
+[[stops]]
 clears   = "Run `scotch fetch games`"
 commands = ["index games"]
 message  = "No file has been fetched under <downloads>"

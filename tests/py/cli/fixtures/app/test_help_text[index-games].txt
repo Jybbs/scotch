@@ -1,4 +1,4 @@
-Usage: scotch index games [ARGS]
+Usage: scotch index games [OPTIONS]
 
 Reads the games of every file scotch fetch games downloaded into the downloads  
 folder of the data directory, handing the files to a pool of processes, and     
@@ -20,14 +20,15 @@ naming its file, its place there, and its players, and the count of games
 indexed. Exits nonzero where no file has been fetched, or naming each file to   
 parse whose copy on disk no longer holds the bytes the manifest records.        
 
-Where shard is given, keeps only the batches of the files at every shardsth     
-place the manifest records from the shardth, counted from zero, and writes no   
-index, so a file stays in its shard while sources.toml and shards are unchanged 
-and the shards' batches, put under one folder, let a run without shard merge    
-them with no file to parse.
+Where shard is given, keeps only the batches of the files at every place of     
+shards the manifest records, starting at the place shard names counted from     
+zero, and writes no index, so a file stays in its shard while sources.toml and  
+shards are unchanged and the shards' batches, put under one folder, let a run   
+without shard merge them with no file to parse. Exits nonzero where shard is not
+below shards.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
-│ SHARD --shard    The shard to keep the batches of, or none to build the      │
-│                  index.                                                      │
-│ SHARDS --shards  The count of shards the files are dealt into. [default: 1]  │
+│ --shard INT   The shard to keep the batches of, counting from 0, or none to  │
+│               build the index.                                               │
+│ --shards INT  The count of shards the files are dealt into. [default: 1]     │
 ╰──────────────────────────────────────────────────────────────────────────────╯

@@ -279,6 +279,21 @@ def test_a_file_whose_bytes_changed_is_read_again_rather_than_from_its_batch(
     assert PositionIndex.read(data / "index").positions.games == 2
 
 
+def test_a_shard_past_the_count_of_shards_exits_naming_both(
+    fetched: Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a shard not below the count of shards exits nonzero naming
+    both, keeping no batch.
+    """
+    fetched(("players/A.pgn", b"1. e4 *\n"))
+
+    assert (
+        invoke("index", "games", "--shard", "2", "--shards", "2")
+        == "Shard 2 is not below the 2 shards"
+    )
+
+
 def test_an_index_build_clears_the_files_of_the_last_build(
     data    : Path,
     fetched : Callable[..., tuple[Source, ...]]
