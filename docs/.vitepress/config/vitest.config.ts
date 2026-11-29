@@ -9,7 +9,7 @@ import { cacheDir, repoRoot } from '../lib/site/paths.ts'
 const { gate } = projectFacts(import.meta.url)
 const root     = repoRoot(import.meta.url)
 
-/** Files that keep their own environment, each group beside the state it would leave for the next file. */
+/** Files that keep their own environment, each group beside the state a shared worker would carry between it and another file. */
 const isolated = [
   // A renderer built with VitePress's markdown plugins keeps its rules and caches between files
   'tests/site/lib/markdown/**/*.test.ts',
@@ -32,7 +32,7 @@ const isolated = [
   'tests/site/lib/methods/passes.test.ts',
   'tests/site/lib/methods/stepping.test.ts',
   'tests/site/lib/motion/control.test.ts',
-  // Each case mounts an app under fake timers, whose unflushed callbacks and focus survive into the next file
+  // Each file mocks `vitepress` as the files above mock their modules, and most cases mount the Viewer under fake timers, whose unflushed callbacks and focus survive into the next file
   'tests/site/theme/components/viewer/tool/**/*.test.ts'
 ]
 
