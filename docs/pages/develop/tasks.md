@@ -30,7 +30,7 @@ Every task the repository declares sits below beside its alias and its descripti
 |---|---|---|
 | `gha:cut` |  | Create or refresh the draft release of the version on `main` |
 | `gha:order` |  | Decide a `♟️ Deploy` run's commit and whether it builds the store |
-| `gha:prune` |  | Delete each tool cache and Cargo cache a newer one replaced |
+| `gha:prune` |  | Delete each cache a newer one replaced |
 | `gha:retire` |  | Delete each store file R2 holds past the newest earlier ones |
 | `gha:reuse` |  | Copy the coverage total `♟️ CI` attached for the tree on `main` |
 | `gha:scoresheet` |  | Write the workflow run's summary and exit with its verdict |

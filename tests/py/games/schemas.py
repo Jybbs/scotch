@@ -255,6 +255,23 @@ def test_a_variant_tag_adds_one_problem_for_any_variant_but_standard(
     assert game.problems == problems
 
 
+def test_a_game_rated_below_the_floor_holds_no_moves_and_keeps_its_tags():
+    """
+    Asserts that a parse under a floor leaves the moves of a game rated
+    below it unparsed while a game at the floor reads whole, and that both
+    keep their tags and the rating `rated` reads from them.
+    """
+    low, high = Game.parse(
+        '[WhiteElo "2400"]\n\n1. e4 e5 *\n\n[WhiteElo "2500"]\n\n1. e4 e5 *\n',
+        2500
+    )
+
+    assert (low.moves, low.rating, high.moves != (), high.rating) == (
+        (),
+        2400, True, 2500
+    )
+
+
 def test_a_game_reads_from_a_member_of_a_zip_archive(tmp_path: Path):
     """
     Asserts that a PGN file read in place from inside a zip archive, as

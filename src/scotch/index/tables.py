@@ -567,7 +567,7 @@ class Batch:
         it names that it moves onto it once whole, so a read cut off partway
         keeps no batch.
         """
-        kept = cls.kept(digest, floor, folder)
+        kept = cls.kept(digest, floor, folder, source)
 
         if kept.is_dir():
             return cls(
@@ -591,21 +591,24 @@ class Batch:
         return batch
 
     @staticmethod
-    def kept(digest: str, floor: int, folder: Path) -> Path:
+    def kept(digest: str, floor: int, folder: Path, source: Source) -> Path:
         """
-        Names the folder under `folder` that keeps the batch of a file
-        holding the bytes `digest` names, read at `floor`.
+        Names the folder under `folder` that keeps the batch of the file
+        `source` declares, holding the bytes `digest` names, read at
+        `floor`, which carries the address the batch's rows and notes name.
         """
-        return folder / f"{digest}-{floor}"
+        address = sha256(str(source.address).encode()).hexdigest()
+
+        return folder / f"{address}-{digest}-{floor}"
 
     @classmethod
     def read(cls, directory: Path, source: Source, floor: int = 0) -> Self:
         """
         Reads the games of the file `source` declares, fetched under
-        `directory`, leaving out each game rated below `floor` and each game
-        whose `problems` hold anything.
+        `directory`, leaving out each game rated below `floor`, whose moves
+        it never parses, and each game whose `problems` hold anything.
         """
-        read  = list(source.games(directory))
+        read  = list(source.games(directory, floor))
         games = [game for game in read if game.rating >= floor]
         left  = tuple(game for game in games if game.problems)
 

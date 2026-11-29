@@ -60,7 +60,7 @@ def test_a_batch_kept_reads_back_as_the_file_it_was_read_from_reads(tmp_path: Pa
         second.omitted.equals(first.omitted),
         second.summary,
         sorted(path.name for path in kept.iterdir())
-    ) == (True, True, first.summary, ["a" * 64 + "-0"])
+    ) == (True, True, first.summary, [Batch.kept("a" * 64, 0, kept, source).name])
 
 
 def test_a_batch_leaves_out_each_game_with_a_problem(tmp_path: Path):
@@ -92,6 +92,25 @@ def test_a_batch_leaves_out_each_game_with_a_problem(tmp_path: Path):
     ) == [1, 4]
 
 
+def test_a_batch_of_the_same_bytes_at_another_address_is_kept_beside_the_first(
+    tmp_path: Path
+):
+    """
+    Asserts that two files declared at two addresses holding the same bytes
+    each keep a batch naming their own address, rather than reading the
+    first's back.
+    """
+    body   = b'[Event "?"]\n\n1. e4 e5 2. Qxf7 *\n'
+    first  = land(tmp_path, "First.pgn", body=body)
+    second = land(tmp_path, "Second.pgn", body=body)
+    kept   = tmp_path / "batches"
+    one    = Batch.cached("c" * 64, 0, first, directory=tmp_path, folder=kept)
+    two    = Batch.cached("c" * 64, 0, second, directory=tmp_path, folder=kept)
+
+    assert (len(list(kept.iterdir())), one.notes != two.notes) == (2, True)
+    assert "Second.pgn" in two.notes[0]
+
+
 def test_a_batch_read_at_another_floor_is_kept_beside_the_first(tmp_path: Path):
     """
     Asserts that reading one file at two floors keeps a batch for each and
@@ -103,10 +122,9 @@ def test_a_batch_read_at_another_floor_is_kept_beside_the_first(tmp_path: Path):
     high   = Batch.cached("b" * 64, 2000, source, directory=tmp_path, folder=kept)
 
     assert (low.rows.height, high.rows.height, high.below) == (1, 0, 1)
-    assert sorted(path.name for path in kept.iterdir()) == [
-        "b" * 64 + "-0",
-        "b" * 64 + "-2000"
-    ]
+    assert sorted(path.name for path in kept.iterdir()) == sorted(
+        Batch.kept("b" * 64, floor, kept, source).name for floor in (0, 2000)
+    )
 
 
 def test_a_game_reaching_a_stored_game_by_another_move_order_matches_it(
@@ -140,6 +158,14 @@ def test_a_game_read_from_a_source_reads_back_with_its_origin(tmp_path: Path):
     )
 
     assert PositionIndex.build(stored).game(1) == stored[1]
+
+
+def test_a_game_sharing_no_position_matches_nothing(index: PositionIndex):
+    """
+    Asserts that a game set up from a position no stored game reaches finds
+    no match.
+    """
+    assert index.match(line("O-O", FEN="4k3/8/8/8/8/8/8/4K2R w K - 0 1")) is None
 
 
 @mark.parametrize(
@@ -203,12 +229,40 @@ def test_a_batch_counts_each_game_rated_below_its_floor(
     assert batch.summary == summary
 
 
-def test_a_game_sharing_no_position_matches_nothing(index: PositionIndex):
+def test_a_game_that_leaves_a_stored_game_and_returns_matches_the_longer_run(
+    index  : PositionIndex,
+    stored : list[Game]
+):
     """
-    Asserts that a game set up from a position no stored game reaches finds
-    no match.
+    Asserts that a game following Kasparov–Sosonko for six plies, then
+    withdrawing both knights and replaying them, matches over the nine
+    positions after its return, each four plies later than Kasparov's.
     """
-    assert index.match(line("O-O", FEN="4k3/8/8/8/8/8/8/4K2R w K - 0 1")) is None
+    match = index.match(
+        line(
+            "d4",
+            "Nf6",
+            "c4",
+            "e6",
+            "Nf3",
+            "d5",
+            "Ng1",
+            "Ng8",
+            "Nf3",
+            "Nf6",
+            "Nc3",
+            "Bb4",
+            "cxd5",
+            "exd5",
+            "Bg5",
+            "h6",
+            "Bh4",
+            "c5"
+        )
+    )
+
+    assert match.game == stored[0]
+    assert match.span == Span(length=9, offset=-4, start=10)
 
 
 @mark.parametrize(
@@ -246,42 +300,6 @@ def test_a_publish_cut_off_partway_leaves_the_earlier_store_readable(
         earlier | ({later.name: later.read_bytes()} if landed else {})
     )
     assert loads((path.parent / "manifest.json").read_text())["store"] == path.name
-
-
-def test_a_game_that_leaves_a_stored_game_and_returns_matches_the_longer_run(
-    index  : PositionIndex,
-    stored : list[Game]
-):
-    """
-    Asserts that a game following Kasparov–Sosonko for six plies, then
-    withdrawing both knights and replaying them, matches over the nine
-    positions after its return, each four plies later than Kasparov's.
-    """
-    match = index.match(
-        line(
-            "d4",
-            "Nf6",
-            "c4",
-            "e6",
-            "Nf3",
-            "d5",
-            "Ng1",
-            "Ng8",
-            "Nf3",
-            "Nf6",
-            "Nc3",
-            "Bb4",
-            "cxd5",
-            "exd5",
-            "Bg5",
-            "h6",
-            "Bh4",
-            "c5"
-        )
-    )
-
-    assert match.game == stored[0]
-    assert match.span == Span(length=9, offset=-4, start=10)
 
 
 def test_a_game_two_batches_repeat_is_indexed_once_under_the_first(tmp_path: Path):
@@ -329,6 +347,44 @@ def test_a_publish_of_the_same_index_again_leaves_the_store_as_it_stood(
     index.publish(tmp_path)
 
     assert {file.name: file.read_bytes() for file in tmp_path.iterdir()} == earlier
+
+
+def test_a_published_store_holds_each_piece_and_the_tags_of_its_games(
+    index    : PositionIndex,
+    stored   : list[Game],
+    tmp_path : Path
+):
+    """
+    Asserts that a published store opens on a head as long as its manifest
+    names, then holds each key piece as `positions.bin` holds it, then one
+    block of raw DEFLATE per game piece holding the piece and the tags of
+    each stored game its slots hold, under a name hashed from its bytes.
+    """
+    path           = index.publish(tmp_path)
+    data           = path.read_bytes()
+    manifest       = loads((tmp_path / "manifest.json").read_text())
+    keyed, shelved = index.positions.pieces
+    keys           = b"".join(index.positions.part(True, at) for at in range(keyed))
+    rest           = data[manifest["head"] + len(keys) :]
+    shelves        = []
+
+    for _ in range(shelved):
+        block = decompressobj(wbits=-15)
+        whole = block.decompress(rest)
+        rest  = block.unused_data
+        size  = int.from_bytes(whole[:4], "little")
+        shelves.append((whole[4 : 4 + size], loads(whole[4 + size :])))
+
+    assert manifest["store"] == path.name == f"{sha256(data).hexdigest()[:16]}.bin"
+    assert data[manifest["head"] :].startswith(keys)
+    assert rest == b""
+    assert shelves == [
+        (
+            index.positions.part(False, at),
+            [stored[number].tags for number in index.positions.numbers(at)]
+        )
+        for at in range(shelved)
+    ]
 
 
 @mark.parametrize(
@@ -410,42 +466,29 @@ def test_a_store_reads_back_as_it_was_built(store: list[Game], tmp_path: Path):
     assert list(map(PositionIndex.read(tmp_path).game, range(len(store)))) == store
 
 
-def test_a_published_store_holds_each_piece_and_the_tags_of_its_games(
-    index    : PositionIndex,
-    stored   : list[Game],
-    tmp_path : Path
+def test_a_read_cut_off_while_a_batch_is_written_keeps_no_batch(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
 ):
     """
-    Asserts that a published store opens on a head as long as its manifest
-    names, then holds each key piece as `positions.bin` holds it, then one
-    block of raw DEFLATE per game piece holding the piece and the tags of
-    each stored game its slots hold, under a name hashed from its bytes.
+    Asserts that a batch whose rows fail to write leaves no folder under the
+    name that holds a kept batch, so the next read parses the file again.
     """
-    path           = index.publish(tmp_path)
-    data           = path.read_bytes()
-    manifest       = loads((tmp_path / "manifest.json").read_text())
-    keyed, shelved = index.positions.pieces
-    keys           = b"".join(index.positions.part(True, at) for at in range(keyed))
-    rest           = data[manifest["head"] + len(keys) :]
-    shelves        = []
+    source = land(tmp_path, "Cut.pgn", body=b"1. e4 *\n")
+    kept   = tmp_path / "batches"
 
-    for _ in range(shelved):
-        block = decompressobj(wbits=-15)
-        whole = block.decompress(rest)
-        rest  = block.unused_data
-        size  = int.from_bytes(whole[:4], "little")
-        shelves.append((whole[4 : 4 + size], loads(whole[4 + size :])))
+    def fail(*_: object):
+        """
+        Raises the error a full disk raises.
+        """
+        raise OSError("disk")
 
-    assert manifest["store"] == path.name == f"{sha256(data).hexdigest()[:16]}.bin"
-    assert data[manifest["head"] :].startswith(keys)
-    assert rest == b""
-    assert shelves == [
-        (
-            index.positions.part(False, at),
-            [stored[number].tags for number in index.positions.numbers(at)]
-        )
-        for at in range(shelved)
-    ]
+    monkeypatch.setattr(DataFrame, "write_parquet", fail)
+
+    with raises(OSError):
+        Batch.cached("d" * 64, 0, source, directory=tmp_path, folder=kept)
+
+    assert not Batch.kept("d" * 64, 0, kept, source).exists()
 
 
 def test_a_reference_names_the_stored_game_read_from_it():

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# MISE description = "Delete each tool cache and Cargo cache a newer one replaced"
+# MISE description = "Delete each cache a newer one replaced"
 """
 Deletes each Actions cache entry a newer entry replaced, which the `🧹
 Prune` job of `♟️ Warm` runs once every Kit job and Cargo job has succeeded.
@@ -13,6 +13,8 @@ from json        import loads
 from operator    import attrgetter
 from subprocess  import run
 from typing      import Self
+
+DATA = ("batches-", "downloads-", "store-", "uv-")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -38,7 +40,8 @@ class Entry:
     hash of the tool subset and then the hash of the mise config and
     lockfile, and for a Cargo cache ends on the runner's system and
     architecture, the hash of the Rust toolchain and environment, and then
-    the hash of the crate's manifest and lockfile.
+    the hash of the crate's manifest and lockfile, and for a download or
+    batch cache opens on `downloads-`, `batches-`, `store-`, or `uv-`.
     """
 
     ref: str
@@ -61,8 +64,14 @@ class Entry:
         - For a Cargo cache, the key `Swatinem/rust-cache` writes up to its
           two trailing hashes, whichever toolchain or crate lockfile an
           older key was saved under
+        - For a download, batch, store, or uv cache, its first field, since
+          each save holds all the work an earlier one held and every key
+          after the first field names the inputs it was saved for
         """
         fields = self.key.split("-")
+
+        if self.key.startswith(DATA):
+            return self.ref, fields[0]
 
         if self.key.startswith("v0-rust-"):
             return self.ref, "-".join(fields[:-2])
@@ -99,9 +108,10 @@ class Store:
     def from_gh(cls) -> Self:
         """
         Lists the repository's entries `jdx/mise-action` and
-        `Swatinem/rust-cache` saved, whose keys open on the `mise-v1-`
-        and `v0-rust-` prefixes they write, through `gh cache list`, whose
-        `--jq` filter renames each field to the one `Entry` declares.
+        `Swatinem/rust-cache` saved, whose keys open on the `mise-v1-` and
+        `v0-rust-` prefixes they write, and the ones `♟️ Deploy` saved under
+        `DATA`, through `gh cache list`, whose `--jq` filter renames each
+        field to the one `Entry` declares.
         """
         listing = run(
             [
@@ -117,7 +127,7 @@ class Store:
             entries = tuple(
                 Entry(**entry)
                 for entry in loads(listing.stdout)
-                if entry["key"].startswith(("mise-v1-", "v0-rust-"))
+                if entry["key"].startswith(("mise-v1-", "v0-rust-", *DATA))
             )
         )
 

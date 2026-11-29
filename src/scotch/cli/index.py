@@ -9,7 +9,6 @@ from concurrent.futures import ProcessPoolExecutor
 from cyclopts           import App
 from functools          import partial
 from hashlib            import sha256
-from pathlib            import Path
 from shutil             import rmtree
 
 from scotch.cli.settings    import Settings, root
@@ -20,27 +19,34 @@ from scotch.sources.writers import swapped
 
 def code() -> str:
     """
-    Digests the code that reads a game, every file of the `scotch.games`
-    and `scotch.index` packages and of the crate under the project's `rust`
-    folder, so a batch kept under one digest is never read as another's.
+    Digests the code a batch runs under, the crate's manifest, lockfile,
+    and sources apart from `wasm.rs`, the modules of `scotch.games` and
+    `scotch.index`, `scotch.sources.schemas`, and `uv.lock`, each read from
+    the project's root, so a batch kept under one digest is never read as
+    another's and a built extension, which two builds of one source do not
+    share bytes in, never enters it.
     """
+    base   = root()
     digest = sha256()
+    paths  = {
+        path
+        for pattern in (
+            "rust/Cargo.lock", "rust/Cargo.toml", "rust/src/*.rs",
+            "src/scotch/games/*.py", "src/scotch/index/*.py",
+            "src/scotch/sources/schemas.py", "uv.lock"
+        )
+        for path in base.glob(pattern)
+    } - {base / "rust" / "src" / "wasm.rs"}
 
-    for base in (
-        Path(__file__).parents[1] / "games",
-        Path(__file__).parents[1] / "index",
-        root() / "rust"
-    ):
-        for path in sorted(base.rglob("*")):
-            if path.is_file() and not {"__pycache__", "target"} & set(path.parts):
-                digest.update(
-                    (
-                        path.relative_to(base)
-                            .as_posix()
-                            .encode()
-                    )
-                )
-                digest.update(path.read_bytes())
+    for path in sorted(paths):
+        digest.update(
+            (
+                path.relative_to(base)
+                    .as_posix()
+                    .encode()
+            )
+        )
+        digest.update(path.read_bytes())
 
     return digest.hexdigest()
 
@@ -107,11 +113,14 @@ def games():
             )
         )
 
-    kept = {Batch.kept(digest, floor, folder) for digest, floor in zip(digests, floors)}
+    kept = {
+        Batch.kept(digest, floor, folder, source)
+        for digest, floor, source in zip(digests, floors, sources)
+    }
 
     for path in (*settings.batches.glob("*"), *folder.glob("*")):
         if path not in kept and path != folder:
-            rmtree(path)
+            rmtree(path) if path.is_dir() else path.unlink()
 
     for batch in batches:
         print(batch.summary)

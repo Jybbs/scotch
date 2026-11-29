@@ -275,25 +275,48 @@ def test_an_index_build_with_nothing_fetched_exits_naming_the_folder(data: Path)
     )
 
 
-def test_the_code_digest_changes_with_a_file_of_the_crate(
+def test_the_code_digest_changes_with_the_code_a_batch_runs(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
 ):
     """
-    Asserts that the digest of the code that reads a game changes where a
-    file of the crate under the project's `rust` folder does, and ignores a
-    file under its `target` folder.
+    Asserts that the digest of the code a batch runs under changes where
+    a source of the crate or a module of `scotch.games` does, and ignores
+    the crate's `wasm.rs` and `target` folder and the extension built under
+    `scotch.games`.
     """
-    (tmp_path / "rust" / "src").mkdir(parents=True)
-    (tmp_path / "rust" / "target").mkdir()
+    for folder in ("rust/src", "rust/target", "src/scotch/games", "src/scotch/index"):
+        (tmp_path / folder).mkdir(parents=True)
+
     (tmp_path / "rust" / "src" / "lib.rs").write_text("one")
     monkeypatch.setattr("scotch.cli.index.root", lambda: tmp_path)
 
     before = code()
-    (tmp_path / "rust" / "target" / "built").write_text("x")
+
+    for ignored in (
+        "rust/src/wasm.rs", "rust/target/built",
+        "src/scotch/games/readers.cpython-315-darwin.so"
+    ):
+        (tmp_path / ignored).write_text("x")
 
     assert code() == before
 
     (tmp_path / "rust" / "src" / "lib.rs").write_text("two")
+
+    assert code() != before
+
+    (tmp_path / "rust" / "src" / "lib.rs").write_text("one")
+
+    assert code() == before
+
+    (tmp_path / "src" / "scotch" / "games" / "schemas.py").write_text("x")
+
+    assert code() != before
+
+    (tmp_path / "src" / "scotch" / "games" / "schemas.py").unlink()
+
+    assert code() == before
+
+    (tmp_path / "src" / "scotch" / "index" / "tables.py").write_text("x")
 
     assert code() != before

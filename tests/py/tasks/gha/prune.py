@@ -20,12 +20,12 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
     task    : ModuleType
 ):
     """
-    Asserts that every entry but the newest of its ref and tool subset,
-    or of its ref and Cargo cache, is deleted, in the order the listing
-    gives them, an older entry naming another mise version, runner image,
-    toolchain, or crate lockfile included, while a tool subset, a Cargo
-    cache, or a ref of its own keeps its one entry, and an entry another
-    action saved stays.
+    Asserts that every entry but the newest of its ref and tool subset, or
+    of its ref and Cargo cache, or of its ref and download, batch, or store
+    cache, is deleted, in the order the listing gives them, an older entry
+    naming another mise version, runner image, toolchain, or crate lockfile
+    included, while a tool subset, a Cargo cache, or a ref of its own keeps
+    its one entry, and an entry another action saved stays.
     """
     listing(
         (
@@ -71,9 +71,21 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
         (
             11, "node-cache-Linux-x64-npm-bbb",
             "refs/heads/main", "2026-10-01T12:00:00Z"
+        ),
+        (
+            12, "batches-cccc-dddd", "refs/heads/main", "2026-09-30T12:00:00Z"
+        ),
+        (
+            13, "batches-eeee-ffff", "refs/heads/main", "2026-10-02T12:00:00Z"
+        ),
+        (
+            14, "downloads-gggg", "refs/heads/main", "2026-09-30T12:00:00Z"
+        ),
+        (
+            15, "downloads-hhhh", "refs/heads/main", "2026-10-02T12:00:00Z"
         )
     )
-    fp.register(["gh", "cache", "delete", fp.any()], occurrences=4)
+    fp.register(["gh", "cache", "delete", fp.any()], occurrences=6)
 
     task.Store.from_gh().prune()
 
@@ -85,7 +97,9 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
         ["gh", "cache", "delete", "2"],
         ["gh", "cache", "delete", "1"],
         ["gh", "cache", "delete", "6"],
-        ["gh", "cache", "delete", "8"]
+        ["gh", "cache", "delete", "8"],
+        ["gh", "cache", "delete", "12"],
+        ["gh", "cache", "delete", "14"]
     ]
 
 

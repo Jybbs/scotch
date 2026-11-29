@@ -45,17 +45,17 @@ class Fetcher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Opens the session every request goes through, whose adapter sends
         a request again where it fails to connect, times out before the
         response's headers arrive, or meets the status 429, 500, 502, 503,
-        or 504, waiting 2 seconds before the second retry and doubling
-        the wait before each one after it up to 120 seconds, or the time
-        a `Retry-After` header names. Each request names `scotch` and
-        its version as its user agent, since PGN Mentor answers the one
+        or 504, at once and never waiting, a `Retry-After` header included,
+        until `retries` retries have been sent. Each request names `scotch`
+        and its version as its user agent, since PGN Mentor answers the one
         `requests` sends by default with status 465.
         """
         session = Session()
         adapter = HTTPAdapter(
             max_retries = Retry(
-                backoff_factor   = 1,
-                status_forcelist = (
+                backoff_factor             = 0,
+                respect_retry_after_header = False,
+                status_forcelist           = (
                     HTTPStatus.TOO_MANY_REQUESTS, HTTPStatus.INTERNAL_SERVER_ERROR,
                     HTTPStatus.BAD_GATEWAY, HTTPStatus.SERVICE_UNAVAILABLE,
                     HTTPStatus.GATEWAY_TIMEOUT

@@ -14,7 +14,7 @@ The job runs this script on the runner's own `python3`, so it imports the
 standard library alone, and calls the `gh` that `.mise/config.toml` pins.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses     import dataclass
 from enum            import StrEnum, auto
 from os              import environ
@@ -22,7 +22,8 @@ from pathlib         import Path, PurePosixPath
 from subprocess      import run
 from typing          import Self
 
-STORE = (
+LISTED = 300
+STORE  = (
     ".github/actions/provision/action.yml", ".github/workflows/deploy.yml",
     ".mise/bin/**", ".mise/config.toml",
     ".mise/mise.lock", ".mise/tasks/data/**",
@@ -121,29 +122,37 @@ class Deploy:
         """
         Reads whether a file the store is built from changed between the
         base and `commit`, which holds for a run with no base to read the
-        changes against.
+        changes against and for one whose list may be cut short.
         """
         if not self.base.strip("0"):
             return True
 
-        return any(
+        files = changed(self.base, commit)
+
+        return len(files) >= LISTED or any(
             PurePosixPath(file).full_match(pattern)
-            for file in changed(self.base, commit)
+            for file in files
             for pattern in STORE
         )
 
 
-def changed(base: str, commit: str) -> Iterable[str]:
+"""
+The most files the compare endpoint lists for one comparison, all on its
+first page.
+"""
+
+
+def changed(base: str, commit: str) -> list[str]:
     """
-    Lists each file that differs between `base` and `commit`, through the
-    compare endpoint of GitHub's API, which pages its files.
+    Lists the files that differ between `base` and `commit`, through the
+    first page of the compare endpoint of GitHub's API, which lists `LISTED`
+    files at most.
     """
     return printed(
         "api",
         f"repos/{{owner}}/{{repo}}/compare/{base}...{commit}",
         "--jq",
-        ".files[].filename",
-        "--paginate"
+        ".files[].filename"
     ).splitlines()
 
 

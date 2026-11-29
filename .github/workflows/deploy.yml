@@ -16,9 +16,16 @@ jobs:
           ref: ${{ needs.order.outputs.commit }}
           shared-key: scotch-python
           tools: jq python rust uv
-      - name: Hash the code that reads a game
+      - name: Restore the uv cache
+        id: uv
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: uv-${{ hashFiles('uv.lock') }}
+          path: ~/.cache/uv
+          restore-keys: uv-
+      - name: Hash the code a batch runs under
         env:
-          HASH: ${{ hashFiles('rust/**', 'src/scotch/games/**', 'src/scotch/index/**') }}
+          HASH: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/src/**', '!rust/src/wasm.rs', 'src/scotch/games/*.py', 'src/scotch/index/*.py', 'src/scotch/sources/schemas.py', 'uv.lock') }}
         id: code
         run: echo "hash=$HASH" >> "$GITHUB_OUTPUT"
       - name: Restore the downloads
@@ -30,32 +37,63 @@ jobs:
           restore-keys: downloads-
       - name: Fetch the games
         run: mise run data:fetch
+      - name: Hash the files and the floors
+        env:
+          BATCHES: ${{ hashFiles('.cache/data/downloads/manifest.json', 'src/scotch/sources/sources.toml') }}
+          DOWNLOADS: ${{ hashFiles('.cache/data/downloads/manifest.json') }}
+          STORE: ${{ hashFiles('.cache/data/downloads/manifest.json', 'rust/**', 'src/scotch/games/*.py', 'src/scotch/index/*.py', 'src/scotch/sources/*.py', 'src/scotch/sources/sources.toml', 'src/scotch/cli/index.py', 'src/scotch/cli/publish.py', 'uv.lock') }}
+        id: files
+        run: |
+          echo "batches=$BATCHES" >> "$GITHUB_OUTPUT"
+          echo "downloads=$DOWNLOADS" >> "$GITHUB_OUTPUT"
+          echo "store=$STORE" >> "$GITHUB_OUTPUT"
       - name: Save the downloads
-        if: ${{ steps.downloads.outputs.cache-matched-key != format('downloads-{0}', hashFiles('.cache/data/downloads/manifest.json')) }}
+        if: ${{ steps.downloads.outputs.cache-matched-key != format('downloads-{0}', steps.files.outputs.downloads) }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          key: downloads-${{ hashFiles('.cache/data/downloads/manifest.json') }}
+          key: downloads-${{ steps.files.outputs.downloads }}
           path: .cache/data/downloads
+      - name: Restore the store
+        id: stored
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: store-${{ steps.files.outputs.store }}
+          path: .cache/data/store
       - name: Restore the batches
         id: batches
+        if: ${{ steps.stored.outputs.cache-hit != 'true' }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           key: batches-${{ steps.code.outputs.hash }}-restore
           path: .cache/data/batches
           restore-keys: batches-${{ steps.code.outputs.hash }}-
       - name: Build the index
+        if: ${{ steps.stored.outputs.cache-hit != 'true' }}
         run: mise run data:index
       - name: Save the batches
-        if: ${{ steps.batches.outputs.cache-matched-key != format('batches-{0}-{1}', steps.code.outputs.hash, hashFiles('.cache/data/downloads/manifest.json')) }}
+        if: ${{ steps.stored.outputs.cache-hit != 'true' && steps.batches.outputs.cache-matched-key != format('batches-{0}-{1}', steps.code.outputs.hash, steps.files.outputs.batches) }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          key: batches-${{ steps.code.outputs.hash }}-${{ hashFiles('.cache/data/downloads/manifest.json') }}
+          key: batches-${{ steps.code.outputs.hash }}-${{ steps.files.outputs.batches }}
           path: .cache/data/batches
       - name: Write the store
+        if: ${{ steps.stored.outputs.cache-hit != 'true' }}
         run: mise run data:publish
+      - name: Save the store
+        if: ${{ steps.stored.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: store-${{ steps.files.outputs.store }}
+          path: .cache/data/store
       - name: Name the store's file
         id: named
         run: echo "store=$(jq --raw-output .store .cache/data/store/manifest.json)" >> "$GITHUB_OUTPUT"
+      - name: Save the uv cache
+        if: ${{ steps.uv.outputs.cache-matched-key != format('uv-{0}', hashFiles('uv.lock')) }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: uv-${{ hashFiles('uv.lock') }}
+          path: ~/.cache/uv
       - name: Attach the store
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -67,6 +105,8 @@ jobs:
   coverage:
     name: ☂️ Coverage
     needs: order
+    outputs:
+      hash: ${{ steps.inputs.outputs.hash }}
     permissions:
       actions: read
       contents: read
@@ -135,7 +175,14 @@ jobs:
     permissions: {}
     runs-on: ubuntu-26.04
     steps:
+      - name: Restore the mark of the deploy
+        id: marked
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: deployed-${{ needs.press.outputs.hash }}-${{ needs.coverage.outputs.hash }}
+          path: ${{ runner.temp }}/deployed
       - name: Download the site and the total
+        if: ${{ steps.marked.outputs.cache-hit != 'true' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           merge-multiple: true
@@ -143,12 +190,22 @@ jobs:
           pattern: '{site,total}'
       - name: Publish the site to Cloudflare Pages
         id: publish
+        if: ${{ steps.marked.outputs.cache-hit != 'true' }}
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0
         with:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           apiToken: ${{ secrets.CLOUDFLARE_TOKEN }}
           command: pages deploy --branch=main --project-name=scotch docs/.vitepress/dist
           wranglerVersion: 4.164.0
+      - name: Mark the deploy
+        if: ${{ steps.marked.outputs.cache-hit != 'true' }}
+        run: mkdir -p "$RUNNER_TEMP/deployed" && echo done > "$RUNNER_TEMP/deployed/mark"
+      - name: Save the mark of the deploy
+        if: ${{ steps.marked.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: deployed-${{ needs.press.outputs.hash }}-${{ needs.coverage.outputs.hash }}
+          path: ${{ runner.temp }}/deployed
     timeout-minutes: 10
   order:
     name: ⏳ Order
@@ -177,14 +234,15 @@ jobs:
   press:
     name: 📰 Press
     needs: order
+    outputs:
+      hash: ${{ steps.inputs.outputs.hash }}
     runs-on: ubuntu-26.04
     steps:
-      - name: Install the tools
+      - name: Check out the repository
         uses: $/.github/actions/provision
         with:
           ref: ${{ needs.order.outputs.commit }}
-          shared-key: scotch-wasm
-          tools: bun github:wasm-bindgen/wasm-bindgen lychee node rust
+          tools: gh
       - name: Hash the inputs of the site
         env:
           HASH: ${{ hashFiles('.mise/**', 'docs/**', 'pyproject.toml', 'rust/**', 'src/**', 'uv.lock') }}
@@ -196,6 +254,13 @@ jobs:
         with:
           key: site-${{ steps.inputs.outputs.hash }}
           path: docs/.vitepress/dist
+      - name: Install the tools
+        if: ${{ steps.site.outputs.cache-hit != 'true' }}
+        uses: $/.github/actions/provision
+        with:
+          ref: ${{ needs.order.outputs.commit }}
+          shared-key: scotch-wasm
+          tools: bun github:wasm-bindgen/wasm-bindgen lychee node rust
       - name: Build the site and check its links
         if: ${{ steps.site.outputs.cache-hit != 'true' }}
         run: mise run site:links
@@ -233,17 +298,23 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Compare the store with the one the manifest names
+        id: live
+        run: echo "same=$([ "$(curl --fail --silent https://store.scotch.fyi/manifest.json | jq --raw-output .store)" = "$STORE" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - name: Download the store
+        if: ${{ steps.live.outputs.same != 'true' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: store
           path: ${{ runner.temp }}/store
       - name: Publish the store to R2, then the manifest naming it
+        if: ${{ steps.live.outputs.same != 'true' }}
         run: |
           aws s3 cp "$RUNNER_TEMP/store/$STORE" "s3://scotch-store/$STORE" --cache-control "public, max-age=31536000, immutable" --content-type application/octet-stream --no-progress
           aws s3 cp "$RUNNER_TEMP/store/manifest.json" s3://scotch-store/manifest.json --cache-control no-cache --content-type application/json --no-progress
       - name: Delete each store file past the newest earlier ones
         continue-on-error: true
+        if: ${{ steps.live.outputs.same != 'true' }}
         run: .mise/tasks/gha/retire.py scotch-store "$STORE"
     timeout-minutes: 30
   scoresheet:

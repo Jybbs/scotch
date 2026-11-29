@@ -3,7 +3,7 @@
 {%- with url = run.needs.deploy.outputs.url, store = run.needs.build.outputs.store %}
 {%- if store and run.needs.publish.result == "success" %}
 The run published `{{ store }}` to the store and named it in the manifest.
-{% elif store and run.needs.build.result == "success" %}
+{% elif store and run.needs.publish.result == "skipped" %}
 The run built `{{ store }}` without publishing it, since only `main` publishes.
 {% elif run.needs.build.result == "failure" %}
 The store did not build, so the site reads the manifest already live.

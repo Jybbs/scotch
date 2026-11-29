@@ -26,7 +26,7 @@ def compare(commit: str, files: str, fp: FakeProcess, base: str = BASE):
         [
             "gh", "api",
             f"repos/{{owner}}/{{repo}}/compare/{base}...{commit}",
-            "--jq", ".files[].filename", "--paginate"
+            "--jq", ".files[].filename"
         ],
         stdout = files
     )
@@ -58,7 +58,8 @@ def register(answers: dict[str, str], fp: FakeProcess):
         param(".mise/tasks/data/fetch\n", "true", id="task"),
         param("uv.lock\n", "true", id="lockfile"),
         param("src/scotch/docs/census.py\n", "false", id="census"),
-        param("", "false", id="nothing")
+        param("", "false", id="nothing"),
+        param("docs/pages/index.md\n" * 300, "true", id="list-cut-short")
     ]
 )
 @mark.parametrize("event", ["PUSH", "WORKFLOW_DISPATCH"])
