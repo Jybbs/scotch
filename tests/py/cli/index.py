@@ -199,6 +199,24 @@ def test_a_file_changed_on_disk_since_its_fetch_exits_naming_it(
     )
 
 
+def test_a_file_whose_bytes_changed_is_read_again_rather_than_from_its_batch(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build after a file's bytes change reads the file again
+    rather than the batch kept for its earlier bytes.
+    """
+    fetched(("players/A.pgn", b'[White "A"]\n\n1. e4 *\n'))
+
+    assert invoke("index", "games") == 0
+
+    fetched(("players/A.pgn", b'[White "A"]\n\n1. e4 *\n\n[White "B"]\n\n1. d4 *\n'))
+
+    assert invoke("index", "games") == 0
+    assert PositionIndex.read(data / "index").positions.games == 2
+
+
 def test_an_index_build_clears_the_files_of_the_last_build(
     data    : Path,
     fetched : Callable[..., tuple[Source, ...]]
@@ -347,7 +365,9 @@ def test_the_code_digest_changes_with_the_code_a_batch_runs(
 
     (tmp_path / "src" / "scotch" / "index" / "tables.py").unlink()
 
-    for path in ("uv.lock", "src/scotch/sources/schemas.py"):
+    for path in (
+        "rust/Cargo.lock", "rust/Cargo.toml", "src/scotch/sources/schemas.py", "uv.lock"
+    ):
         (tmp_path / path).write_text("x")
 
         assert code() != before

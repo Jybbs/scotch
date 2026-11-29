@@ -14,7 +14,9 @@ from operator    import attrgetter
 from subprocess  import run
 from typing      import Self
 
-DATA = ("batches-", "deployed-", "downloads-", "store-", "uv-")
+DATA = (
+    "batches-", "deployed-", "downloads-", "site-", "store-", "total-", "uv-"
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -64,9 +66,10 @@ class Entry:
         - For a Cargo cache, the key `Swatinem/rust-cache` writes up to its
           two trailing hashes, whichever toolchain or crate lockfile an
           older key was saved under
-        - For a deploy, download, batch, store, or uv cache, its first field, since
-          each save holds all the work an earlier one held and every key
-          after the first field names the inputs it was saved for
+        - For a deploy, download, batch, site, store, total, or uv cache,
+          its first field, since each save holds all the work an earlier
+          one held and every key after the first field names the inputs it
+          was saved for
         """
         fields = self.key.split("-")
 

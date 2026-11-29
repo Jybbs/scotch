@@ -12,6 +12,8 @@ The store did not build, so the site reads the manifest already live.
 {% endif %}
 {%- if url %}
 The deploy published the site at <{{ url }}>.
+{% elif run.needs.deploy.outputs.same == "true" %}
+The last deploy published the same site and total, so the run published nothing.
 {% elif run.passed and run.needs.deploy.result == "skipped" %}
 The run built and checked the site without publishing it, since only `main` publishes.
 {% endif %}

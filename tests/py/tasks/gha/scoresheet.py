@@ -189,6 +189,18 @@ def test_the_gate_passes_only_where_every_job_succeeded_or_was_skipped(
             {
                 "build"    : {"result": "skipped", "outputs": {}},
                 "coverage" : {"result": "success", "outputs": {}},
+                "deploy"   : {"result": "success", "outputs": {"same": "true"}},
+                "order"    : {"result": "success", "outputs": {"store": "false"}},
+                "press"    : {"result": "success", "outputs": {}},
+                "publish"  : {"result": "skipped", "outputs": {}}
+            },
+            id = "deploy-site-live"
+        ),
+        param(
+            "deploy",
+            {
+                "build"    : {"result": "skipped", "outputs": {}},
+                "coverage" : {"result": "success", "outputs": {}},
                 "deploy"   : {"result": "success", "outputs": {}},
                 "order"    : {"result": "success", "outputs": {"store": "false"}},
                 "press"    : {"result": "success", "outputs": {}},

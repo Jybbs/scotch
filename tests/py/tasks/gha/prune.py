@@ -83,9 +83,27 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
         ),
         (
             15, "downloads-hhhh", "refs/heads/main", "2026-10-02T12:00:00Z"
+        ),
+        (
+            16, "deployed-1-1", "refs/heads/main", "2026-09-30T12:00:00Z"
+        ),
+        (
+            17, "deployed-2-1", "refs/heads/main", "2026-10-02T12:00:00Z"
+        ),
+        (
+            18, "site-aaaa", "refs/heads/main", "2026-09-30T12:00:00Z"
+        ),
+        (
+            19, "site-bbbb", "refs/heads/main", "2026-10-02T12:00:00Z"
+        ),
+        (
+            20, "total-cccc", "refs/heads/main", "2026-09-30T12:00:00Z"
+        ),
+        (
+            21, "total-dddd", "refs/heads/main", "2026-10-02T12:00:00Z"
         )
     )
-    fp.register(["gh", "cache", "delete", fp.any()], occurrences=6)
+    fp.register(["gh", "cache", "delete", fp.any()], occurrences=9)
 
     task.Store.from_gh().prune()
 
@@ -99,7 +117,10 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
         ["gh", "cache", "delete", "6"],
         ["gh", "cache", "delete", "8"],
         ["gh", "cache", "delete", "12"],
-        ["gh", "cache", "delete", "14"]
+        ["gh", "cache", "delete", "14"],
+        ["gh", "cache", "delete", "16"],
+        ["gh", "cache", "delete", "18"],
+        ["gh", "cache", "delete", "20"]
     ]
 
 

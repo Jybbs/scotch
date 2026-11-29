@@ -106,6 +106,25 @@ def test_a_fetch_prints_each_file_and_records_it_beside_them(
     ]
 
 
+def test_a_fetch_where_two_files_fail_exits_naming_the_first_declared(
+    declared : Callable[..., tuple[Source, ...]],
+    web      : RequestsMock
+):
+    """
+    Asserts that a fetch where the second and third of three files answer
+    404 Not Found exits nonzero naming the second, the first failure in the
+    order declared.
+    """
+    serve("https://example.com/players/A.zip", b"a", web=web)
+    web.get("https://example.com/players/B.zip", status=404)
+    web.get("https://example.com/players/C.zip", status=404)
+    declared("players/A.zip", "players/B.zip", "players/C.zip")
+
+    assert str(invoke("fetch", "games")).startswith(
+        "Could not fetch https://example.com/players/B.zip:"
+    )
+
+
 @mark.usefixtures("data")
 def test_a_fetch_retries_each_request_the_times_the_settings_name(
     declared    : Callable[..., tuple[Source, ...]],

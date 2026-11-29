@@ -341,10 +341,10 @@ def test_a_merge_of_two_different_games_under_one_key_raises():
     """
     rows = PositionIndex.rows([line("e4"), line("d4")]).with_columns(key=lit(0, UInt64))
 
-    with raises(ValueError, match="1 pairs of different games share a key"):
+    with raises(ValueError, match="1 keys are shared by different games"):
         PositionIndex.confirm(rows)
 
-    with raises(ValueError, match="1 pairs of different games share a key"):
+    with raises(ValueError, match="1 keys are shared by different games"):
         PositionIndex.merge(
             [
                 Batch(
@@ -361,11 +361,16 @@ def test_a_merge_of_two_different_games_under_one_key_raises():
 @mark.parametrize(
     "other",
     [
-        param(line("e4", Variant="Atomic"), id="the-variant"),
+        param(
+            line("e4", Black="c", Variant="Standard", White="ab"),
+            id = "the-variant"
+        ),
         param(
             line(
-                "e5",
-                FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1"
+                "e4",
+                Black = "c",
+                FEN   = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+                White = "ab"
             ),
             id = "the-start"
         ),
@@ -585,6 +590,37 @@ def test_a_read_cut_off_while_a_batch_is_written_keeps_no_batch(
     assert not Batch.kept("d" * 64, 0, kept, source).exists()
 
 
+def test_a_reference_names_the_stored_game_read_from_it():
+    """
+    Asserts that `<file>:<n>` finds the game at the place `n` of the file
+    whose address names the path `file` under its host, read without its
+    percent-encoding and possibly holding a colon, so two files of one name
+    under two folders name their games apart, and that a reference naming
+    no stored game finds nothing, a place written with a leading zero and a
+    file named without its folder among them.
+    """
+    games = [
+        line(
+            "e4",
+            origin = Origin(address="https://example.com/a/My%20File.zip", place=2)
+        ),
+        line("d4", origin=Origin(address="https://example.com/b/Other.zip", place=2)),
+        line("c4", origin=Origin(address="https://example.com/c/A%3AB.zip", place=2)),
+        line("g3", origin=Origin(address="https://example.com/c/Other.zip", place=2))
+    ]
+    index = PositionIndex.build(games)
+
+    assert index.referenced("a/My File.zip:2") == games[0]
+    assert index.referenced("b/Other.zip:2") == games[1]
+    assert index.referenced("c/A:B.zip:2") == games[2]
+    assert index.referenced("c/Other.zip:2") == games[3]
+    assert index.referenced("b/Other.zip:02") is None
+    assert index.referenced("b/Other.zip:3") is None
+    assert index.referenced("Other.zip:2") is None
+    assert index.referenced("a/Missing.zip:2") is None
+    assert index.referenced("b/Other.zip") is None
+
+
 @mark.parametrize(
     ("store", "submitted"),
     [
@@ -742,35 +778,22 @@ def test_reading_a_table_written_under_another_layout_raises(
         PositionIndex.read(tmp_path)
 
 
-def test_a_reference_names_the_stored_game_read_from_it():
+def test_a_stored_game_reaching_a_position_four_times_ties_with_no_other_game():
     """
-    Asserts that `<file>:<n>` finds the game at the place `n` of the file
-    whose address names the path `file` under its host, read without its
-    percent-encoding and possibly holding a colon, so two files of one name
-    under two folders name their games apart, and that a reference naming
-    no stored game finds nothing, a place written with a leading zero and a
-    file named without its folder among them.
+    Asserts that a stored game holding the starting position at plies 0,
+    4, 8, and 12 ranks its four runs by ply, matches at the earliest, and
+    counts as one game among the ties.
     """
-    games = [
-        line(
-            "e4",
-            origin = Origin(address="https://example.com/a/My%20File.zip", place=2)
-        ),
-        line("d4", origin=Origin(address="https://example.com/b/Other.zip", place=2)),
-        line("c4", origin=Origin(address="https://example.com/c/A%3AB.zip", place=2)),
-        line("g3", origin=Origin(address="https://example.com/c/Other.zip", place=2))
-    ]
-    index = PositionIndex.build(games)
+    index = PositionIndex.build([line(*["Nf3", "Nf6", "Ng1", "Ng8"] * 3)])
+    match = index.match(line("h4"))
 
-    assert index.referenced("a/My File.zip:2") == games[0]
-    assert index.referenced("b/Other.zip:2") == games[1]
-    assert index.referenced("c/A:B.zip:2") == games[2]
-    assert index.referenced("c/Other.zip:2") == games[3]
-    assert index.referenced("b/Other.zip:02") is None
-    assert index.referenced("b/Other.zip:3") is None
-    assert index.referenced("Other.zip:2") is None
-    assert index.referenced("a/Missing.zip:2") is None
-    assert index.referenced("b/Other.zip") is None
+    assert (
+        index.runs(line("h4"))
+             .get_column("offset")
+             .to_list()
+    ) == [0, 4, 8, 12]
+    assert match.span == Span(length=1, offset=0, start=0)
+    assert match.ties == 0
 
 
 @mark.parametrize(
@@ -802,24 +825,6 @@ def test_reading_a_file_under_another_layout_raises(
 
     with raises(SchemaError, match=str(tmp_path)):
         PositionIndex.read(tmp_path)
-
-
-def test_a_stored_game_reaching_a_position_four_times_ties_with_no_other_game():
-    """
-    Asserts that a stored game holding the starting position at plies 0,
-    4, 8, and 12 ranks its four runs by ply, matches at the earliest, and
-    counts as one game among the ties.
-    """
-    index = PositionIndex.build([line(*["Nf3", "Nf6", "Ng1", "Ng8"] * 3)])
-    match = index.match(line("h4"))
-
-    assert (
-        index.runs(line("h4"))
-             .get_column("offset")
-             .to_list()
-    ) == [0, 4, 8, 12]
-    assert match.span == Span(length=1, offset=0, start=0)
-    assert match.ties == 0
 
 
 def test_a_stored_game_set_up_from_a_fen_shares_the_positions_it_reaches():
@@ -876,6 +881,23 @@ def test_a_tie_among_unrated_games_goes_to_the_game_the_index_holds_first(
     assert match.game == stored[1]
     assert match.span == Span(length=4, offset=0, start=0)
     assert match.ties == 1
+
+
+def test_a_tie_goes_to_the_game_whose_ratings_rank_highest_over_an_earlier_run(
+    index  : PositionIndex,
+    stored : list[Game]
+):
+    """
+    Asserts that a game sharing its first three positions with both of
+    Pachman's unrated games, and three more with Kasparov–Sosonko once its
+    knights return home, matches Kasparov–Sosonko, whose ratings rank it
+    above the two, although their runs start earlier.
+    """
+    match = index.match(line("Nf3", "Nf6", "Ng1", "Ng8", "d4", "Nf6"))
+
+    assert match.game == stored[0]
+    assert match.span == Span(length=3, offset=-4, start=4)
+    assert match.ties == 2
 
 
 @mark.parametrize(
@@ -988,21 +1010,18 @@ def test_an_answer_counts_each_game_under_the_move_from_its_first_reach(
     )
 
 
-def test_a_tie_goes_to_the_game_whose_ratings_rank_highest_over_an_earlier_run(
-    index  : PositionIndex,
-    stored : list[Game]
+def test_a_write_where_a_file_cannot_land_raises(
+    index    : PositionIndex,
+    tmp_path : Path
 ):
     """
-    Asserts that a game sharing its first three positions with both of
-    Pachman's unrated games, and three more with Kasparov–Sosonko once its
-    knights return home, matches Kasparov–Sosonko, whose ratings rank it
-    above the two, although their runs start earlier.
+    Asserts that a write raises where the file of the games left out cannot
+    land, rather than reporting an index with a file missing.
     """
-    match = index.match(line("Nf3", "Nf6", "Ng1", "Ng8", "d4", "Nf6"))
+    PositionIndex.omitted(tmp_path).mkdir(parents=True)
 
-    assert match.game == stored[0]
-    assert match.span == Span(length=3, offset=-4, start=4)
-    assert match.ties == 2
+    with raises(OSError):
+        index.write(tmp_path)
 
 
 def test_an_answer_counts_a_result_outside_the_four_as_unfinished():

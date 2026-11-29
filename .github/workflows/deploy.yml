@@ -175,6 +175,7 @@ jobs:
       - press
       - publish
     outputs:
+      same: ${{ steps.last.outputs.same }}
       url: ${{ steps.publish.outputs.deployment-url }}
     permissions: {}
     runs-on: ubuntu-26.04

@@ -169,7 +169,7 @@ class PositionIndex:
 
         if clashes.height:
             raise ValueError(
-                f"{clashes.height} pairs of different games share a key"
+                f"{clashes.height} keys are shared by different games"
             )
 
     def game(self, number: int) -> Game:
