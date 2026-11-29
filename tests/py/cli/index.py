@@ -79,14 +79,13 @@ def test_a_build_from_kept_batches_writes_the_files_a_build_from_nothing_does(
     )
     assert invoke("index", "games") == 0
 
-    built = {path.name: path.read_bytes() for path in (data / "index").iterdir()}
-    kept  = sorted((data / "batches" / code()).iterdir())
+    kept = sorted((data / "batches" / code()).iterdir())
     (data / "index").rename(data / "earlier")
 
     assert invoke("index", "games") == 0
     assert {
         path.name: path.read_bytes() for path in (data / "index").iterdir()
-    } == built
+    } == {path.name: path.read_bytes() for path in (data / "earlier").iterdir()}
     assert sorted((data / "batches" / code()).iterdir()) == kept
     assert len(kept) == 2
 
@@ -292,7 +291,9 @@ def test_the_code_digest_changes_with_a_file_of_the_crate(
 
     before = code()
     (tmp_path / "rust" / "target" / "built").write_text("x")
-    ignored = code()
+
+    assert code() == before
+
     (tmp_path / "rust" / "src" / "lib.rs").write_text("two")
 
-    assert (before == ignored, before != code()) == (True, True)
+    assert code() != before

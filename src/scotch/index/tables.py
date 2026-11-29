@@ -552,11 +552,12 @@ class Batch:
     @classmethod
     def cached(
         cls,
-        directory : Path,
-        folder    : Path,
-        source    : Source,
         digest    : str,
-        floor     : int = 0
+        floor     : int,
+        source    : Source,
+        *,
+        directory : Path,
+        folder    : Path
     ) -> Self:
         """
         Reads the batch the folder `folder` keeps for the file `source`
@@ -566,7 +567,7 @@ class Batch:
         it names that it moves onto it once whole, so a read cut off partway
         keeps no batch.
         """
-        kept = cls.kept(folder, digest, floor)
+        kept = cls.kept(digest, floor, folder)
 
         if kept.is_dir():
             return cls(
@@ -590,7 +591,7 @@ class Batch:
         return batch
 
     @staticmethod
-    def kept(folder: Path, digest: str, floor: int) -> Path:
+    def kept(digest: str, floor: int, folder: Path) -> Path:
         """
         Names the folder under `folder` that keeps the batch of a file
         holding the bytes `digest` names, read at `floor`.

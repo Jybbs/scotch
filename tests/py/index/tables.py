@@ -51,9 +51,9 @@ def test_a_batch_kept_reads_back_as_the_file_it_was_read_from_reads(tmp_path: Pa
         )
     )
     kept  = tmp_path / "batches"
-    first = Batch.cached(tmp_path, kept, source, "a" * 64, 0)
+    first = Batch.cached("a" * 64, 0, source, directory=tmp_path, folder=kept)
     source.path(tmp_path).unlink()
-    second = Batch.cached(tmp_path, kept, source, "a" * 64, 0)
+    second = Batch.cached("a" * 64, 0, source, directory=tmp_path, folder=kept)
 
     assert (
         second.rows.equals(first.rows),
@@ -99,8 +99,8 @@ def test_a_batch_read_at_another_floor_is_kept_beside_the_first(tmp_path: Path):
     """
     source = land(tmp_path, "Floor.pgn", body=b'[WhiteElo "1500"]\n\n1. e4 *\n')
     kept   = tmp_path / "batches"
-    low    = Batch.cached(tmp_path, kept, source, "b" * 64, 0)
-    high   = Batch.cached(tmp_path, kept, source, "b" * 64, 2000)
+    low    = Batch.cached("b" * 64, 0, source, directory=tmp_path, folder=kept)
+    high   = Batch.cached("b" * 64, 2000, source, directory=tmp_path, folder=kept)
 
     assert (low.rows.height, high.rows.height, high.below) == (1, 0, 1)
     assert sorted(path.name for path in kept.iterdir()) == [

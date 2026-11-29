@@ -4,7 +4,7 @@ The store is the files `src/scotch/sources/sources.toml` declares, fetched under
 
 ## Fetching the Files
 
-`mise run data:fetch` runs `scotch fetch games`, which downloads each file `sources.toml` declares into a folder named for its host and records each in the `manifest.json` beside them, whose fields [The Data Files](../data/files.md#the-manifest) sets out. A later fetch downloads a file again only where the server reports it changed, the copy on disk no longer holds the bytes recorded, or the server sent the file with no entity tag.
+`mise run data:fetch` runs `scotch fetch games`, which downloads each file `sources.toml` declares concurrently into a folder named for its host, and records each in the `manifest.json` beside them in the order declared, whose fields [The Data Files](../data/files.md#the-manifest) sets out. A later fetch downloads a file again only where the server reports it changed, the copy on disk no longer holds the bytes recorded, or the server sent the file with no entity tag.
 
 ## Building the Index
 

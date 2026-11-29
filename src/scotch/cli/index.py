@@ -93,23 +93,21 @@ def games():
             )
         )
 
-    folder = settings.batches / code()
-    floors = list(map(declared.floor, sources))
+    digests = [manifest.downloads[source.address].sha256 for source in sources]
+    floors  = list(map(declared.floor, sources))
+    folder  = settings.batches / code()
 
     with ProcessPoolExecutor() as pool:
         batches = list(
             pool.map(
-                partial(Batch.cached, settings.downloads, folder),
-                sources,
-                (manifest.downloads[source.address].sha256 for source in sources),
-                floors
+                partial(Batch.cached, directory=settings.downloads, folder=folder),
+                digests,
+                floors,
+                sources
             )
         )
 
-    kept = {
-        Batch.kept(folder, manifest.downloads[source.address].sha256, floor)
-        for source, floor in zip(sources, floors)
-    }
+    kept = {Batch.kept(digest, floor, folder) for digest, floor in zip(digests, floors)}
 
     for path in (*settings.batches.glob("*"), *folder.glob("*")):
         if path not in kept and path != folder:

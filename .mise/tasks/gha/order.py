@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# MISE description = "Decide which commit a `♟️ Deploy` run builds and whether it builds the store"
+# MISE description = "Decide a `♟️ Deploy` run's commit and whether it builds the store"
 """
 Decides which commit the `♟️ Deploy` run builds and whether its store jobs
 run, writing `commit` and `store` to the outputs of the `⏳ Order` job.
@@ -109,13 +109,13 @@ class Deploy:
         Appends `commit` and `store` to the file `outputs` names, `commit`
         naming the commit `main` points at where `head` reads one and the
         commit the run started for otherwise, and `store` reading `true`
-        where `store` does.
+        where `stores` does for that commit.
         """
         commit = self.head or self.commit
-        built  = replace_commit(self, commit).store
+        store  = self.stores(commit)
 
         with outputs.open("a") as file:
-            file.write(f"commit={commit}\nstore={'true' if built else 'false'}\n")
+            file.write(f"commit={commit}\nstore={'true' if store else 'false'}\n")
 
     def stores(self, commit: str) -> bool:
         """
