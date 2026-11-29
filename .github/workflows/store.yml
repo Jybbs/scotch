@@ -30,23 +30,6 @@ jobs:
           path: .cache/data/store
           retention-days: 1
     timeout-minutes: 60
-  deploy:
-    name: 🚀 Deploy
-    needs: publish
-    permissions:
-      actions: write
-    runs-on: ubuntu-26.04
-    steps:
-      - name: Install the tools
-        uses: $/.github/actions/provision
-        with:
-          tools: gh
-      - name: Publish the site that reads the store
-        env:
-          GH_REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run deploy.yml --field "ref=$GITHUB_SHA" --ref main
-    timeout-minutes: 5
   publish:
     env:
       AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -85,7 +68,6 @@ jobs:
     name: 🖋️ Scoresheet
     needs:
       - build
-      - deploy
       - publish
     runs-on: ubuntu-26.04
     steps:

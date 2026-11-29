@@ -646,6 +646,25 @@ def test_a_trigger_lists_each_pattern_matching_no_tracked_file(
     assert Trigger.model_validate(trigger).unmatched(tracked) == unmatched
 
 
+def test_a_workflow_follows_each_workflow_its_workflow_run_trigger_names(
+    sample: Sample
+):
+    """
+    Asserts that a workflow follows the workflows its `workflow_run` trigger
+    names by their `name` and no other, and that one with no such trigger
+    follows none.
+    """
+    root   = sample.root / ".github" / "workflows"
+    deploy = Workflow.read(root / "deploy.yml")
+    store  = Workflow.read(root / "store.yml")
+
+    assert deploy.triggers["workflow_run"].workflows == ("Store",)
+    assert deploy.follows(store) is True
+    assert deploy.follows(Workflow.read(root / "site.yml")) is False
+    assert store.follows(deploy) is False
+    assert deploy.follows(store.model_copy(update={"name": "Site"})) is False
+
+
 def test_a_workflow_lists_each_job_its_gate_leaves_out(sample: Sample):
     """
     Asserts that a workflow lists each job its gate does not wait for, and
@@ -740,17 +759,6 @@ def test_a_workflow_reads_its_triggers_jobs_and_gate(sample: Sample):
     assert workflow.saved == frozenset()
     assert len(workflow.steps) == 5
     assert len(workflow.instances) == 8
-
-
-def test_a_workflow_starts_the_workflow_file_a_step_runs_by_name(sample: Sample):
-    """
-    Asserts that a workflow starts the workflow file its `gh workflow run`
-    step names and no other.
-    """
-    store = Workflow.read(sample.root / ".github" / "workflows" / "store.yml")
-
-    assert store.starts("deploy.yml") is True
-    assert store.starts("site.yml") is False
 
 
 def test_an_action_reads_its_inputs_steps_and_anchors(sample: Sample):
