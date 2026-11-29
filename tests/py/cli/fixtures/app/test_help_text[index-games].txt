@@ -20,12 +20,13 @@ naming its file, its place there, and its players, and the count of games
 indexed. Exits nonzero where no file has been fetched, or naming each file to   
 parse whose copy on disk no longer holds the bytes the manifest records.        
 
-Where shard is given, deals the files the manifest records into shards shards in
-the order sources.toml declares them, the first to shard 0, the second to shard 
-1, and so on, keeps only the batches of the files dealt to shard, and writes no 
-index, so a file stays in its shard while sources.toml and shards are unchanged 
-and the shards' batches, put under one folder, let a run without shard merge    
-them with no file to parse. Exits nonzero where shard is not below shards.
+Where --shard is given, deals the files the manifest records, in the order      
+sources.toml declares them, into the count of shards --shards sets, the first to
+shard 0, the second to shard 1, and so on, keeps only the batches of the files  
+dealt to that shard, and writes no index, so a file stays in its shard while    
+sources.toml and --shards are unchanged, and the batches of every shard, put    
+under one folder, let a run without --shard merge them with no file to parse.   
+Exits nonzero where --shard is not below --shards.
 
 ╭─ Parameters ─────────────────────────────────────────────────────────────────╮
 │ --shard INT   The shard to keep the batches of, counting from 0, or none to  │

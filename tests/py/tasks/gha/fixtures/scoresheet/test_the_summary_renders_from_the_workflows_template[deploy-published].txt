@@ -5,9 +5,11 @@
 | `build` | success |
 | `coverage` | success |
 | `deploy` | success |
+| `fetch` | success |
 | `order` | success |
 | `press` | success |
 | `publish` | success |
+| `shard` | success |
 
 The run published `474151645cdb4cc7.bin` to the store and named it in the manifest.
 

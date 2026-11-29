@@ -5,9 +5,11 @@
 | `build` | success |
 | `coverage` | success |
 | `deploy` | skipped |
+| `fetch` | success |
 | `order` | success |
 | `press` | success |
 | `publish` | skipped |
+| `shard` | success |
 
 The run built `474151645cdb4cc7.bin` without publishing it, since only `main` publishes.
 
