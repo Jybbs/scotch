@@ -1,4 +1,4 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE description = "Keep the batches of one shard of the files data:fetch downloaded under .cache/data/batches"
 
-scotch index batches "$@"
+scotch index games "$@"

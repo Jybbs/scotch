@@ -39,13 +39,22 @@ Fetched https://www.pgnmentor.com/openings/Vienna.zip
 <!-- command-index-games -->
 ## `scotch index games`
 
-Reads the games of every file `scotch fetch games` downloaded into the `downloads` folder of the data directory, handing the files one at a time to a pool of processes, and writes the index of them to its `index` folder beside a copy of the manifest the files were read under, writing them beside that folder first and replacing it only once every file is written, so a build cut off partway leaves the earlier index readable. Each file's games are kept under the `batches` folder of the data directory, in a folder named for the code that reads them, so a file whose bytes and floor are unchanged is read back from there rather than parsed again, and a batch no file reads is removed. Files are parsed largest first and merged in the order `sources.toml` declares them, so a game several files repeat is indexed under the first, and a game rated below the floor `sources.toml` sets for its file's section, a game the reader records an error for, or one whose `Variant` tag names a variant other than standard chess is left out.
+Reads the games of every file `scotch fetch games` downloaded into the `downloads` folder of the data directory, handing the files to a pool of processes, and writes the index of them to its `index` folder beside a copy of the manifest the files were read under, writing them beside that folder first and replacing it only once every file is written, so a build cut off partway leaves the earlier index readable. Each file's games are kept under the `batches` folder of the data directory, in a folder named for the code that reads them, so a file whose bytes and floor are unchanged is read back from there rather than parsed again, and a batch no file reads is removed. Files are parsed largest first and merged in the order `sources.toml` declares them, so a game several files repeat is indexed under the first, and a game rated below the floor `sources.toml` sets for its file's section, a game the reader records an error for, or one whose `Variant` tag names a variant other than standard chess is left out.
 
-Prints the count of games read from each file beside the count left below its floor where its section sets one, one line for each problem of a game left out naming its file, its place there, and its players, and the count of games indexed. Exits nonzero where no file has been fetched, or naming each fetched file whose copy on disk no longer holds the bytes the manifest records.
+Prints the count of games read from each file beside the count left below its floor where its section sets one, one line for each problem of a game left out naming its file, its place there, and its players, and the count of games indexed. Exits nonzero where no file has been fetched, or naming each file to parse whose copy on disk no longer holds the bytes the manifest records.
+
+Where `shard` is given, keeps only the batches of the files at every `shards`th place the manifest records from the `shard`th, counted from zero, and writes no index, so a file stays in its shard while `sources.toml` and `shards` are unchanged and the shards' batches, put under one folder, let a run without `shard` merge them with no file to parse.
+
+Parameters ---------- shard The shard to keep the batches of, or none to build the index. shards The count of shards the files are dealt into.
 
 ```text
-scotch index games
+scotch index games [ARGS]
 ```
+
+| **Parameter** | **Accepts** | **Default** | **Meaning** |
+|---|---|---|---|
+| `SHARD` | A path | None | The shard to keep the batches of, or none to build the index. |
+| `SHARDS` | A path | `1` | The count of shards the files are dealt into. |
 
 It exits nonzero on each message below.
 

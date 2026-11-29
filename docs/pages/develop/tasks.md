@@ -16,6 +16,7 @@ Every task the repository declares sits below beside its alias and its descripti
 
 | **Task** | **Alias** | **Description** |
 |---|---|---|
+| `data:batches` |  | Keep the batches of one shard of the files data:fetch downloaded under .cache/data/batches |
 | `data:publish` |  | Write the store the site matches against under .cache/data/store from the index data:index built |
 
 ### `docs`

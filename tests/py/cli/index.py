@@ -64,6 +64,32 @@ def test_a_build_cut_off_partway_leaves_the_earlier_index_readable(
     ) == (1, 1)
 
 
+def test_a_build_from_kept_batches_reads_no_file_the_downloads_folder_lacks(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build whose every batch is kept writes, byte for byte,
+    the files the build that kept them wrote, though the files it read them
+    from are gone and only the manifest remains beside them.
+    """
+    sources = fetched(
+        ("players/A.pgn", b'[White "A"]\n\n1. e4 *\n'),
+        ("players/B.pgn", b'[White "B"]\n\n1. d4 *\n')
+    )
+    assert invoke("index", "games") == 0
+
+    for source in sources:
+        source.path(data / "downloads").unlink()
+
+    (data / "index").rename(data / "earlier")
+
+    assert invoke("index", "games") == 0
+    assert {
+        path.name: path.read_bytes() for path in (data / "index").iterdir()
+    } == {path.name: path.read_bytes() for path in (data / "earlier").iterdir()}
+
+
 def test_a_build_from_kept_batches_writes_the_files_a_build_from_nothing_does(
     data    : Path,
     fetched : Callable[..., tuple[Source, ...]]
@@ -88,32 +114,6 @@ def test_a_build_from_kept_batches_writes_the_files_a_build_from_nothing_does(
     } == {path.name: path.read_bytes() for path in (data / "earlier").iterdir()}
     assert sorted((data / "batches" / code()).iterdir()) == kept
     assert len(kept) == 2
-
-
-def test_a_build_from_kept_batches_reads_no_file_the_downloads_folder_lacks(
-    data    : Path,
-    fetched : Callable[..., tuple[Source, ...]]
-):
-    """
-    Asserts that a build whose every batch is kept writes, byte for byte, the
-    files the build that kept them wrote, though the files it read them from
-    are gone and only the manifest remains beside them.
-    """
-    sources = fetched(
-        ("players/A.pgn", b'[White "A"]\n\n1. e4 *\n'),
-        ("players/B.pgn", b'[White "B"]\n\n1. d4 *\n')
-    )
-    assert invoke("index", "games") == 0
-
-    for source in sources:
-        source.path(data / "downloads").unlink()
-
-    (data / "index").rename(data / "earlier")
-
-    assert invoke("index", "games") == 0
-    assert {
-        path.name: path.read_bytes() for path in (data / "index").iterdir()
-    } == {path.name: path.read_bytes() for path in (data / "earlier").iterdir()}
 
 
 @mark.parametrize(
@@ -141,7 +141,7 @@ def test_a_shard_keeps_the_batches_of_its_own_files_and_writes_no_index(
         ("players/C.pgn", b"1. c4 *\n")
     )
 
-    assert invoke("index", "batches", "--shard", str(shard), "--shards", "2") == 0
+    assert invoke("index", "games", "--shard", str(shard), "--shards", "2") == 0
     assert capsys.readouterr().out.splitlines() == [
         f"Read 1 game from https://example.com/players/{name}.pgn"
         for name in addresses

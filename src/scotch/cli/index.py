@@ -9,47 +9,12 @@ from concurrent.futures import ProcessPoolExecutor
 from cyclopts           import App
 from functools          import partial
 from hashlib            import sha256
-from pathlib            import Path
 from shutil             import rmtree
 
 from scotch.cli.settings    import Settings, root
 from scotch.index.tables    import Batch, PositionIndex
 from scotch.sources.schemas import Manifest, Source, Sources
 from scotch.sources.writers import swapped
-
-
-def batches(shard: int, shards: int):
-    """
-    Keeps the batch of each file in the `shard`th of `shards` shards of the
-    files `scotch fetch games` downloaded, the files `sources.toml` declares
-    at each `shards`th place from the `shard`th, reading each file whose
-    batch is not kept already, as `scotch index games` does, and writes no
-    index. A file stays in its shard while `sources.toml` and `shards` are
-    unchanged, so one runner's batches are those another run of the shard
-    keeps.
-
-    Prints the count of games read from each file read and exits as `scotch
-    index games` does.
-
-    Parameters
-    ----------
-    shard
-        The shard to keep the batches of, counted from zero.
-    shards
-        The count of shards the files are dealt into.
-    """
-    declared, manifest, settings, sources = fetched()
-
-    for source, path in zip(
-        sources[shard::shards],
-        kept(
-            declared = declared,
-            manifest = manifest,
-            settings = settings,
-            sources  = sources[shard::shards]
-        )
-    ):
-        print(Batch.scan(declared.floor(source), path, source).summary)
 
 
 def code() -> str:
@@ -107,7 +72,7 @@ def fetched() -> tuple[Sources, Manifest, Settings, list[Source]]:
     return declared, manifest, settings, sources
 
 
-def games():
+def games(shard: int | None = None, shards: int = 1):
     """
     Reads the games of every file `scotch fetch games` downloaded into the
     `downloads` folder of the data directory, handing the files to a pool
@@ -131,23 +96,34 @@ def games():
     and the count of games indexed. Exits nonzero where no file has been
     fetched, or naming each file to parse whose copy on disk no longer holds
     the bytes the manifest records.
+
+    Where `shard` is given, keeps only the batches of the files at every
+    `shards`th place the manifest records from the `shard`th, counted
+    from zero, and writes no index, so a file stays in its shard while
+    `sources.toml` and `shards` are unchanged and the shards' batches, put
+    under one folder, let a run without `shard` merge them with no file
+    to parse.
+
+    Parameters
+    ----------
+    shard
+        The shard to keep the batches of, or none to build the index.
+    shards
+        The count of shards the files are dealt into.
     """
     declared, manifest, settings, sources = fetched()
-    batches = [
-        Batch.scan(declared.floor(source), path, source)
-        for source, path in zip(
-            sources,
-            kept(
-                declared = declared,
-                manifest = manifest,
-                settings = settings,
-                sources  = sources
-            )
-        )
-    ]
+    batches = opened(
+        declared = declared,
+        manifest = manifest,
+        settings = settings,
+        sources  = sources if shard is None else sources[shard::shards]
+    )
 
     for batch in batches:
         print(batch.summary)
+
+    if shard is not None:
+        return
 
     index = PositionIndex.merge(batches)
     part  = settings.index.with_name(f"{settings.index.name}.part")
@@ -157,31 +133,28 @@ def games():
     print(index.written(swapped(part, settings.index)))
 
 
-def kept(
+def opened(
     declared : Sources,
     manifest : Manifest,
     settings : Settings,
     sources  : list[Source]
-) -> list[Path]:
+) -> list[Batch]:
     """
-    Names the folder keeping the batch of each of `sources`, handing the
-    files with none kept, largest first, to a pool of processes that read
-    each and keep its batch, and removing every batch under the `batches`
-    folder of the data directory that none of `sources` reads. Exits naming
-    each such file whose copy on disk no longer holds the bytes the manifest
-    records.
+    Opens the batch of each of `sources`, handing the files with none
+    kept, largest first, to a pool of processes that read each and return
+    the folder they keep its batch in, and removes every batch under the
+    `batches` folder of the data directory that none of `sources` reads.
+    Exits naming each such file whose copy on disk no longer holds the bytes
+    the manifest records.
     """
     folder = settings.batches / code()
     rows   = [
         (manifest.downloads[source.address].sha256, declared.floor(source), source)
         for source in sources
     ]
-    paths = [Batch.kept(
-        digest,
-        floor,
-        folder,
-        source
-    ) for digest, floor, source in rows]
+    paths = [
+        Batch.kept(digest, floor, folder, source) for digest, floor, source in rows
+    ]
     absent = [at for at, path in enumerate(paths) if not path.is_dir()]
 
     if stale := manifest.stale(settings.downloads, (sources[at] for at in absent)):
@@ -210,13 +183,17 @@ def kept(
         ):
             paths[at] = path
 
+    wanted = {*paths}
+
     for path in (*settings.batches.glob("*"), *folder.glob("*")):
-        if path not in {*paths} and path != folder:
+        if path not in wanted and path != folder:
             rmtree(path) if path.is_dir() else path.unlink()
 
-    return paths
+    return [
+        Batch.scan(floor, path, source)
+        for path, (_, floor, source) in zip(paths, rows)
+    ]
 
 
 index_group = App(name="index")
-index_group.command(batches)
 index_group.command(games)

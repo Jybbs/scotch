@@ -456,10 +456,10 @@ jobs:
     strategy:
       matrix:
         shard:
-          - 0
-          - 1
-          - 2
-          - 3
+          - '0'
+          - '1'
+          - '2'
+          - '3'
     timeout-minutes: 60
 name: ♟️ Deploy
 on:
