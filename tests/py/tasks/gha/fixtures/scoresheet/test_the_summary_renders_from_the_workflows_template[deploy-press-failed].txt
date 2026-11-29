@@ -2,9 +2,11 @@
 
 | **Job** | **Result** |
 |---|---|
+| `build` | skipped |
 | `coverage` | success |
 | `deploy` | skipped |
 | `order` | success |
 | `press` | failure |
+| `publish` | skipped |
 
 The run checked `560c4d8` on `4/ci-gate`.

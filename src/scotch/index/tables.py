@@ -11,7 +11,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses     import dataclass, field
 from functools       import partial
 from hashlib         import sha256
-from json            import dumps
+from json            import dumps, loads
 from pathlib         import Path
 from polars          import (
     DataFrame,
@@ -21,11 +21,13 @@ from polars          import (
     col,
     concat,
     lit,
+    read_parquet,
     read_parquet_schema,
     scan_parquet,
     struct
 )
 from polars.exceptions import ComputeError, SchemaError
+from shutil            import rmtree
 from typing            import Any, Self
 from zlib              import compress
 
@@ -510,13 +512,14 @@ class Batch:
     """
     The games the fetched file of `source` holds, those read with no problem
     and rated at or above the `floor` its section sets laid out as `rows`
-    under the columns `ROWS` declares, those read with a problem kept apart
-    as `left` for a report, and each game rated below the floor or read with
-    a problem recorded in `omitted` under the columns `LEFT` declares.
+    under the columns `ROWS` declares, each game rated below the floor
+    or read with a problem recorded in `omitted` under the columns `LEFT`
+    declares, and the line naming each problem of a game left out for a
+    report as `notes`.
     """
 
     floor   : int
-    left    : tuple[Game, ...]
+    notes   : tuple[str, ...]
     omitted : DataFrame
     rows    : DataFrame
     source  : Source
@@ -539,20 +542,60 @@ class Batch:
         below its floor where it has one, then one line for each problem of
         a game left out naming its place in the file and its players.
         """
-        count = counted(self.rows.height + len(self.left) + self.below)
+        count = counted(self.rows.height + self.omitted.height)
         floor = f", {self.below:,} left below {self.floor}" if self.floor else ""
 
         return "\n".join(
-            (
-                f"Read {count} from {self.source.address}{floor}",
-                *(
-                    f"Left out game {game.origin.place:,} of {game.origin.address},"
-                    f" {game.players}: {problem}"
-                    for game in self.left
-                    for problem in game.problems
-                )
-            )
+            (f"Read {count} from {self.source.address}{floor}", *self.notes)
         )
+
+    @classmethod
+    def cached(
+        cls,
+        directory : Path,
+        folder    : Path,
+        source    : Source,
+        digest    : str,
+        floor     : int = 0
+    ) -> Self:
+        """
+        Reads the batch the folder `folder` keeps for the file `source`
+        declares under the SHA-256 `digest` of its bytes and the `floor`,
+        and where it keeps none reads the file fetched under `directory`
+        through `read` and keeps the batch there, in a folder beside the one
+        it names that it moves onto it once whole, so a read cut off partway
+        keeps no batch.
+        """
+        kept = cls.kept(folder, digest, floor)
+
+        if kept.is_dir():
+            return cls(
+                floor   = floor,
+                notes   = tuple(loads((kept / "notes.json").read_bytes())),
+                omitted = read_parquet(kept / "omitted.parquet"),
+                rows    = read_parquet(kept / "rows.parquet"),
+                source  = source
+            )
+
+        batch = cls.read(directory, source, floor)
+        part  = kept.with_name(f"{kept.name}.part")
+        rmtree(part, ignore_errors=True)
+        part.mkdir(parents=True)
+        batch.omitted.write_parquet(part / "omitted.parquet")
+        batch.rows.write_parquet(part / "rows.parquet")
+        (part / "notes.json").write_text(dumps(batch.notes))
+
+        part.replace(kept)
+
+        return batch
+
+    @staticmethod
+    def kept(folder: Path, digest: str, floor: int) -> Path:
+        """
+        Names the folder under `folder` that keeps the batch of a file
+        holding the bytes `digest` names, read at `floor`.
+        """
+        return folder / f"{digest}-{floor}"
 
     @classmethod
     def read(cls, directory: Path, source: Source, floor: int = 0) -> Self:
@@ -566,8 +609,13 @@ class Batch:
         left  = tuple(game for game in games if game.problems)
 
         return cls(
-            floor   = floor,
-            left    = left,
+            floor = floor,
+            notes = tuple(
+                f"Left out game {game.origin.place:,} of {game.origin.address},"
+                f" {game.players}: {problem}"
+                for game in left
+                for problem in game.problems
+            ),
             omitted = DataFrame(
                 [
                     {
@@ -589,4 +637,3 @@ class Batch:
             rows   = PositionIndex.rows(game for game in games if not game.problems),
             source = source
         )
-

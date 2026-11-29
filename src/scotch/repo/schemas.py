@@ -356,11 +356,6 @@ class Trigger(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
     default types.
     """
 
-    workflows: tuple[str, ...] = ()
-    """
-    The names of the workflows whose runs a `workflow_run` event fires on.
-    """
-
     def fires(self, path: Path) -> bool:
         """
         Reads whether a change to `path` fires the event, as it does
@@ -1506,13 +1501,6 @@ class Workflow(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=
         always does where the event declares no filter.
         """
         return event in self.triggers and self.triggers[event].fires(path)
-
-    def follows(self, other: Self) -> bool:
-        """
-        Reads whether the workflow's `workflow_run` trigger names `other`,
-        so that each run of `other` starts it.
-        """
-        return other.name in self.triggers.get("workflow_run", Trigger()).workflows
 
     @classmethod
     def read(cls, path: Path) -> Self:

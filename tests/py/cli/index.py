@@ -11,6 +11,7 @@ from pathlib         import Path
 from pytest          import CaptureFixture, MonkeyPatch, raises
 from re              import escape
 
+from scotch.cli.index       import code
 from scotch.index.tables    import PositionIndex
 from scotch.sources.schemas import Manifest, Source, Sources
 
@@ -35,7 +36,7 @@ def test_a_build_after_one_cut_off_clears_what_it_left_beside_the_index(
     assert (
         sorted(path.name for path in data.iterdir()),
         (data / "index" / "stray").exists()
-    ) == (["downloads", "index"], False)
+    ) == (["batches", "downloads", "index"], False)
 
 
 def test_a_build_cut_off_partway_leaves_the_earlier_index_readable(
@@ -63,6 +64,33 @@ def test_a_build_cut_off_partway_leaves_the_earlier_index_readable(
     ) == (1, 1)
 
 
+def test_a_build_from_kept_batches_writes_the_files_a_build_from_nothing_does(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build whose batches are all kept writes, byte for byte,
+    the files a build from nothing wrote for the same fetched files, and
+    leaves one batch folder for each file.
+    """
+    fetched(
+        ("players/A.zip", zipped(("A.pgn", '[White "A"]\n\n1. e4 *\n'))),
+        ("players/B.pgn", b'[White "B"]\n\n1. e4 e5 2. Qxf7 *\n\n1. d4 *\n')
+    )
+    assert invoke("index", "games") == 0
+
+    built = {path.name: path.read_bytes() for path in (data / "index").iterdir()}
+    kept  = sorted((data / "batches" / code()).iterdir())
+    (data / "index").rename(data / "earlier")
+
+    assert invoke("index", "games") == 0
+    assert {
+        path.name: path.read_bytes() for path in (data / "index").iterdir()
+    } == built
+    assert sorted((data / "batches" / code()).iterdir()) == kept
+    assert len(kept) == 2
+
+
 def test_a_build_over_an_earlier_index_replaces_it_leaving_nothing_beside_it(
     data    : Path,
     fetched : Callable[..., tuple[Source, ...]]
@@ -80,7 +108,32 @@ def test_a_build_over_an_earlier_index_replaces_it_leaving_nothing_beside_it(
     assert (
         PositionIndex.read(data / "index").positions.games,
         sorted(path.name for path in data.iterdir())
-    ) == (2, ["downloads", "index"])
+    ) == (2, ["batches", "downloads", "index"])
+
+
+def test_a_build_removes_each_batch_no_file_reads(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build removes a batch kept for bytes no fetched file
+    holds now and the folder of batches kept for other code, keeping the
+    batch of each file it reads.
+    """
+    fetched(("players/A.pgn", b"1. e4 *\n"))
+    assert invoke("index", "games") == 0
+
+    folder = data / "batches" / code()
+    (folder / ("c" * 64 + "-0")).mkdir()
+    (data / "batches" / "other").mkdir()
+
+    assert invoke("index", "games") == 0
+    assert (
+        len(list(folder.iterdir())),
+        sorted(
+            path.name for path in (data / "batches").iterdir()
+        )
+    ) == (1, [code()])
 
 
 def test_a_declared_file_not_yet_fetched_is_left_out_of_the_build(
@@ -221,3 +274,25 @@ def test_an_index_build_with_nothing_fetched_exits_naming_the_folder(data: Path)
     assert invoke("index", "games") == (
         f"No file has been fetched under {data / 'downloads'}"
     )
+
+
+def test_the_code_digest_changes_with_a_file_of_the_crate(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that the digest of the code that reads a game changes where a
+    file of the crate under the project's `rust` folder does, and ignores a
+    file under its `target` folder.
+    """
+    (tmp_path / "rust" / "src").mkdir(parents=True)
+    (tmp_path / "rust" / "target").mkdir()
+    (tmp_path / "rust" / "src" / "lib.rs").write_text("one")
+    monkeypatch.setattr("scotch.cli.index.root", lambda: tmp_path)
+
+    before = code()
+    (tmp_path / "rust" / "target" / "built").write_text("x")
+    ignored = code()
+    (tmp_path / "rust" / "src" / "lib.rs").write_text("two")
+
+    assert (before == ignored, before != code()) == (True, True)

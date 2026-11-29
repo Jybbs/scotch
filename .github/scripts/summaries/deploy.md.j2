@@ -1,10 +1,15 @@
 {% extends "base.md.j2" %}
 {% block details %}
-{%- with url = run.needs.deploy.outputs.url %}
+{%- with url = run.needs.deploy.outputs.url, store = run.needs.build.outputs.store %}
+{%- if store and run.needs.publish.result == "success" %}
+The run published `{{ store }}` to the store and named it in the manifest.
+{% elif store and run.needs.build.result == "success" %}
+The run built `{{ store }}` without publishing it, since only `main` publishes.
+{% elif run.needs.build.result == "failure" %}
+The store did not build, so the site reads the manifest already live.
+{% endif %}
 {%- if url %}
 The deploy published the site at <{{ url }}>.
-{% elif run.passed and run.needs.order.outputs.skip == "true" %}
-The run published nothing, since the `♟️ Store` push run on `{{ run.commit[:7] }}` starts the run that publishes the site once the store it reads is live.
 {% elif run.passed and run.needs.deploy.result == "skipped" %}
 The run built and checked the site without publishing it, since only `main` publishes.
 {% endif %}

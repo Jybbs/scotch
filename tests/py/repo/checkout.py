@@ -204,9 +204,8 @@ def test_the_steps_pair_with_the_file_declaring_them(sample: Sample):
 
     assert [path.relative_to(root) for path, _ in checkout.steps] == [
         *[Path("workflows/ci.yml")] * 5,
-        *[Path("workflows/deploy.yml")] * 4,
+        *[Path("workflows/deploy.yml")] * 5,
         *[Path("workflows/site.yml")] * 9,
-        *[Path("workflows/store.yml")] * 2,
         *[Path("workflows/warm.yml")] * 4,
         Path("actions/provision/action.yml")
     ]

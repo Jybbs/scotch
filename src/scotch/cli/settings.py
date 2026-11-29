@@ -54,6 +54,14 @@ class Settings(
     """
 
     @property
+    def batches(self) -> Path:
+        """
+        Names the directory `scotch index games` keeps the batch of each
+        file it has read in.
+        """
+        return self.data / "batches"
+
+    @property
     def downloads(self) -> Path:
         """
         Names the directory `scotch fetch games` downloads the files the

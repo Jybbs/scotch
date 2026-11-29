@@ -1,6 +1,6 @@
 """
 Pins how `gha:order` decides which commit a `♟️ Deploy` run builds and
-whether it builds one, the commands it sends GitHub, and the outputs it
+whether its store jobs run, the commands it sends GitHub, and the outputs it
 writes for the `⏳ Order` job.
 
 Each case loads the script in the test process and answers each command it
@@ -13,7 +13,23 @@ from pytest_subprocess.fake_process import FakeProcess
 from subprocess import CalledProcessError
 from types      import ModuleType
 
+BASE = "1a2b3c4d5e6f708192a3b4c5d6e7f80910213243"
 HEAD = "9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c"
+
+
+def compare(commit: str, files: str, fp: FakeProcess, base: str = BASE):
+    """
+    Answers the compare endpoint's list of the files that differ between
+    `base` and `commit` with `files`, one to a line.
+    """
+    fp.register(
+        [
+            "gh", "api",
+            f"repos/{{owner}}/{{repo}}/compare/{base}...{commit}",
+            "--jq", ".files[].filename", "--paginate"
+        ],
+        stdout = files
+    )
 
 
 def register(answers: dict[str, str], fp: FakeProcess):
@@ -32,67 +48,65 @@ def register(answers: dict[str, str], fp: FakeProcess):
         )
 
 
-@mark.parametrize("event", ["WORKFLOW_DISPATCH", "WORKFLOW_RUN"])
 @mark.parametrize(
-    ("commit", "resolved"),
+    ("files", "store"),
     [
-        param("a1b2c3d", "a1b2c3d4e5f60718293a4b5c6d7e8f9011223344", id="older"),
-        param("b2c3d4e", "b2c3d4e5f60718293a4b5c6d7e8f901122334455", id="unmerged")
+        param("docs/pages/index.md\ntests/py/cli/index.py\n", "false", id="site-only"),
+        param("docs/pages/index.md\nsrc/scotch/index/tables.py\n", "true", id="index"),
+        param("rust/src/lib.rs\n", "true", id="crate"),
+        param("src/scotch/cli/index.py\n", "true", id="command"),
+        param(".mise/tasks/data/fetch\n", "true", id="task"),
+        param("uv.lock\n", "true", id="lockfile"),
+        param("src/scotch/docs/census.py\n", "false", id="census"),
+        param("", "false", id="nothing")
     ]
 )
-@mark.parametrize(
-    ("count", "skip"),
-    [param(0, "false", id="no-store"), param(1, "true", id="store-follows")]
-)
-def test_a_run_on_main_for_another_commit_builds_the_head_of_main(
-    commit   : str,
-    count    : int,
+@mark.parametrize("event", ["PUSH", "WORKFLOW_DISPATCH"])
+def test_the_store_runs_where_a_file_it_is_built_from_changed(
     event    : str,
+    files    : str,
     fp       : FakeProcess,
-    resolved : str,
-    skip     : str,
+    store    : str,
     task     : ModuleType,
     tmp_path : Path
 ):
     """
-    Asserts that a run dispatched on `main`, or started by `workflow_run`,
-    for any commit other than the one `main` points at, older on `main`
-    or on no branch `main` holds, builds the commit `main` points at in
-    its place, and skips the build exactly where `gh run list` counts a `♟️
-    Store` push run on that commit, which starts a deploy of its own.
+    Asserts that a run reads the files that differ between its base and
+    its commit and runs the store jobs exactly where one matches a path the
+    store is built from, on a push and on a dispatch alike.
     """
     outputs = tmp_path / "outputs"
 
-    register({"heads/main": HEAD, commit: resolved}, fp)
-    fp.register(["gh", "run", "list", fp.any()], stdout=f"{count}\n")
+    compare(HEAD, files, fp)
+    register({"heads/main": HEAD, HEAD: HEAD}, fp)
     task.Deploy(
-        commit = commit,
+        base   = BASE,
+        commit = HEAD,
         event  = task.Event[event],
         ref    = "refs/heads/main"
     ).order(
         outputs
     )
 
-    assert outputs.read_text() == f"commit={HEAD}\nskip={skip}\n"
-    assert list(fp.calls)[-1] == [
-        "gh", "run", "list", "--commit", HEAD, "--event", "push",
-        "--jq", "length", "--json", "databaseId", "--workflow", "store.yml"
-    ]
+    assert outputs.read_text() == f"commit={HEAD}\nstore={store}\n"
 
 
-def test_a_dispatch_on_another_branch_builds_without_a_lookup(
+@mark.parametrize("base", ["", "0" * 40])
+def test_a_run_with_no_base_runs_the_store_without_a_lookup(
+    base     : str,
     fp       : FakeProcess,
     task     : ModuleType,
     tmp_path : Path
 ):
     """
-    Asserts that a run dispatched on a branch other than `main` reads no
-    commit and skips nothing, so it builds and checks that branch's site,
-    which the deploy job then leaves unpublished.
+    Asserts that a run whose base is empty or all zeros, a dispatch naming
+    none or a push creating the branch, runs the store jobs and reads no
+    changed files.
     """
     outputs = tmp_path / "outputs"
 
     task.Deploy(
+        base   = base,
         commit = "a1b2c3d",
         event  = task.Event.WORKFLOW_DISPATCH,
         ref    = "refs/heads/50/x"
@@ -100,88 +114,115 @@ def test_a_dispatch_on_another_branch_builds_without_a_lookup(
         outputs
     )
 
-    assert outputs.read_text() == "commit=a1b2c3d\nskip=false\n"
+    assert outputs.read_text() == "commit=a1b2c3d\nstore=true\n"
     assert list(fp.calls) == []
 
 
 @mark.parametrize(
-    ("count", "skip"),
-    [param(1, "true", id="store-follows"), param(0, "false", id="no-store")]
+    ("commit", "resolved"),
+    [
+        param("a1b2c3d", "a1b2c3d4e5f60718293a4b5c6d7e8f9011223344", id="older"),
+        param("b2c3d4e", "b2c3d4e5f60718293a4b5c6d7e8f901122334455", id="unmerged")
+    ]
 )
-def test_a_push_leaves_the_publish_to_its_store_run(
-    count    : int,
+def test_a_dispatch_on_main_for_another_commit_builds_the_head_of_main(
+    commit   : str,
     fp       : FakeProcess,
-    skip     : str,
+    resolved : str,
     task     : ModuleType,
     tmp_path : Path
 ):
     """
-    Asserts that a push builds its own commit and skips the build exactly
-    where `gh run list` counts a `♟️ Store` push run on that commit, and
-    never reads `main`.
+    Asserts that a run dispatched on `main` for any commit other than the
+    one `main` points at, older on `main` or on no branch `main` holds,
+    builds the commit `main` points at in its place and reads the changed
+    files up to that commit.
     """
     outputs = tmp_path / "outputs"
 
-    fp.register(["gh", "run", "list", fp.any()], stdout=f"{count}\n")
-    (
-        task.Deploy(commit=HEAD, event=task.Event.PUSH, ref="refs/heads/main")
-            .order(outputs)
+    register({"heads/main": HEAD, commit: resolved}, fp)
+    compare(HEAD, "src/scotch/sources/sources.toml\n", fp)
+    task.Deploy(
+        base   = BASE,
+        commit = commit,
+        event  = task.Event.WORKFLOW_DISPATCH,
+        ref    = "refs/heads/main"
+    ).order(
+        outputs
     )
 
-    assert outputs.read_text() == f"commit={HEAD}\nskip={skip}\n"
-    assert list(fp.calls) == [
-        [
-            "gh", "run", "list", "--commit", HEAD, "--event", "push",
-            "--jq", "length", "--json", "databaseId", "--workflow", "store.yml"
-        ]
-    ]
+    assert outputs.read_text() == f"commit={HEAD}\nstore=true\n"
+
+
+@mark.parametrize("commit", [HEAD, HEAD[:7]])
+def test_a_dispatch_on_main_for_its_head_builds_that_commit(
+    commit   : str,
+    fp       : FakeProcess,
+    task     : ModuleType,
+    tmp_path : Path
+):
+    """
+    Asserts that a run dispatched on `main` for the commit `main` points at,
+    whether named by its full hash or a short one, builds the commit it was
+    started for.
+    """
+    outputs = tmp_path / "outputs"
+    outputs.write_text("earlier=1\n")
+
+    register({"heads/main": HEAD, commit: HEAD}, fp)
+    compare(commit, "docs/pages/index.md\n", fp)
+    task.Deploy(
+        base   = BASE,
+        commit = commit,
+        event  = task.Event.WORKFLOW_DISPATCH,
+        ref    = "refs/heads/main"
+    ).order(
+        outputs
+    )
+
+    assert outputs.read_text() == f"earlier=1\ncommit={commit}\nstore=false\n"
 
 
 @mark.parametrize(
-    ("answers", "commit", "event", "failing"),
+    ("event", "answers", "failing"),
     [
-        param({}, HEAD, "push", ("run", "list"), id="store-runs"),
-        param({}, HEAD, "workflow_dispatch", ("api",), id="main"),
-        param({}, HEAD, "workflow_run", ("api",), id="main-on-a-store-run"),
+        param("push", {}, "compare", id="changed-files"),
+        param("workflow_dispatch", {}, "commits", id="main"),
         param(
-            {"a1b2c3d": "a1b2c3d" + "0" * 33, "heads/main": HEAD},
-            "a1b2c3d",
             "workflow_dispatch",
-            ("run", "list"),
-            id = "store-runs-on-a-dispatch"
-        ),
-        param(
-            {"heads/main": HEAD},
-            "deadbee",
-            "workflow_dispatch",
-            ("api",),
-            id = "ref-github-cannot-resolve"
+            {"deadbee": "deadbee" + "0" * 33, "heads/main": HEAD},
+            "compare",
+            id = "changed-files-on-a-dispatch"
         )
     ]
 )
 def test_a_failed_lookup_fails_the_job(
     answers  : dict[str, str],
-    commit   : str,
     event    : str,
-    failing  : tuple[str, ...],
+    failing  : str,
     fp       : FakeProcess,
     task     : ModuleType,
     tmp_path : Path
 ):
     """
     Asserts that a failed `gh` lookup raises rather than deciding the
-    publish, and writes no output. The lookup is of the store runs on a push
-    or on a run dispatched for an older commit, of the commit `main` points
-    at, or of the commit a dispatch's `ref` input names.
+    publish, and writes no output. The lookup is of the files a push
+    changed, of the commit `main` points at, or of the files a dispatch's
+    commit changed.
     """
     outputs = tmp_path / "outputs"
+    commit  = "deadbee" if answers else HEAD
 
     register(answers, fp)
-    fp.register(["gh", *failing, fp.any()], returncode=1, stdout="0\n")
+    fp.register(
+        ["gh", "api", fp.regex(rf"repos/.*/{failing}/.*")],
+        returncode = 1
+    )
 
     with raises(CalledProcessError):
         (
             task.Deploy(
+                base   = BASE,
                 commit = commit,
                 event  = task.Event(event),
                 ref    = "refs/heads/main"
@@ -192,57 +233,21 @@ def test_a_failed_lookup_fails_the_job(
     assert not outputs.exists()
 
 
-@mark.parametrize("event", ["WORKFLOW_DISPATCH", "WORKFLOW_RUN"])
-@mark.parametrize(
-    "commit",
-    [param(HEAD, id="current"), param(HEAD[:7], id="current-short")]
-)
-def test_a_run_on_main_for_its_head_builds_that_commit(
-    commit   : str,
-    event    : str,
-    fp       : FakeProcess,
-    task     : ModuleType,
-    tmp_path : Path
-):
-    """
-    Asserts that a run dispatched on `main`, or started by `workflow_run`,
-    for the commit `main` points at, whether named by its full hash or a
-    short one, builds the commit it was started for and reads no `♟️ Store`
-    runs.
-    """
-    outputs = tmp_path / "outputs"
-    outputs.write_text("earlier=1\n")
-
-    register({"heads/main": HEAD, commit: HEAD}, fp)
-    task.Deploy(
-        commit = commit,
-        event  = task.Event[event],
-        ref    = "refs/heads/main"
-    ).order(
-        outputs
-    )
-
-    assert outputs.read_text() == f"earlier=1\ncommit={commit}\nskip=false\n"
-    assert [call[1] for call in fp.calls] == ["api", "api"]
-
-
 def test_the_run_reads_the_variables_the_step_sets(task: ModuleType):
     """
-    Asserts that the run reads the commit it builds, the event, which a
-    `workflow_run` run names as such, and the ref from `COMMIT`, `EVENT`,
-    and `REF`.
+    Asserts that the run reads the base, the commit it builds, the event,
+    and the ref from `BASE`, `COMMIT`, `EVENT`, and `REF`.
     """
     assert task.Deploy.from_environ(
         {
+            "BASE"   : BASE,
             "COMMIT" : HEAD,
             "EVENT"  : "push",
             "REF"    : "refs/heads/main"
         }
-    ) == task.Deploy(commit=HEAD, event=task.Event.PUSH, ref="refs/heads/main")
-    assert task.Deploy.from_environ(
-        {
-            "COMMIT" : HEAD,
-            "EVENT"  : "workflow_run",
-            "REF"    : "refs/heads/main"
-        }
-    ).event is task.Event.WORKFLOW_RUN
+    ) == task.Deploy(
+        base   = BASE,
+        commit = HEAD,
+        event  = task.Event.PUSH,
+        ref    = "refs/heads/main"
+    )

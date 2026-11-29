@@ -35,6 +35,34 @@ def shared(first: tuple[int, ...], second: tuple[int, ...]) -> int:
     )
 
 
+def test_a_batch_kept_reads_back_as_the_file_it_was_read_from_reads(tmp_path: Path):
+    """
+    Asserts that the batch of a file read the first time, and the batch read
+    back from the folder that keeps it, hold the same rows, the same games
+    left out, and the same summary, and that the second read opens no file.
+    """
+    source = land(
+        tmp_path,
+        "Four.pgn",
+        body = (
+            b'1. e4 *\n\n[Event "?"]\n1. e4 e5 2. Qxf7 *\n\n'
+            b'[Variant "Atomic"]\n\n1. d4 *\n\n'
+            b'[Event "?"]\n1. c4 *\n'
+        )
+    )
+    kept  = tmp_path / "batches"
+    first = Batch.cached(tmp_path, kept, source, "a" * 64, 0)
+    source.path(tmp_path).unlink()
+    second = Batch.cached(tmp_path, kept, source, "a" * 64, 0)
+
+    assert (
+        second.rows.equals(first.rows),
+        second.omitted.equals(first.omitted),
+        second.summary,
+        sorted(path.name for path in kept.iterdir())
+    ) == (True, True, first.summary, ["a" * 64 + "-0"])
+
+
 def test_a_batch_leaves_out_each_game_with_a_problem(tmp_path: Path):
     """
     Asserts that a batch read from a file lays out each game python-chess
@@ -53,7 +81,6 @@ def test_a_batch_leaves_out_each_game_with_a_problem(tmp_path: Path):
     )
     batch = Batch.read(tmp_path, source)
 
-    assert [game.origin.place for game in batch.left] == [2, 3]
     assert batch.omitted.select("place", "reason").rows() == [
         (2, "unread"),
         (3, "variant")
@@ -63,6 +90,23 @@ def test_a_batch_leaves_out_each_game_with_a_problem(tmp_path: Path):
              .struct.field("place")
              .to_list()
     ) == [1, 4]
+
+
+def test_a_batch_read_at_another_floor_is_kept_beside_the_first(tmp_path: Path):
+    """
+    Asserts that reading one file at two floors keeps a batch for each and
+    reads the second from the file rather than from the first's folder.
+    """
+    source = land(tmp_path, "Floor.pgn", body=b'[WhiteElo "1500"]\n\n1. e4 *\n')
+    kept   = tmp_path / "batches"
+    low    = Batch.cached(tmp_path, kept, source, "b" * 64, 0)
+    high   = Batch.cached(tmp_path, kept, source, "b" * 64, 2000)
+
+    assert (low.rows.height, high.rows.height, high.below) == (1, 0, 1)
+    assert sorted(path.name for path in kept.iterdir()) == [
+        "b" * 64 + "-0",
+        "b" * 64 + "-2000"
+    ]
 
 
 def test_a_game_reaching_a_stored_game_by_another_move_order_matches_it(
@@ -96,50 +140,6 @@ def test_a_game_read_from_a_source_reads_back_with_its_origin(tmp_path: Path):
     )
 
     assert PositionIndex.build(stored).game(1) == stored[1]
-
-
-def test_a_game_sharing_no_position_matches_nothing(index: PositionIndex):
-    """
-    Asserts that a game set up from a position no stored game reaches finds
-    no match.
-    """
-    assert index.match(line("O-O", FEN="4k3/8/8/8/8/8/8/4K2R w K - 0 1")) is None
-
-
-def test_a_game_that_leaves_a_stored_game_and_returns_matches_the_longer_run(
-    index  : PositionIndex,
-    stored : list[Game]
-):
-    """
-    Asserts that a game following Kasparov–Sosonko for six plies, then
-    withdrawing both knights and replaying them, matches over the nine
-    positions after its return, each four plies later than Kasparov's.
-    """
-    match = index.match(
-        line(
-            "d4",
-            "Nf6",
-            "c4",
-            "e6",
-            "Nf3",
-            "d5",
-            "Ng1",
-            "Ng8",
-            "Nf3",
-            "Nf6",
-            "Nc3",
-            "Bb4",
-            "cxd5",
-            "exd5",
-            "Bg5",
-            "h6",
-            "Bh4",
-            "c5"
-        )
-    )
-
-    assert match.game == stored[0]
-    assert match.span == Span(length=9, offset=-4, start=10)
 
 
 @mark.parametrize(
@@ -203,35 +203,12 @@ def test_a_batch_counts_each_game_rated_below_its_floor(
     assert batch.summary == summary
 
 
-def test_a_game_two_batches_repeat_is_indexed_once_under_the_first(tmp_path: Path):
+def test_a_game_sharing_no_position_matches_nothing(index: PositionIndex):
     """
-    Asserts that a game a second file repeats, with the same Seven Tag
-    Roster and moves but other supplemental tags, is indexed once with the
-    first file's origin. A game differing from it in one tag of the roster
-    is indexed beside it.
+    Asserts that a game set up from a position no stored game reaches finds
+    no match.
     """
-    sources = (
-        land(tmp_path, "First.pgn", body=b'[Round "1"]\n[ECO "C20"]\n\n1. e4 e5 *\n'),
-        land(
-            tmp_path,
-            "Second.pgn",
-            body = b'[Round "1"]\n\n1. e4 e5 *\n\n[Round "2"]\n\n1. e4 e5 *\n'
-        )
-    )
-    index = PositionIndex.merge(Batch.read(tmp_path, source) for source in sources)
-
-    assert (
-        index.left.collect()
-             .select("address", "place", "reason")
-             .rows()
-    ) == [("https://example.com/Second.pgn", 1, "repeat")]
-    assert [
-        (game.tags["Round"], game.origin.address, game.origin.place)
-        for game in map(index.game, range(index.positions.games))
-    ] == [
-        ("1", "https://example.com/First.pgn", 1),
-        ("2", "https://example.com/Second.pgn", 2)
-    ]
+    assert index.match(line("O-O", FEN="4k3/8/8/8/8/8/8/4K2R w K - 0 1")) is None
 
 
 @mark.parametrize(
@@ -271,6 +248,73 @@ def test_a_publish_cut_off_partway_leaves_the_earlier_store_readable(
     assert loads((path.parent / "manifest.json").read_text())["store"] == path.name
 
 
+def test_a_game_that_leaves_a_stored_game_and_returns_matches_the_longer_run(
+    index  : PositionIndex,
+    stored : list[Game]
+):
+    """
+    Asserts that a game following Kasparov–Sosonko for six plies, then
+    withdrawing both knights and replaying them, matches over the nine
+    positions after its return, each four plies later than Kasparov's.
+    """
+    match = index.match(
+        line(
+            "d4",
+            "Nf6",
+            "c4",
+            "e6",
+            "Nf3",
+            "d5",
+            "Ng1",
+            "Ng8",
+            "Nf3",
+            "Nf6",
+            "Nc3",
+            "Bb4",
+            "cxd5",
+            "exd5",
+            "Bg5",
+            "h6",
+            "Bh4",
+            "c5"
+        )
+    )
+
+    assert match.game == stored[0]
+    assert match.span == Span(length=9, offset=-4, start=10)
+
+
+def test_a_game_two_batches_repeat_is_indexed_once_under_the_first(tmp_path: Path):
+    """
+    Asserts that a game a second file repeats, with the same Seven Tag
+    Roster and moves but other supplemental tags, is indexed once with the
+    first file's origin. A game differing from it in one tag of the roster
+    is indexed beside it.
+    """
+    sources = (
+        land(tmp_path, "First.pgn", body=b'[Round "1"]\n[ECO "C20"]\n\n1. e4 e5 *\n'),
+        land(
+            tmp_path,
+            "Second.pgn",
+            body = b'[Round "1"]\n\n1. e4 e5 *\n\n[Round "2"]\n\n1. e4 e5 *\n'
+        )
+    )
+    index = PositionIndex.merge(Batch.read(tmp_path, source) for source in sources)
+
+    assert (
+        index.left.collect()
+             .select("address", "place", "reason")
+             .rows()
+    ) == [("https://example.com/Second.pgn", 1, "repeat")]
+    assert [
+        (game.tags["Round"], game.origin.address, game.origin.place)
+        for game in map(index.game, range(index.positions.games))
+    ] == [
+        ("1", "https://example.com/First.pgn", 1),
+        ("2", "https://example.com/Second.pgn", 2)
+    ]
+
+
 def test_a_publish_of_the_same_index_again_leaves_the_store_as_it_stood(
     index    : PositionIndex,
     tmp_path : Path
@@ -285,75 +329,6 @@ def test_a_publish_of_the_same_index_again_leaves_the_store_as_it_stood(
     index.publish(tmp_path)
 
     assert {file.name: file.read_bytes() for file in tmp_path.iterdir()} == earlier
-
-
-def test_a_published_store_holds_each_piece_and_the_tags_of_its_games(
-    index    : PositionIndex,
-    stored   : list[Game],
-    tmp_path : Path
-):
-    """
-    Asserts that a published store opens on a head as long as its manifest
-    names, then holds each key piece as `positions.bin` holds it, then one
-    block of raw DEFLATE per game piece holding the piece and the tags of
-    each stored game its slots hold, under a name hashed from its bytes.
-    """
-    path           = index.publish(tmp_path)
-    data           = path.read_bytes()
-    manifest       = loads((tmp_path / "manifest.json").read_text())
-    keyed, shelved = index.positions.pieces
-    keys           = b"".join(index.positions.part(True, at) for at in range(keyed))
-    rest           = data[manifest["head"] + len(keys) :]
-    shelves        = []
-
-    for _ in range(shelved):
-        block = decompressobj(wbits=-15)
-        whole = block.decompress(rest)
-        rest  = block.unused_data
-        size  = int.from_bytes(whole[:4], "little")
-        shelves.append((whole[4 : 4 + size], loads(whole[4 + size :])))
-
-    assert manifest["store"] == path.name == f"{sha256(data).hexdigest()[:16]}.bin"
-    assert data[manifest["head"] :].startswith(keys)
-    assert rest == b""
-    assert shelves == [
-        (
-            index.positions.part(False, at),
-            [stored[number].tags for number in index.positions.numbers(at)]
-        )
-        for at in range(shelved)
-    ]
-
-
-def test_a_reference_names_the_stored_game_read_from_it():
-    """
-    Asserts that `<file>:<n>` finds the game at the place `n` of the file
-    whose address names the path `file` under its host, read without its
-    percent-encoding and possibly holding a colon, so two files of one name
-    under two folders name their games apart, and that a reference naming
-    no stored game finds nothing, a place written with a leading zero and a
-    file named without its folder among them.
-    """
-    games = [
-        line(
-            "e4",
-            origin = Origin(address="https://example.com/a/My%20File.zip", place=2)
-        ),
-        line("d4", origin=Origin(address="https://example.com/b/Other.zip", place=2)),
-        line("c4", origin=Origin(address="https://example.com/c/A%3AB.zip", place=2)),
-        line("g3", origin=Origin(address="https://example.com/c/Other.zip", place=2))
-    ]
-    index = PositionIndex.build(games)
-
-    assert index.referenced("a/My File.zip:2") == games[0]
-    assert index.referenced("b/Other.zip:2") == games[1]
-    assert index.referenced("c/A:B.zip:2") == games[2]
-    assert index.referenced("c/Other.zip:2") == games[3]
-    assert index.referenced("b/Other.zip:02") is None
-    assert index.referenced("b/Other.zip:3") is None
-    assert index.referenced("Other.zip:2") is None
-    assert index.referenced("a/Missing.zip:2") is None
-    assert index.referenced("b/Other.zip") is None
 
 
 @mark.parametrize(
@@ -435,44 +410,73 @@ def test_a_store_reads_back_as_it_was_built(store: list[Game], tmp_path: Path):
     assert list(map(PositionIndex.read(tmp_path).game, range(len(store)))) == store
 
 
-def test_a_stored_game_reaching_a_position_four_times_ties_with_no_other_game():
+def test_a_published_store_holds_each_piece_and_the_tags_of_its_games(
+    index    : PositionIndex,
+    stored   : list[Game],
+    tmp_path : Path
+):
     """
-    Asserts that a stored game holding the starting position at plies 0,
-    4, 8, and 12 ranks its four runs by ply, matches at the earliest, and
-    counts as one game among the ties.
+    Asserts that a published store opens on a head as long as its manifest
+    names, then holds each key piece as `positions.bin` holds it, then one
+    block of raw DEFLATE per game piece holding the piece and the tags of
+    each stored game its slots hold, under a name hashed from its bytes.
     """
-    index = PositionIndex.build([line(*["Nf3", "Nf6", "Ng1", "Ng8"] * 3)])
-    match = index.match(line("h4"))
+    path           = index.publish(tmp_path)
+    data           = path.read_bytes()
+    manifest       = loads((tmp_path / "manifest.json").read_text())
+    keyed, shelved = index.positions.pieces
+    keys           = b"".join(index.positions.part(True, at) for at in range(keyed))
+    rest           = data[manifest["head"] + len(keys) :]
+    shelves        = []
 
-    assert (
-        index.runs(line("h4"))
-             .get_column("offset")
-             .to_list()
-    ) == [0, 4, 8, 12]
-    assert match.span == Span(length=1, offset=0, start=0)
-    assert match.ties == 0
+    for _ in range(shelved):
+        block = decompressobj(wbits=-15)
+        whole = block.decompress(rest)
+        rest  = block.unused_data
+        size  = int.from_bytes(whole[:4], "little")
+        shelves.append((whole[4 : 4 + size], loads(whole[4 + size :])))
+
+    assert manifest["store"] == path.name == f"{sha256(data).hexdigest()[:16]}.bin"
+    assert data[manifest["head"] :].startswith(keys)
+    assert rest == b""
+    assert shelves == [
+        (
+            index.positions.part(False, at),
+            [stored[number].tags for number in index.positions.numbers(at)]
+        )
+        for at in range(shelved)
+    ]
 
 
-def test_a_stored_game_set_up_from_a_fen_shares_the_positions_it_reaches():
+def test_a_reference_names_the_stored_game_read_from_it():
     """
-    Asserts that a stored game a `FEN` tag sets up reads back with the tag,
-    that a game reaching that position by moves shares a run with it from
-    there, and that the answer for that position counts its move.
+    Asserts that `<file>:<n>` finds the game at the place `n` of the file
+    whose address names the path `file` under its host, read without its
+    percent-encoding and possibly holding a colon, so two files of one name
+    under two folders name their games apart, and that a reference naming
+    no stored game finds nothing, a place written with a leading zero and a
+    file named without its folder among them.
     """
-    fen   = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
-    index = PositionIndex.build(
-        [line("d4"), line("Nf3", "Nc6", FEN=fen, Result="1-0")]
-    )
+    games = [
+        line(
+            "e4",
+            origin = Origin(address="https://example.com/a/My%20File.zip", place=2)
+        ),
+        line("d4", origin=Origin(address="https://example.com/b/Other.zip", place=2)),
+        line("c4", origin=Origin(address="https://example.com/c/A%3AB.zip", place=2)),
+        line("g3", origin=Origin(address="https://example.com/c/Other.zip", place=2))
+    ]
+    index = PositionIndex.build(games)
 
-    assert index.game(1).tags["FEN"] == fen
-    assert index.match(line("e4", "e5", "Nf3", "Nf6")).span == Span(
-        length = 2,
-        offset = -2,
-        start  = 2
-    )
-    assert index.answer("1. e4 e5", top=1).replies == (
-        Reply(outcomes=(1, 0, 0, 0), san="Nf3"),
-    )
+    assert index.referenced("a/My File.zip:2") == games[0]
+    assert index.referenced("b/Other.zip:2") == games[1]
+    assert index.referenced("c/A:B.zip:2") == games[2]
+    assert index.referenced("c/Other.zip:2") == games[3]
+    assert index.referenced("b/Other.zip:02") is None
+    assert index.referenced("b/Other.zip:3") is None
+    assert index.referenced("Other.zip:2") is None
+    assert index.referenced("a/Missing.zip:2") is None
+    assert index.referenced("b/Other.zip") is None
 
 
 @mark.parametrize(
@@ -632,22 +636,22 @@ def test_reading_a_table_written_under_another_layout_raises(
         PositionIndex.read(tmp_path)
 
 
-def test_a_stored_null_move_reads_back_and_counts_as_a_move():
+def test_a_stored_game_reaching_a_position_four_times_ties_with_no_other_game():
     """
-    Asserts that a stored game holding a null move reads back with it, that
-    the answer for the position before it counts it as `--`, and that a line
-    of moves passes through it.
+    Asserts that a stored game holding the starting position at plies 0,
+    4, 8, and 12 ranks its four runs by ply, matches at the earliest, and
+    counts as one game among the ties.
     """
-    game  = line("e4", "--", "d4", Result="1-0")
-    index = PositionIndex.build([game])
+    index = PositionIndex.build([line(*["Nf3", "Nf6", "Ng1", "Ng8"] * 3)])
+    match = index.match(line("h4"))
 
-    assert index.game(0).moves == game.moves
-    assert index.answer("1. e4", top=1).replies == (
-        Reply(outcomes=(1, 0, 0, 0), san="--"),
-    )
-    assert index.answer("1. e4 --", top=1).replies == (
-        Reply(outcomes=(1, 0, 0, 0), san="d4"),
-    )
+    assert (
+        index.runs(line("h4"))
+             .get_column("offset")
+             .to_list()
+    ) == [0, 4, 8, 12]
+    assert match.span == Span(length=1, offset=0, start=0)
+    assert match.ties == 0
 
 
 @mark.parametrize(
@@ -681,6 +685,46 @@ def test_reading_a_file_under_another_layout_raises(
         PositionIndex.read(tmp_path)
 
 
+def test_a_stored_game_set_up_from_a_fen_shares_the_positions_it_reaches():
+    """
+    Asserts that a stored game a `FEN` tag sets up reads back with the tag,
+    that a game reaching that position by moves shares a run with it from
+    there, and that the answer for that position counts its move.
+    """
+    fen   = "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
+    index = PositionIndex.build(
+        [line("d4"), line("Nf3", "Nc6", FEN=fen, Result="1-0")]
+    )
+
+    assert index.game(1).tags["FEN"] == fen
+    assert index.match(line("e4", "e5", "Nf3", "Nf6")).span == Span(
+        length = 2,
+        offset = -2,
+        start  = 2
+    )
+    assert index.answer("1. e4 e5", top=1).replies == (
+        Reply(outcomes=(1, 0, 0, 0), san="Nf3"),
+    )
+
+
+def test_a_stored_null_move_reads_back_and_counts_as_a_move():
+    """
+    Asserts that a stored game holding a null move reads back with it, that
+    the answer for the position before it counts it as `--`, and that a line
+    of moves passes through it.
+    """
+    game  = line("e4", "--", "d4", Result="1-0")
+    index = PositionIndex.build([game])
+
+    assert index.game(0).moves == game.moves
+    assert index.answer("1. e4", top=1).replies == (
+        Reply(outcomes=(1, 0, 0, 0), san="--"),
+    )
+    assert index.answer("1. e4 --", top=1).replies == (
+        Reply(outcomes=(1, 0, 0, 0), san="d4"),
+    )
+
+
 def test_a_tie_among_unrated_games_goes_to_the_game_the_index_holds_first(
     index  : PositionIndex,
     stored : list[Game]
@@ -712,29 +756,6 @@ def test_a_tie_goes_to_the_game_whose_ratings_rank_highest_over_an_earlier_run(
     assert match.game == stored[0]
     assert match.span == Span(length=3, offset=-4, start=4)
     assert match.ties == 2
-
-
-def test_an_answer_counts_a_result_outside_the_four_as_unfinished():
-    """
-    Asserts that a stored game whose `Result` tag holds none of the results
-    `RESULTS` names counts under `*` among the games playing its move.
-    """
-    assert PositionIndex.build([line("e4", Result="abandoned")]).answer(
-        "",
-        top = 1
-    ).replies == (Reply(outcomes=(0, 0, 0, 1), san="e4"),)
-
-
-def test_an_answer_for_a_position_no_game_reaches_holds_nothing(index: PositionIndex):
-    """
-    Asserts that the answer for a position no stored game reaches holds no
-    move and no game.
-    """
-    assert index.answer("1. h4 h5", top=1) == Answer(
-        ended   = Reply(outcomes=(0, 0, 0, 0), san="end"),
-        games   = (),
-        replies = ()
-    )
 
 
 @mark.parametrize(
@@ -847,28 +868,27 @@ def test_an_answer_counts_each_game_under_the_move_from_its_first_reach(
     )
 
 
-def test_an_answer_reads_a_move_the_reader_takes_short_of_its_last_letter():
+def test_an_answer_counts_a_result_outside_the_four_as_unfinished():
     """
-    Asserts that `Nf3x`, whose `Nf3` the PGN reader reads as the move,
-    leaves the position `Nf3` reaches.
+    Asserts that a stored game whose `Result` tag holds none of the results
+    `RESULTS` names counts under `*` among the games playing its move.
     """
-    index = PositionIndex.build([line("e4", "e5", "Nf3", "Nc6")])
-
-    assert index.answer("1. e4 e5 2. Nf3x", top=1) == index.answer(
-        "1. e4 e5 2. Nf3",
+    assert PositionIndex.build([line("e4", Result="abandoned")]).answer(
+        "",
         top = 1
+    ).replies == (Reply(outcomes=(0, 0, 0, 1), san="e4"),)
+
+
+def test_an_answer_for_a_position_no_game_reaches_holds_nothing(index: PositionIndex):
+    """
+    Asserts that the answer for a position no stored game reaches holds no
+    move and no game.
+    """
+    assert index.answer("1. h4 h5", top=1) == Answer(
+        ended   = Reply(outcomes=(0, 0, 0, 0), san="end"),
+        games   = (),
+        replies = ()
     )
-
-
-def test_an_index_counts_every_position_and_each_distinct_key():
-    """
-    Asserts that an index counts each position of each game it holds, the
-    game's first position included, and each distinct key once.
-    """
-    positions = PositionIndex.build([line("e4", "e5"), line("e4", "c5")]).positions
-
-    assert (positions.positions, positions.keys) == (6, 4)
-    assert positions.moves(1) == ["e2e4", "c7c5"]
 
 
 @mark.parametrize(
@@ -900,25 +920,28 @@ def test_an_answer_reads_what_a_line_of_moves_holds_beside_its_moves(position: s
     assert index.answer(position, top=1) == index.answer("1. e4 e5", top=1)
 
 
-def test_an_index_of_no_game_matches_nothing(demo: Game, tmp_path: Path):
+def test_an_answer_reads_a_move_the_reader_takes_short_of_its_last_letter():
     """
-    Asserts that an index built from no game writes, reads back, and finds
-    no match for any submitted game.
+    Asserts that `Nf3x`, whose `Nf3` the PGN reader reads as the move,
+    leaves the position `Nf3` reaches.
     """
-    PositionIndex.build([]).write(tmp_path)
+    index = PositionIndex.build([line("e4", "e5", "Nf3", "Nc6")])
 
-    assert PositionIndex.read(tmp_path).match(demo) is None
+    assert index.answer("1. e4 e5 2. Nf3x", top=1) == index.answer(
+        "1. e4 e5 2. Nf3",
+        top = 1
+    )
 
 
-def test_each_frame_holds_the_columns_its_declaration_names(index: PositionIndex):
+def test_an_index_counts_every_position_and_each_distinct_key():
     """
-    Asserts that the table read back, the runs frame, and the rows laid
-    out before an index numbers them carry the columns `GAMES`, `RUNS`, and
-    `ROWS` declare, in that order.
+    Asserts that an index counts each position of each game it holds, the
+    game's first position included, and each distinct key once.
     """
-    assert index.games.collect().schema == GAMES
-    assert index.runs(line("e4")).schema == RUNS
-    assert PositionIndex.rows([line("e4")]).schema == ROWS
+    positions = PositionIndex.build([line("e4", "e5"), line("e4", "c5")]).positions
+
+    assert (positions.positions, positions.keys) == (6, 4)
+    assert positions.moves(1) == ["e2e4", "c7c5"]
 
 
 @mark.parametrize(
@@ -969,23 +992,14 @@ def test_an_answer_counts_the_moves_played_from_a_position(position: str):
     )
 
 
-def test_reading_a_table_under_another_layout_raises_with_no_positions_file(
-    stored   : list[Game],
-    tmp_path : Path
-):
+def test_an_index_of_no_game_matches_nothing(demo: Game, tmp_path: Path):
     """
-    Asserts that a table of games under another layout raises `SchemaError`
-    ahead of the file of positions, so a folder an earlier layout wrote,
-    which holds no such file, reads as another layout rather than as no
-    index.
+    Asserts that an index built from no game writes, reads back, and finds
+    no match for any submitted game.
     """
-    PositionIndex.build(stored).write(tmp_path)
-    path = PositionIndex.table(tmp_path)
-    read_parquet(path).drop("game").write_parquet(path)
-    PositionIndex.path(tmp_path).rename(tmp_path / "moved")
+    PositionIndex.build([]).write(tmp_path)
 
-    with raises(SchemaError):
-        PositionIndex.read(tmp_path)
+    assert PositionIndex.read(tmp_path).match(demo) is None
 
 
 @mark.parametrize(
@@ -1022,6 +1036,87 @@ def test_an_answer_refuses_a_position_it_cannot_read(
     """
     with raises(ValueError, match=problem):
         index.answer(position, top=1)
+
+
+def test_each_frame_holds_the_columns_its_declaration_names(index: PositionIndex):
+    """
+    Asserts that the table read back, the runs frame, and the rows laid
+    out before an index numbers them carry the columns `GAMES`, `RUNS`, and
+    `ROWS` declare, in that order.
+    """
+    assert index.games.collect().schema == GAMES
+    assert index.runs(line("e4")).schema == RUNS
+    assert PositionIndex.rows([line("e4")]).schema == ROWS
+
+
+def test_reading_a_table_under_another_layout_raises_with_no_positions_file(
+    stored   : list[Game],
+    tmp_path : Path
+):
+    """
+    Asserts that a table of games under another layout raises `SchemaError`
+    ahead of the file of positions, so a folder an earlier layout wrote,
+    which holds no such file, reads as another layout rather than as no
+    index.
+    """
+    PositionIndex.build(stored).write(tmp_path)
+    path = PositionIndex.table(tmp_path)
+    read_parquet(path).drop("game").write_parquet(path)
+    PositionIndex.path(tmp_path).rename(tmp_path / "moved")
+
+    with raises(SchemaError):
+        PositionIndex.read(tmp_path)
+
+
+@mark.parametrize(
+    "batches",
+    [
+        param([], id="no-batch"),
+        param([[], []], id="empty-batches"),
+        param(
+            [[KNOWN["stored-1"], KNOWN["stored-2"], KNOWN["stored-1"]]],
+            id = "a-repeat-within-a-batch"
+        ),
+        param(
+            [
+                [KNOWN["stored-1"], KNOWN["stored-2"]],
+                [],
+                [KNOWN["stored-3"], KNOWN["stored-2"], KNOWN["stored-1"]]
+            ],
+            id = "repeats-across-batches"
+        ),
+        param(
+            [[line("e4"), line("e4", Event="Other")], [line("e4", ECO="B00")]],
+            id = "the-roster-tells-games-apart"
+        ),
+        param([[line("e4"), line("d4")], [line("d4")]], id="the-moves-tell-games-apart")
+    ]
+)
+def test_a_merge_keeps_the_first_of_each_game_in_order(batches: list[list[Game]]):
+    """
+    Asserts that merging batches of games, which repeat one another within
+    a batch and across batches, indexes exactly the first game of each Seven
+    Tag Roster and line of moves, in the order the batches hold them.
+    """
+    stored = [*batch for batch in batches]
+    index  = PositionIndex.merge(
+        Batch(
+            floor   = 0,
+            notes   = (),
+            omitted = DataFrame(schema=LEFT),
+            rows    = PositionIndex.rows(batch),
+            source  = declare(f"{number}.pgn")
+        )
+        for number, batch in enumerate(batches)
+    )
+
+    assert list(map(index.game, range(index.positions.games))) == [
+        game
+        for number, game in enumerate(stored)
+        if (
+            game.roster, game.moves
+        ) not in {(other.roster, other.moves) for other in stored[:number]}
+    ]
 
 
 def test_the_demo_game_matches_the_game_it_follows(
@@ -1076,55 +1171,4 @@ def test_the_games_left_out_read_back_as_they_were_merged(tmp_path: Path):
             "rating"  : 0,
             "reason"  : "repeat"
         }
-    ]
-
-
-@mark.parametrize(
-    "batches",
-    [
-        param([], id="no-batch"),
-        param([[], []], id="empty-batches"),
-        param(
-            [[KNOWN["stored-1"], KNOWN["stored-2"], KNOWN["stored-1"]]],
-            id = "a-repeat-within-a-batch"
-        ),
-        param(
-            [
-                [KNOWN["stored-1"], KNOWN["stored-2"]],
-                [],
-                [KNOWN["stored-3"], KNOWN["stored-2"], KNOWN["stored-1"]]
-            ],
-            id = "repeats-across-batches"
-        ),
-        param(
-            [[line("e4"), line("e4", Event="Other")], [line("e4", ECO="B00")]],
-            id = "the-roster-tells-games-apart"
-        ),
-        param([[line("e4"), line("d4")], [line("d4")]], id="the-moves-tell-games-apart")
-    ]
-)
-def test_a_merge_keeps_the_first_of_each_game_in_order(batches: list[list[Game]]):
-    """
-    Asserts that merging batches of games, which repeat one another within
-    a batch and across batches, indexes exactly the first game of each Seven
-    Tag Roster and line of moves, in the order the batches hold them.
-    """
-    stored = [*batch for batch in batches]
-    index  = PositionIndex.merge(
-        Batch(
-            floor   = 0,
-            left    = (),
-            omitted = DataFrame(schema=LEFT),
-            rows    = PositionIndex.rows(batch),
-            source  = declare(f"{number}.pgn")
-        )
-        for number, batch in enumerate(batches)
-    )
-
-    assert list(map(index.game, range(index.positions.games))) == [
-        game
-        for number, game in enumerate(stored)
-        if (
-            game.roster, game.moves
-        ) not in {(other.roster, other.moves) for other in stored[:number]}
     ]

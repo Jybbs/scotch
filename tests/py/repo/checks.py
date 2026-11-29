@@ -537,18 +537,11 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             DeployCheck,
-            [
-                (
-                    ".github/workflows/deploy.yml",
-                    "      - .mise/tasks/site.toml\n      - .mise/tasks/site/**\n",
-                    ""
-                ),
-                (
-                    ".github/workflows/store.yml",
-                    "      - .github/workflows/store.yml\n",
-                    "      - .github/workflows/store.yml\n      - .mise/tasks/site/**\n"
-                )
-            ],
+            [(
+                ".github/workflows/deploy.yml",
+                "      - .mise/tasks/site.toml\n",
+                ""
+            )],
             [(
                 ".github/workflows/deploy.yml",
                 None,
@@ -559,24 +552,7 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             DeployCheck,
-            [(".github/workflows/deploy.yml", "      - Store\n", "      - Site\n")],
-            [
-                (
-                    ".github/workflows/deploy.yml", None,
-                    "No `push` filter starting `deploy.yml` matches "
-                    f"`{path}`, which its jobs build from"
-                )
-                for path in (
-                    ".github/actions/provision/action.yml", ".mise/bin/prose",
-                    ".mise/bin/pytest", ".mise/config.toml",
-                    "rust/Cargo.toml", "rust/src/boards.rs"
-                )
-            ],
-            id = "filters-of-a-workflow-the-trigger-leaves-out"
-        ),
-        param(
-            DeployCheck,
-            [(".github/workflows/store.yml", "      - rust/**\n", "")],
+            [(".github/workflows/deploy.yml", "      - rust/**\n", "")],
             [
                 (
                     ".github/workflows/deploy.yml", None,
@@ -589,7 +565,7 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             DeployCheck,
-            [(".github/workflows/store.yml", "      - .mise/bin/**\n", "")],
+            [(".github/workflows/deploy.yml", "      - .mise/bin/**\n", "")],
             [
                 (
                     ".github/workflows/deploy.yml", None,
@@ -603,7 +579,7 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         *[
             param(
                 DeployCheck,
-                [(".github/workflows/store.yml", f"      - {path}\n", "")],
+                [(".github/workflows/deploy.yml", f"      - {path}\n", "")],
                 [(
                     ".github/workflows/deploy.yml", None,
                     "No `push` filter starting `deploy.yml` matches "
@@ -631,7 +607,7 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
                 )],
                 id = f"{kind}-glob-in-{workflow}"
             )
-            for workflow in ("deploy", "store")
+            for workflow in ("deploy",)
             for kind, line, glob in (
                 ("negated", "'!src/gone.py'", "!src/gone.py"),
                 ("plain", "docs/gone/**", "docs/gone/**")

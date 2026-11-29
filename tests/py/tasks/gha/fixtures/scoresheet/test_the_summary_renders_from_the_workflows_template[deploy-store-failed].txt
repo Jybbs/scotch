@@ -2,9 +2,15 @@
 
 | **Job** | **Result** |
 |---|---|
+| `build` | failure |
 | `coverage` | success |
 | `deploy` | success |
 | `order` | success |
 | `press` | success |
+| `publish` | skipped |
+
+The store did not build, so the site reads the manifest already live.
+
+The deploy published the site at <https://0a1b2c3d.scotch.pages.dev>.
 
 The run checked `560c4d8` on `4/ci-gate`.
