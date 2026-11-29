@@ -80,7 +80,7 @@ Every task the repository declares sits below beside its alias and its descripti
 
 | **Task** | **Alias** | **Description** |
 |---|---|---|
-| `site:affected` |  | Run the site's tests a change since the branch left `origin/main` reaches, or the whole suite where the Vitest config or `package.json` changed, passing any further arguments to Vitest |
+| `site:affected` |  | Run the site's tests a change since the branch left `origin/main` reaches, or the whole suite where the change reaches a file the Vitest config names in `forceRerunTriggers`, passing any further arguments to Vitest |
 | `site:coverage` |  | Run the site's suite under coverage, failing where statements, branches, functions, or lines fall below the `fail_under` that `pyproject.toml` sets, writing the HTML report, and passing any further arguments to Vitest |
 | `site:cruft` | `cruft` | Report an unused file, export, or dependency in the site and its suite, and an import cycle, passing any further arguments to knip |
 | `site:draw` | `draw` | Draw the README's preview of the Viewer and its Where to Start cards from the site's own drawings into `docs/assets/readme` |
