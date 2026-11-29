@@ -154,23 +154,26 @@ def test_the_gate_passes_only_where_every_job_succeeded_or_was_skipped(
                         } if deployed == "success" else {},
                         "result"  : deployed
                     },
-                    "fetch"    : {"result": "success", "outputs": {}},
+                    "fetch"    : {"result": fetched, "outputs": {}},
                     "order"    : {"result": "success", "outputs": {"store": "true"}},
                     "press"    : {"result": "success", "outputs": {}},
                     "publish"  : {"result": published, "outputs": {}},
-                    "shard"    : {
-                        "result"  :
-                            "failure" if name == "store-sharded-failed" else "success",
-                        "outputs" : {}
-                    }
+                    "shard"    : {"result": sharded, "outputs": {}}
                 },
                 id = f"deploy-{name}"
             )
-            for name, built, published, deployed in (
-                ("published", "success", "success", "success"),
-                ("unpublished", "success", "skipped", "skipped"),
-                ("store-failed", "failure", "skipped", "success"),
-                ("store-sharded-failed", "skipped", "skipped", "success")
+            for name, fetched, sharded, built, published, deployed in (
+                ("published", "success", "success", "success", "success", "success"),
+                ("unpublished", "success", "success", "success", "skipped", "skipped"),
+                ("store-failed", "success", "success", "failure", "skipped", "success"),
+                (
+                    "store-sharded-failed", "success", "failure",
+                    "skipped", "skipped", "success"
+                ),
+                (
+                    "store-fetch-failed", "failure", "skipped",
+                    "skipped", "skipped", "success"
+                )
             )
         ),
         param(
