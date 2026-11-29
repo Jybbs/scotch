@@ -5,9 +5,9 @@ Builds the index of stored games from the fetched files.
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
 │ games  Reads the games of every file scotch fetch games downloaded into the  │
 │        downloads folder of the data directory, handing the files with no     │
-│        batch kept to a pool of processes that read each and return the       │
-│        folder they keep its batch in, and writes the index of them to its    │
-│        index folder beside a copy of the manifest the files were read under, │
+│        batch kept to a pool of threads that read each and return the folder  │
+│        they keep its batch in, and writes the index of them to its index     │
+│        folder beside a copy of the manifest the files were read under,       │
 │        writing them beside that folder first and replacing it only once      │
 │        every file is written, so a build cut off partway leaves the earlier  │
 │        index readable. Each file's games are kept under the batches folder   │
