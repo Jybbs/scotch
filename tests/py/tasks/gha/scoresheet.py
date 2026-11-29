@@ -154,48 +154,33 @@ def test_the_gate_passes_only_where_every_job_succeeded_or_was_skipped(
                         } if deployed == "success" else {},
                         "result"  : deployed
                     },
-                    "fetch"    : {"result": fetched, "outputs": {}},
                     "order"    : {"result": "success", "outputs": {"store": "true"}},
                     "press"    : {"result": "success", "outputs": {}},
-                    "publish"  : {"result": published, "outputs": {}},
-                    "shard"    : {"result": sharded, "outputs": {}}
+                    "publish"  : {"result": published, "outputs": {}}
                 },
                 id = f"deploy-{name}"
             )
-            for name, fetched, sharded, built, published, deployed in (
-                ("published", "success", "success", "success", "success", "success"),
-                ("unpublished", "success", "success", "success", "skipped", "skipped"),
-                ("store-failed", "success", "success", "failure", "skipped", "success"),
-                (
-                    "store-sharded-failed", "success", "failure",
-                    "skipped", "skipped", "success"
-                ),
-                (
-                    "store-fetch-failed", "failure", "skipped",
-                    "skipped", "skipped", "success"
-                )
+            for name, built, published, deployed in (
+                ("published", "success", "success", "success"),
+                ("unpublished", "success", "skipped", "skipped"),
+                ("store-failed", "failure", "skipped", "success")
             )
         ),
         param(
             "deploy",
             {
-                "build": {
+                "build"    : {
                     "result"  : "success",
                     "outputs" : {"store": "474151645cdb4cc7.bin"}
                 },
-
-                "coverage": {"result": "success", "outputs": {}},
-
-                "deploy": {
+                "coverage" : {"result": "success", "outputs": {}},
+                "deploy"   : {
                     "result"  : "success",
                     "outputs" : {"url": "https://0a1b2c3d.scotch.pages.dev"}
                 },
-
-                "fetch"   : {"result": "success", "outputs": {}},
-                "order"   : {"result": "success", "outputs": {"store": "true"}},
-                "press"   : {"result": "success", "outputs": {}},
-                "publish" : {"result": "success", "outputs": {"same": "true"}},
-                "shard"   : {"result": "success", "outputs": {}}
+                "order"    : {"result": "success", "outputs": {"store": "true"}},
+                "press"    : {"result": "success", "outputs": {}},
+                "publish"  : {"result": "success", "outputs": {"same": "true"}}
             },
             id = "deploy-unchanged"
         ),
@@ -205,11 +190,9 @@ def test_the_gate_passes_only_where_every_job_succeeded_or_was_skipped(
                 "build"    : {"result": "skipped", "outputs": {}},
                 "coverage" : {"result": "success", "outputs": {}},
                 "deploy"   : {"result": "success", "outputs": {"same": "true"}},
-                "fetch"    : {"result": "skipped", "outputs": {}},
                 "order"    : {"result": "success", "outputs": {"store": "false"}},
                 "press"    : {"result": "success", "outputs": {}},
-                "publish"  : {"result": "skipped", "outputs": {}},
-                "shard"    : {"result": "skipped", "outputs": {}}
+                "publish"  : {"result": "skipped", "outputs": {}}
             },
             id = "deploy-site-live"
         ),
@@ -219,11 +202,9 @@ def test_the_gate_passes_only_where_every_job_succeeded_or_was_skipped(
                 "build"    : {"result": "skipped", "outputs": {}},
                 "coverage" : {"result": "success", "outputs": {}},
                 "deploy"   : {"result": "success", "outputs": {}},
-                "fetch"    : {"result": "skipped", "outputs": {}},
                 "order"    : {"result": "success", "outputs": {"store": "false"}},
                 "press"    : {"result": "success", "outputs": {}},
-                "publish"  : {"result": "skipped", "outputs": {}},
-                "shard"    : {"result": "skipped", "outputs": {}}
+                "publish"  : {"result": "skipped", "outputs": {}}
             },
             id = "deploy-site-only"
         ),
@@ -233,11 +214,9 @@ def test_the_gate_passes_only_where_every_job_succeeded_or_was_skipped(
                 "build"    : {"result": "skipped", "outputs": {}},
                 "coverage" : {"result": "success", "outputs": {}},
                 "deploy"   : {"result": "skipped", "outputs": {}},
-                "fetch"    : {"result": "skipped", "outputs": {}},
                 "order"    : {"result": "success", "outputs": {"store": "false"}},
                 "press"    : {"result": "failure", "outputs": {}},
-                "publish"  : {"result": "skipped", "outputs": {}},
-                "shard"    : {"result": "skipped", "outputs": {}}
+                "publish"  : {"result": "skipped", "outputs": {}}
             },
             id = "deploy-press-failed"
         ),

@@ -5,11 +5,9 @@
 | `build` | success |
 | `coverage` | success |
 | `deploy` | success |
-| `fetch` | success |
 | `order` | success |
 | `press` | success |
 | `publish` | success |
-| `shard` | success |
 
 The manifest already named `474151645cdb4cc7.bin`, so the run copied nothing to the store.
 

@@ -39,27 +39,19 @@ Fetched https://www.pgnmentor.com/openings/Vienna.zip
 <!-- command-index-games -->
 ## `scotch index games`
 
-Reads the games of every file `scotch fetch games` downloaded into the `downloads` folder of the data directory, handing the files to a pool of processes, and writes the index of them to its `index` folder beside a copy of the manifest the files were read under, writing them beside that folder first and replacing it only once every file is written, so a build cut off partway leaves the earlier index readable. Each file's games are kept under the `batches` folder of the data directory, in a folder named for the code that reads them, so a file whose bytes and floor are unchanged is read back from there rather than parsed again, and a batch no file reads is removed. Files are parsed largest first and merged in the order `sources.toml` declares them, so a game several files repeat is indexed under the first, and a game rated below the floor `sources.toml` sets for its file's section, a game the reader records an error for, or one whose `Variant` tag names a variant other than standard chess is left out.
+Reads the games of every file `scotch fetch games` downloaded into the `downloads` folder of the data directory, handing the files with no batch kept to a pool of processes that read each and return the folder they keep its batch in, and writes the index of them to its `index` folder beside a copy of the manifest the files were read under, writing them beside that folder first and replacing it only once every file is written, so a build cut off partway leaves the earlier index readable. Each file's games are kept under the `batches` folder of the data directory, in a folder named for the code that reads them, so a file whose bytes and floor are unchanged is read from there rather than parsed again, and a batch no file reads is removed. Files are parsed largest first and merged in the order `sources.toml` declares them, so a game several files repeat is indexed under the first, and a game rated below the floor `sources.toml` sets for its file's section, a game the reader records an error for, or one whose `Variant` tag names a variant other than standard chess is left out.
 
 Prints the count of games read from each file beside the count left below its floor where its section sets one, one line for each problem of a game left out naming its file, its place there, and its players, and the count of games indexed. Exits nonzero where no file has been fetched, or naming each file to parse whose copy on disk no longer holds the bytes the manifest records.
 
-Where `--shard` is given, deals the files the manifest records, in the order `sources.toml` declares them, into the count of shards `--shards` sets, the first to shard 0, the second to shard 1, and so on, keeps only the batches of the files dealt to that shard, and writes no index, so a file stays in its shard while `sources.toml` and `--shards` are unchanged, and the batches of every shard, put under one folder, let a run without `--shard` merge them with no file to parse. Exits nonzero where `--shard` is not below `--shards`.
-
 ```text
-scotch index games [OPTIONS]
+scotch index games
 ```
-
-| **Parameter** | **Accepts** | **Default** | **Meaning** |
-|---|---|---|---|
-| `--shard` | An integer from 0 | None | The shard to keep the batches of, counting from 0, or none to build the index. |
-| `--shards` | An integer from 1 | `1` | The count of shards the files are dealt into. |
 
 It exits nonzero on each message below.
 
 | **Message** | **When** | **Clears It** |
 |---|---|---|
 | `<count> keys are shared by different games` | Two different games hash to one 64-bit key | Report the games sharing a key, since the build refuses to drop either |
-| `Shard <shard> is not below the <shards> shards` | `--shard` is not below `--shards` | Pass a `--shard` below `--shards` |
 | `No file has been fetched under <downloads>` | The manifest records no file `sources.toml` declares | Run `scotch fetch games` |
 | `` These files changed on disk since their fetch, which `scotch fetch games` downloads again: `` | A fetched file no longer holds the bytes the manifest records | Run `scotch fetch games`, which downloads each file named below the line again |
 <!-- /command-index-games -->

@@ -5,11 +5,9 @@
 | `build` | failure |
 | `coverage` | success |
 | `deploy` | success |
-| `fetch` | success |
 | `order` | success |
 | `press` | success |
 | `publish` | skipped |
-| `shard` | success |
 
 The store did not build, so the site reads the manifest already live.
 

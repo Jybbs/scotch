@@ -5,11 +5,9 @@
 | `build` | skipped |
 | `coverage` | success |
 | `deploy` | success |
-| `fetch` | skipped |
 | `order` | success |
 | `press` | success |
 | `publish` | skipped |
-| `shard` | skipped |
 
 The last deploy published the same site and total, so the run published nothing.
 

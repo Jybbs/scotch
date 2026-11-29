@@ -8,7 +8,7 @@ from collections.abc import Callable
 from common.app      import invoke
 from common.sources  import FULL, fill, zipped
 from pathlib         import Path
-from pytest          import CaptureFixture, MonkeyPatch, mark, param, raises
+from pytest          import CaptureFixture, MonkeyPatch, raises
 from re              import escape
 
 from scotch.cli.index       import code
@@ -114,42 +114,6 @@ def test_a_build_from_kept_batches_writes_the_files_a_build_from_nothing_does(
     } == {path.name: path.read_bytes() for path in (data / "earlier").iterdir()}
     assert sorted((data / "batches" / code()).iterdir()) == kept
     assert len(kept) == 2
-
-
-@mark.parametrize(
-    ("shard", "addresses"),
-    [
-        param(0, ("A", "C"), id="first"),
-        param(1, ("B",), id="second")
-    ]
-)
-def test_a_shard_keeps_the_batches_of_its_own_files_and_writes_no_index(
-    addresses : tuple[str, ...],
-    capsys    : CaptureFixture[str],
-    data      : Path,
-    fetched   : Callable[..., tuple[Source, ...]],
-    shard     : int
-):
-    """
-    Asserts that a shard of two keeps the batch of the files at every second
-    place from its own, prints a line for each, and leaves the index folder
-    unwritten.
-    """
-    fetched(
-        ("players/A.pgn", b"1. e4 *\n"),
-        ("players/B.pgn", b"1. d4 *\n"),
-        ("players/C.pgn", b"1. c4 *\n")
-    )
-
-    assert invoke("index", "games", "--shard", str(shard), "--shards", "2") == 0
-    assert capsys.readouterr().out.splitlines() == [
-        f"Read 1 game from https://example.com/players/{name}.pgn"
-        for name in addresses
-    ]
-    assert (
-        len(list((data / "batches" / code()).iterdir())),
-        (data / "index").exists()
-    ) == (len(addresses), False)
 
 
 def test_a_build_over_an_earlier_index_replaces_it_leaving_nothing_beside_it(
@@ -277,39 +241,6 @@ def test_a_file_whose_bytes_changed_is_read_again_rather_than_from_its_batch(
 
     assert invoke("index", "games") == 0
     assert PositionIndex.read(data / "index").positions.games == 2
-
-
-def test_a_shard_below_zero_is_refused_before_any_file_is_read(
-    data    : Path,
-    fetched : Callable[..., tuple[Source, ...]]
-):
-    """
-    Asserts that a shard below zero exits nonzero, keeping no batch.
-    """
-    fetched(("players/A.pgn", b"1. e4 *\n"), ("players/B.pgn", b"1. d4 *\n"))
-
-    assert (
-        invoke("index", "games", "--shard", "-1", "--shards", "2"),
-        (data / "batches").exists()
-    ) == (2, False)
-
-
-def test_a_shard_past_the_count_of_shards_exits_naming_both_keeping_every_batch(
-    data    : Path,
-    fetched : Callable[..., tuple[Source, ...]]
-):
-    """
-    Asserts that a shard not below the count of shards exits naming both
-    before it removes any batch an earlier build kept.
-    """
-    fetched(("players/A.pgn", b"1. e4 *\n"), ("players/B.pgn", b"1. d4 *\n"))
-    invoke("index", "games")
-    kept = sorted((data / "batches" / code()).iterdir())
-
-    assert (
-        invoke("index", "games", "--shard", "2", "--shards", "2"),
-        sorted((data / "batches" / code()).iterdir())
-    ) == ("Shard 2 is not below the 2 shards", kept)
 
 
 def test_an_index_build_clears_the_files_of_the_last_build(

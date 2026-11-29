@@ -3,12 +3,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
 jobs:
   build:
-    if: ${{ !cancelled() && needs.fetch.result == 'success' && contains(fromJSON('["skipped","success"]'), needs.shard.result) }}
+    if: needs.order.outputs.store == 'true'
     name: 🗃️ Build
-    needs:
-      - fetch
-      - order
-      - shard
+    needs: order
     outputs:
       store: ${{ steps.named.outputs.store }}
     runs-on: ubuntu-26.04
@@ -20,33 +17,67 @@ jobs:
           shared-key: scotch-python
           tools: jq python rust uv
       - name: Restore the uv cache
+        id: uv
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           key: uv-${{ hashFiles('uv.lock') }}
           path: ~/.cache/uv
           restore-keys: uv-
+      - name: Hash the code a batch runs under
+        env:
+          HASH: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/src/**', '!rust/src/wasm.rs', 'src/scotch/games/*.py', 'src/scotch/index/*.py', 'src/scotch/sources/schemas.py', 'uv.lock') }}
+        id: code
+        run: echo "hash=$HASH" >> "$GITHUB_OUTPUT"
+      - name: Restore the downloads
+        id: downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: downloads-restore
+          path: .cache/data/downloads
+          restore-keys: downloads-
+      - name: Fetch the games
+        run: mise run data:fetch
+      - name: Write the digests of the files
+        run: jq --sort-keys '.downloads | map_values(.sha256)' .cache/data/downloads/manifest.json > .cache/data/digests.json
+      - name: Hash the digests and the floors
+        env:
+          BATCHES: ${{ hashFiles('.cache/data/digests.json', 'src/scotch/sources/sources.toml') }}
+          DOWNLOADS: ${{ hashFiles('.cache/data/digests.json') }}
+          STORE: ${{ hashFiles('.cache/data/digests.json', '.mise/tasks/data/**', 'rust/**', 'src/scotch/games/*.py', 'src/scotch/index/*.py', 'src/scotch/sources/*.py', 'src/scotch/sources/sources.toml', 'src/scotch/cli/index.py', 'src/scotch/cli/publish.py', 'uv.lock') }}
+        id: files
+        run: |
+          echo "batches=$BATCHES" >> "$GITHUB_OUTPUT"
+          echo "downloads=$DOWNLOADS" >> "$GITHUB_OUTPUT"
+          echo "store=$STORE" >> "$GITHUB_OUTPUT"
+      - name: Save the downloads
+        if: ${{ steps.downloads.outputs.cache-matched-key != format('downloads-{0}', steps.files.outputs.downloads) }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: downloads-${{ steps.files.outputs.downloads }}
+          path: .cache/data/downloads
       - name: Restore the store
         id: stored
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          key: store-${{ needs.fetch.outputs.store }}
+          key: store-${{ steps.files.outputs.store }}
           path: .cache/data/store
-      - name: Download the manifest
+      - name: Restore the batches
+        id: batches
         if: ${{ steps.stored.outputs.cache-hit != 'true' }}
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          name: manifest
-          path: .cache/data/downloads
-      - name: Download the batches
-        if: ${{ steps.stored.outputs.cache-hit != 'true' }}
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          merge-multiple: true
+          key: batches-${{ steps.code.outputs.hash }}-restore
           path: .cache/data/batches
-          pattern: batches-*
+          restore-keys: batches-${{ steps.code.outputs.hash }}-
       - name: Build the index
         if: ${{ steps.stored.outputs.cache-hit != 'true' }}
         run: mise run data:index
+      - name: Save the batches
+        if: ${{ steps.stored.outputs.cache-hit != 'true' && steps.batches.outputs.cache-matched-key != format('batches-{0}-{1}', steps.code.outputs.hash, steps.files.outputs.batches) }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: batches-${{ steps.code.outputs.hash }}-${{ steps.files.outputs.batches }}
+          path: .cache/data/batches
       - name: Write the store
         if: ${{ steps.stored.outputs.cache-hit != 'true' }}
         run: mise run data:publish
@@ -54,7 +85,7 @@ jobs:
         if: ${{ steps.stored.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          key: store-${{ needs.fetch.outputs.store }}
+          key: store-${{ steps.files.outputs.store }}
           path: .cache/data/store
       - name: Name the store's file
         id: named
@@ -63,6 +94,12 @@ jobs:
         env:
           COMMIT: ${{ needs.order.outputs.commit }}
         run: jq --arg commit "$COMMIT" '.commit = $commit' .cache/data/store/manifest.json > "$RUNNER_TEMP/manifest.json" && mv "$RUNNER_TEMP/manifest.json" .cache/data/store/manifest.json
+      - name: Save the uv cache
+        if: ${{ steps.uv.outputs.cache-matched-key != format('uv-{0}', hashFiles('uv.lock')) }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: uv-${{ hashFiles('uv.lock') }}
+          path: ~/.cache/uv
       - name: Attach the store
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -70,7 +107,7 @@ jobs:
           name: store
           path: .cache/data/store
           retention-days: 1
-    timeout-minutes: 30
+    timeout-minutes: 60
   coverage:
     name: ☂️ Coverage
     needs: order
@@ -184,85 +221,6 @@ jobs:
           key: deployed-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/deployed
     timeout-minutes: 10
-  fetch:
-    if: needs.order.outputs.store == 'true'
-    name: 📥 Fetch
-    needs: order
-    outputs:
-      batches: ${{ steps.files.outputs.batches }}
-      code: ${{ steps.code.outputs.hash }}
-      downloads: ${{ steps.files.outputs.downloads }}
-      store: ${{ steps.files.outputs.store }}
-      stored: ${{ steps.stored.outputs.cache-hit }}
-    runs-on: ubuntu-26.04
-    steps:
-      - name: Install the tools
-        uses: $/.github/actions/provision
-        with:
-          ref: ${{ needs.order.outputs.commit }}
-          shared-key: scotch-python
-          tools: jq python rust uv
-      - name: Restore the uv cache
-        id: uv
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          key: uv-${{ hashFiles('uv.lock') }}
-          path: ~/.cache/uv
-          restore-keys: uv-
-      - name: Hash the code a batch runs under
-        env:
-          HASH: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/src/**', '!rust/src/wasm.rs', 'src/scotch/games/*.py', 'src/scotch/index/*.py', 'src/scotch/sources/schemas.py', 'uv.lock') }}
-        id: code
-        run: echo "hash=$HASH" >> "$GITHUB_OUTPUT"
-      - name: Restore the downloads
-        id: downloads
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          key: downloads-restore
-          path: .cache/data/downloads
-          restore-keys: downloads-
-      - name: Fetch the games
-        run: mise run data:fetch
-      - name: Write the digests of the files
-        run: jq --sort-keys '.downloads | map_values(.sha256)' .cache/data/downloads/manifest.json > .cache/data/digests.json
-      - name: Hash the digests and the floors
-        env:
-          BATCHES: ${{ hashFiles('.cache/data/digests.json', 'src/scotch/sources/sources.toml') }}
-          DOWNLOADS: ${{ hashFiles('.cache/data/digests.json') }}
-          STORE: ${{ hashFiles('.cache/data/digests.json', '.mise/tasks/data/**', 'rust/**', 'src/scotch/games/*.py', 'src/scotch/index/*.py', 'src/scotch/sources/*.py', 'src/scotch/sources/sources.toml', 'src/scotch/cli/index.py', 'src/scotch/cli/publish.py', 'uv.lock') }}
-        id: files
-        run: |
-          echo "batches=$BATCHES" >> "$GITHUB_OUTPUT"
-          echo "downloads=$DOWNLOADS" >> "$GITHUB_OUTPUT"
-          echo "store=$STORE" >> "$GITHUB_OUTPUT"
-      - name: Save the downloads
-        if: ${{ steps.downloads.outputs.cache-matched-key != format('downloads-{0}', steps.files.outputs.downloads) }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          key: downloads-${{ steps.files.outputs.downloads }}
-          path: .cache/data/downloads
-      - name: Look up the store
-        id: stored
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          key: store-${{ steps.files.outputs.store }}
-          lookup-only: true
-          path: .cache/data/store
-      - name: Attach the manifest
-        if: ${{ steps.stored.outputs.cache-hit != 'true' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          if-no-files-found: error
-          name: manifest
-          path: .cache/data/downloads/manifest.json
-          retention-days: 1
-      - name: Save the uv cache
-        if: ${{ steps.uv.outputs.cache-matched-key != format('uv-{0}', hashFiles('uv.lock')) }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          key: uv-${{ hashFiles('uv.lock') }}
-          path: ~/.cache/uv
-    timeout-minutes: 30
   order:
     name: ⏳ Order
     outputs:
@@ -347,7 +305,7 @@ jobs:
       AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
       AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
       STORE: ${{ needs.build.outputs.store }}
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.build.result == 'success' }}
+    if: github.ref == 'refs/heads/main'
     name: 🪣 Publish
     needs: build
     outputs:
@@ -385,11 +343,9 @@ jobs:
       - build
       - coverage
       - deploy
-      - fetch
       - order
       - press
       - publish
-      - shard
     runs-on: ubuntu-26.04
     steps:
       - name: Install the tools
@@ -402,65 +358,6 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
         run: mise run gha:scoresheet
     timeout-minutes: 5
-  shard:
-    if: needs.fetch.outputs.stored != 'true'
-    name: 🧩 Shard ${{ matrix.shard }}
-    needs:
-      - fetch
-      - order
-    runs-on: ubuntu-26.04
-    steps:
-      - name: Install the tools
-        uses: $/.github/actions/provision
-        with:
-          ref: ${{ needs.order.outputs.commit }}
-          shared-key: scotch-python
-          tools: jq python rust uv
-      - name: Restore the uv cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          key: uv-${{ hashFiles('uv.lock') }}
-          path: ~/.cache/uv
-          restore-keys: uv-
-      - name: Restore the downloads
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          fail-on-cache-miss: true
-          key: downloads-${{ needs.fetch.outputs.downloads }}
-          path: .cache/data/downloads
-      - name: Restore the batches
-        id: batches
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          key: batches-${{ matrix.shard }}-${{ needs.fetch.outputs.code }}-restore
-          path: .cache/data/batches
-          restore-keys: batches-${{ matrix.shard }}-${{ needs.fetch.outputs.code }}-
-      - name: Keep the batches of the shard
-        env:
-          SHARD: ${{ matrix.shard }}
-          SHARDS: ${{ strategy.job-total }}
-        run: mise run data:batches -- --shard "$SHARD" --shards "$SHARDS"
-      - name: Save the batches
-        if: ${{ steps.batches.outputs.cache-matched-key != format('batches-{0}-{1}-{2}', matrix.shard, needs.fetch.outputs.code, needs.fetch.outputs.batches) }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          key: batches-${{ matrix.shard }}-${{ needs.fetch.outputs.code }}-${{ needs.fetch.outputs.batches }}
-          path: .cache/data/batches
-      - name: Attach the batches
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          if-no-files-found: error
-          name: batches-${{ matrix.shard }}
-          path: .cache/data/batches
-          retention-days: 1
-    strategy:
-      matrix:
-        shard:
-          - '0'
-          - '1'
-          - '2'
-          - '3'
-    timeout-minutes: 60
 name: ♟️ Deploy
 on:
   push:

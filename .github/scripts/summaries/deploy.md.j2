@@ -7,7 +7,7 @@ The manifest already named `{{ store }}`, so the run copied nothing to the store
 The run published `{{ store }}` to the store and named it in the manifest.
 {% elif store and run.needs.build.result == "success" and run.needs.publish.result == "skipped" %}
 The run built `{{ store }}` without publishing it, since only `main` publishes.
-{% elif "failure" in [run.needs.fetch.result, run.needs.shard.result, run.needs.build.result] %}
+{% elif run.needs.build.result == "failure" %}
 The store did not build, so the site reads the manifest already live.
 {% endif %}
 {%- if url %}
