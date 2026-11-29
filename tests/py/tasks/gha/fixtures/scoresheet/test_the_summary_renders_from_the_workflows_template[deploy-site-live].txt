@@ -2,11 +2,13 @@
 
 | **Job** | **Result** |
 |---|---|
+| `build` | skipped |
 | `coverage` | success |
-| `deploy` | skipped |
+| `deploy` | success |
 | `order` | success |
 | `press` | success |
+| `publish` | skipped |
 
-The run built and checked the site without publishing it, since only `main` publishes.
+The last deploy published the same site and total, so the run published nothing.
 
 The run checked `560c4d8` on `4/ci-gate`.

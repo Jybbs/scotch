@@ -6,13 +6,14 @@ out, and the `Batch` of games each fetched file holds, which `scotch index
 games` merges into one index.
 """
 
-from chess           import Move
-from collections.abc import Iterable, Mapping
-from dataclasses     import dataclass, field
-from functools       import partial
-from hashlib         import sha256
-from json            import dumps
-from pathlib         import Path
+from chess              import Move
+from collections.abc    import Iterable, Iterator, Mapping
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses        import dataclass, field
+from functools          import partial
+from hashlib            import blake2b, sha256
+from json               import dumps, loads
+from pathlib            import Path
 from polars          import (
     DataFrame,
     LazyFrame,
@@ -21,11 +22,13 @@ from polars          import (
     col,
     concat,
     lit,
+    read_parquet,
     read_parquet_schema,
     scan_parquet,
     struct
 )
 from polars.exceptions import ComputeError, SchemaError
+from shutil            import rmtree
 from typing            import Any, Self
 from zlib              import compress
 
@@ -108,6 +111,33 @@ class PositionIndex:
             replies = [Reply(outcomes=outcomes, san=san) for san, outcomes in replies]
         )
 
+    def block(self, at: int, *, tagged: Mapping[int, Mapping[str, Any]]) -> bytes:
+        """
+        Compresses the game piece `at` as a block of raw DEFLATE holding
+        the piece's length as 4 bytes in little-endian order, the piece,
+        and the tags of each game it holds in the order of their slots as a
+        JSON array.
+        """
+        return compress(
+            b"".join(
+                (
+                    len(piece := self.positions.part(False, at)).to_bytes(
+                        4,
+                        "little"
+                    ),
+                    piece,
+                    dumps(
+                        [self.headers(
+                            tagged[number]
+                        ) for number in self.positions.numbers(at)],
+                        separators = (",", ":")
+                    ).encode()
+                )
+            ),
+            level = 9,
+            wbits = -15
+        )
+
     @classmethod
     def build(cls, games: Iterable[Game]) -> Self:
         """
@@ -117,12 +147,48 @@ class PositionIndex:
         """
         return cls.number(cls.rows(games).lazy())
 
+    @staticmethod
+    def confirm(rows: DataFrame):
+        """
+        Checks that every set of rows sharing a `key` holds one set of
+        `fen`, `moves`, `plies`, `roster`, and `variant` values, since the
+        merge keeps one row of each such set as the repeats of one game.
+
+        Raises:
+            ValueError: Where two rows share a key and differ in a field.
+        """
+        fields  = struct("fen", "moves", "plies", "roster", "variant")
+        clashes = (
+            rows.lazy()
+                .filter(col("key").is_duplicated())
+                .group_by("key")
+                .agg(fields.n_unique().alias("kinds"))
+                .filter(col("kinds") > 1)
+                .collect()
+        )
+
+        if clashes.height:
+            raise ValueError(
+                f"{clashes.height} keys are shared by different games"
+            )
+
     def game(self, number: int) -> Game:
         """
         Reads back the stored game at `number` in the order the index holds
         them.
         """
         return self.listed([number])[0]
+
+    @staticmethod
+    def hashed(digest: Any, pieces: Iterable[bytes]) -> Iterator[bytes]:
+        """
+        Yields each of `pieces` after adding it to `digest`, so the file
+        that writes them is hashed in the same pass.
+        """
+        for piece in pieces:
+            digest.update(piece)
+
+            yield piece
 
     @staticmethod
     def headers(row: Mapping[str, Any]) -> dict[str, str]:
@@ -133,6 +199,32 @@ class PositionIndex:
         return {pair["name"]: pair["value"] for pair in row["tags"]} | {
             "Result": row["result"]
         }
+
+    @staticmethod
+    def keyed(game: Game) -> int:
+        """
+        Hashes the fields that tell two games apart, which are the `Variant`
+        tag, the Seven Tag Roster, the `FEN` tag, and the mainline as
+        `Game.encoded` writes it, each led by its length so no two games
+        share the bytes hashed, into 64 bits.
+        """
+        digest = blake2b(digest_size=8)
+
+        for part in (
+            game.tags.get("Variant"),
+            *game.roster,
+            game.tags.get("FEN"),
+            game.encoded
+        ):
+            data = (
+                b"\0"
+                if part is None
+                else part if isinstance(part, bytes) else part.encode()
+            )
+            digest.update(len(data).to_bytes(4, "little"))
+            digest.update(data)
+
+        return int.from_bytes(digest.digest(), "little")
 
     def listed(self, numbers: Iterable[int]) -> list[Game]:
         """
@@ -206,15 +298,9 @@ class PositionIndex:
         # `concat` raises on no frame, so an empty frame leads each list.
         rows = concat(
             (LazyFrame(schema=ROWS), *(batch.rows.lazy() for batch in batches))
-        ).with_columns(
-            first = struct(
-                "fen",
-                "moves",
-                "plies",
-                "roster",
-                "variant"
-            ).is_first_distinct()
-        ).collect()
+        ).with_columns(first=col("key").is_first_distinct()).collect()
+
+        cls.confirm(rows)
 
         return cls.number(
             (
@@ -310,28 +396,14 @@ class PositionIndex:
                 .collect()
                 .rows_by_key("game", named=True, unique=True)
         )
-        blocks = [
-            compress(
-                b"".join(
-                    (
-                        len(piece := self.positions.part(False, at)).to_bytes(
-                            4,
-                            "little"
-                        ),
-                        piece,
-                        dumps(
-                            [self.headers(
-                                tagged[number]
-                            ) for number in self.positions.numbers(at)],
-                            separators = (",", ":")
-                        ).encode()
-                    )
-                ),
-                level = 9,
-                wbits = -15
+        with ThreadPoolExecutor() as pool:
+            blocks = list(
+                pool.map(
+                    partial(self.block, tagged=tagged),
+                    range(self.positions.pieces[1])
+                )
             )
-            for at in range(self.positions.pieces[1])
-        ]
+
         head   = self.positions.rehead(list(map(len, blocks)))
         pieces = [
             head,
@@ -342,11 +414,10 @@ class PositionIndex:
             *blocks
         ]
         digest = sha256()
-
-        for piece in pieces:
-            digest.update(piece)
-
-        path     = replaced(pieces, directory / f"{digest.hexdigest()[:16]}.bin")
+        path   = replaced(
+            self.hashed(digest, pieces),
+            directory / "store.part"
+        ).replace(directory / f"{digest.hexdigest()[:16]}.bin")
         manifest = replaced(
             [f"{dumps({"head": len(head), "store": path.name})}\n".encode()],
             directory / "manifest.json"
@@ -423,6 +494,7 @@ class PositionIndex:
                     "dated"    : game.dated,
                     "errors"   : game.errors,
                     "fen"      : game.tags.get("FEN"),
+                    "key"      : PositionIndex.keyed(game),
                     "moves"    : game.encoded,
                     "rating"   : game.rating,
                     "origin"   : game.origin.model_dump() if game.origin else None,
@@ -489,13 +561,20 @@ class PositionIndex:
         out, and the file of their positions to `directory`, creating it
         where it is missing.
         """
-        self.games.sink_parquet(
-            self.table(directory),
-            mkdir          = True,
-            row_group_size = 4096  # A filter on `game` decodes one row group alone.
-        )
-        self.left.sink_parquet(self.omitted(directory))
-        self.positions.write(self.path(directory))
+        directory.mkdir(exist_ok=True, parents=True)
+
+        with ThreadPoolExecutor() as pool:
+            for written in (
+                # A filter on `game` decodes one row group alone.
+                pool.submit(
+                    self.games.sink_parquet,
+                    self.table(directory),
+                    row_group_size = 4096
+                ),
+                pool.submit(self.left.sink_parquet, self.omitted(directory)),
+                pool.submit(self.positions.write, self.path(directory))
+            ):
+                written.result()
 
     def written(self, directory: Path) -> str:
         """
@@ -510,13 +589,14 @@ class Batch:
     """
     The games the fetched file of `source` holds, those read with no problem
     and rated at or above the `floor` its section sets laid out as `rows`
-    under the columns `ROWS` declares, those read with a problem kept apart
-    as `left` for a report, and each game rated below the floor or read with
-    a problem recorded in `omitted` under the columns `LEFT` declares.
+    under the columns `ROWS` declares, each game rated below the floor
+    or read with a problem recorded in `omitted` under the columns `LEFT`
+    declares, and the line naming each problem of a game left out for a
+    report as `notes`.
     """
 
     floor   : int
-    left    : tuple[Game, ...]
+    notes   : tuple[str, ...]
     omitted : DataFrame
     rows    : DataFrame
     source  : Source
@@ -539,35 +619,84 @@ class Batch:
         below its floor where it has one, then one line for each problem of
         a game left out naming its place in the file and its players.
         """
-        count = counted(self.rows.height + len(self.left) + self.below)
+        count = counted(self.rows.height + self.omitted.height)
         floor = f", {self.below:,} left below {self.floor}" if self.floor else ""
 
         return "\n".join(
-            (
-                f"Read {count} from {self.source.address}{floor}",
-                *(
-                    f"Left out game {game.origin.place:,} of {game.origin.address},"
-                    f" {game.players}: {problem}"
-                    for game in self.left
-                    for problem in game.problems
-                )
-            )
+            (f"Read {count} from {self.source.address}{floor}", *self.notes)
         )
+
+    @classmethod
+    def cached(
+        cls,
+        digest    : str,
+        floor     : int,
+        source    : Source,
+        *,
+        directory : Path,
+        folder    : Path
+    ) -> Self:
+        """
+        Reads the batch the folder `folder` keeps for the file `source`
+        declares under the SHA-256 `digest` of its bytes and the `floor`,
+        and where it keeps none reads the file fetched under `directory`
+        through `read` and keeps the batch there, in a folder beside the one
+        it names that it moves onto it once whole, so a read cut off partway
+        keeps no batch.
+        """
+        kept = cls.kept(digest, floor, folder, source)
+
+        if kept.is_dir():
+            return cls(
+                floor   = floor,
+                notes   = tuple(loads((kept / "notes.json").read_bytes())),
+                omitted = read_parquet(kept / "omitted.parquet"),
+                rows    = read_parquet(kept / "rows.parquet"),
+                source  = source
+            )
+
+        batch = cls.read(directory, source, floor)
+        part  = kept.with_name(f"{kept.name}.part")
+        rmtree(part, ignore_errors=True)
+        part.mkdir(parents=True)
+        batch.omitted.write_parquet(part / "omitted.parquet")
+        batch.rows.write_parquet(part / "rows.parquet")
+        (part / "notes.json").write_text(dumps(batch.notes))
+
+        part.replace(kept)
+
+        return batch
+
+    @staticmethod
+    def kept(digest: str, floor: int, folder: Path, source: Source) -> Path:
+        """
+        Names the folder under `folder` that keeps the batch of the file
+        `source` declares, holding the bytes `digest` names, read at
+        `floor`, which carries the address the batch's rows and notes name.
+        """
+        address = sha256(str(source.address).encode()).hexdigest()
+
+        return folder / f"{address}-{digest}-{floor}"
 
     @classmethod
     def read(cls, directory: Path, source: Source, floor: int = 0) -> Self:
         """
         Reads the games of the file `source` declares, fetched under
-        `directory`, leaving out each game rated below `floor` and each game
-        whose `problems` hold anything.
+        `directory`, leaving out each game rated below `floor`, which keeps
+        no moves, and each game whose `problems` hold anything.
         """
-        read  = list(source.games(directory))
+        read  = list(source.games(directory, floor))
         games = [game for game in read if game.rating >= floor]
         left  = tuple(game for game in games if game.problems)
 
         return cls(
-            floor   = floor,
-            left    = left,
+            floor = floor,
+            notes = tuple(
+                f"Left out game {game.origin.place:,} of {game.origin.address},"
+                f" {game.players}: {problem}"
+                for game in left
+                for problem in game.problems
+            ),
             omitted = DataFrame(
                 [
                     {
@@ -589,4 +718,3 @@ class Batch:
             rows   = PositionIndex.rows(game for game in games if not game.problems),
             source = source
         )
-
