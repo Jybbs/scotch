@@ -113,9 +113,10 @@ def games(
     fetched, or naming each file to parse whose copy on disk no longer holds
     the bytes the manifest records.
 
-    Where `shard` is given, keeps only the batches of the files at every
-    place of `shards` the manifest records, starting at the place `shard`
-    names counted from zero, and writes no index, so a file stays in its
+    Where `shard` is given, deals the files the manifest records into
+    `shards` shards in the order `sources.toml` declares them, the first
+    to shard 0, the second to shard 1, and so on, keeps only the batches of
+    the files dealt to `shard`, and writes no index, so a file stays in its
     shard while `sources.toml` and `shards` are unchanged and the shards'
     batches, put under one folder, let a run without `shard` merge them with
     no file to parse. Exits nonzero where `shard` is not below `shards`.

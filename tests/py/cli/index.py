@@ -279,6 +279,166 @@ def test_a_file_whose_bytes_changed_is_read_again_rather_than_from_its_batch(
     assert PositionIndex.read(data / "index").positions.games == 2
 
 
+def test_a_shard_past_the_count_of_shards_exits_naming_both_keeping_every_batch(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a shard not below the count of shards exits naming both
+    before it removes any batch an earlier build kept.
+    """
+    fetched(("players/A.pgn", b"1. e4 *\n"), ("players/B.pgn", b"1. d4 *\n"))
+    invoke("index", "games")
+    kept = sorted((data / "batches" / code()).iterdir())
+
+    assert (
+        invoke("index", "games", "--shard", "2", "--shards", "2"),
+        sorted((data / "batches" / code()).iterdir())
+    ) == ("Shard 2 is not below the 2 shards", kept)
+
+
+def test_a_shard_below_zero_is_refused_before_any_file_is_read(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a shard below zero exits nonzero, keeping no batch.
+    """
+    fetched(("players/A.pgn", b"1. e4 *\n"), ("players/B.pgn", b"1. d4 *\n"))
+
+    assert (
+        invoke("index", "games", "--shard", "-1", "--shards", "2"),
+        (data / "batches").exists()
+    ) == (2, False)
+
+
+def test_a_build_over_an_earlier_index_replaces_it_leaving_nothing_beside_it(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build over the index an earlier build wrote replaces it
+    with the new one, leaving no other folder beside the downloads and the
+    index.
+    """
+    fetched(("players/A.pgn", b"1. e4 *\n"))
+    invoke("index", "games")
+    fetched(("players/A.pgn", b"1. e4 *\n"), ("players/B.pgn", b"1. d4 *\n"))
+
+    assert invoke("index", "games") == 0
+    assert (
+        PositionIndex.read(data / "index").positions.games,
+        sorted(path.name for path in data.iterdir())
+    ) == (2, ["batches", "downloads", "index"])
+
+
+def test_a_build_removes_a_stray_file_beside_the_batches(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build removes a file that is not a batch folder from the
+    `batches` folder and from the folder of its code, rather than failing.
+    """
+    fetched(("players/B.pgn", b'[White "B"]\n\n1. e4 *\n'))
+    assert invoke("index", "games") == 0
+
+    strays = [data / "batches" / ".DS_Store", data / "batches" / code() / ".DS_Store"]
+
+    for stray in strays:
+        stray.write_text("x")
+
+    assert invoke("index", "games") == 0
+    assert not any(stray.exists() for stray in strays)
+
+
+def test_a_build_removes_each_batch_no_file_reads(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build removes a batch kept for bytes no fetched file
+    holds now and the folder of batches kept for other code, keeping the
+    batch of each file it reads.
+    """
+    fetched(("players/A.pgn", b"1. e4 *\n"))
+    assert invoke("index", "games") == 0
+
+    folder = data / "batches" / code()
+    (folder / ("c" * 64 + "-0")).mkdir()
+    (data / "batches" / "other").mkdir()
+
+    assert invoke("index", "games") == 0
+    assert (
+        len(list(folder.iterdir())),
+        sorted(
+            path.name for path in (data / "batches").iterdir()
+        )
+    ) == (1, [code()])
+
+
+def test_a_declared_file_not_yet_fetched_is_left_out_of_the_build(
+    capsys   : CaptureFixture[str],
+    data     : Path,
+    declared : Callable[..., tuple[Source, ...]],
+    fetched  : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build reads only the declared files the manifest records,
+    leaving out a file declared since the last fetch.
+    """
+    fetched(("players/A.pgn", b"1. e4 *\n"))
+    declared("players/A.pgn", "players/B.pgn")
+
+    assert invoke("index", "games") == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "Read 1 game from https://example.com/players/A.pgn",
+        f"Indexed 1 game into {data / 'index'}"
+    ]
+
+
+def test_a_file_changed_on_disk_since_its_fetch_exits_naming_it(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build where one fetched file was edited and another
+    removed since the fetch exits nonzero naming both, and not the file left
+    as it was fetched.
+    """
+    edited, _, removed = fetched(
+        ("players/A.pgn", b"1. e4 *\n"),
+        ("players/B.pgn", b"1. d4 *\n"),
+        ("players/C.pgn", b"1. c4 *\n")
+    )
+    edited.path(data / "downloads").write_bytes(b"1. f4 *\n")
+    removed.path(data / "downloads").unlink()
+
+    assert invoke("index", "games") == (
+        "These files changed on disk since their fetch, which `scotch fetch games`"
+        " downloads again:\nhttps://example.com/players/A.pgn"
+        "\nhttps://example.com/players/C.pgn"
+    )
+
+
+def test_a_file_whose_bytes_changed_is_read_again_rather_than_from_its_batch(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build after a file's bytes change reads the file again
+    rather than the batch kept for its earlier bytes.
+    """
+    fetched(("players/A.pgn", b'[White "A"]\n\n1. e4 *\n'))
+
+    assert invoke("index", "games") == 0
+
+    fetched(("players/A.pgn", b'[White "A"]\n\n1. e4 *\n\n[White "B"]\n\n1. d4 *\n'))
+
+    assert invoke("index", "games") == 0
+    assert PositionIndex.read(data / "index").positions.games == 2
+
+
 def test_a_shard_past_the_count_of_shards_exits_naming_both(
     fetched: Callable[..., tuple[Source, ...]]
 ):
