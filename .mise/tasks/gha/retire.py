@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime    import datetime
 from json        import dumps, loads
 from operator    import attrgetter
-from subprocess  import run
+from subprocess  import PIPE, run
 from sys         import argv
 from typing      import Self
 
@@ -102,9 +102,9 @@ class Bucket:
                 dumps({"Objects": [{"Key": entry.key} for entry in gone]}),
                 "--output", "json", "--query", "Errors"
             ],
-            capture_output = True,
-            check          = True,
-            text           = True
+            check  = True,
+            stdout = PIPE,
+            text   = True
         )
 
         if errors := loads(response.stdout):

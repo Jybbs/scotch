@@ -11,7 +11,7 @@ use itertools::{Itertools, izip};
 use pyo3::{
     exceptions::PyValueError,
     prelude::*,
-    pybacked::PyBackedBytes,
+    pybacked::{PyBackedBytes, PyBackedStr},
     types::{PyBytes, PyString},
 };
 
@@ -120,6 +120,87 @@ fn rating(tag: Option<&str>) -> Option<u16> {
 #[pyo3(signature = (white=None, black=None))]
 fn standing(white: Option<&str>, black: Option<&str>) -> u16 {
     crate::standing(white, black)
+}
+
+/// The games `rows` reads laid out as columns: each game left out as its
+/// place, its `Date`, and its rating, the games read with no problem as one
+/// entry per game in each column, and the problems of each game left out.
+#[pyclass(frozen, get_all)]
+struct Laid {
+    /// The count of games the text carries.
+    games: u32,
+    /// The places, dates, and ratings of the games rated below the floor.
+    below: (Vec<u32>, Vec<u32>, Vec<u32>),
+    /// The places, dates, and ratings of the standard games with a problem.
+    unread: (Vec<u32>, Vec<u32>, Vec<u32>),
+    /// The places, dates, and ratings of the games of another variant.
+    variant: (Vec<u32>, Vec<u32>, Vec<u32>),
+    /// The place, the players, and the problems of each game with one.
+    notes: Vec<(u32, String, Vec<String>)>,
+    /// The places of the games read with no problem.
+    place: Vec<u32>,
+    /// Their `Date` tags as numbers.
+    dated: Vec<u32>,
+    /// Their `FEN` tags.
+    fen: Vec<Option<String>>,
+    /// Their mainlines as `encoded` writes them.
+    moves: Vec<Vec<u8>>,
+    /// Their counts of plies.
+    plies: Vec<u32>,
+    /// Their higher ratings.
+    rating: Vec<u32>,
+    /// Their `Result` tags.
+    result: Vec<String>,
+    /// Their Seven Tag Rosters.
+    roster: Vec<Vec<String>>,
+    /// Their ranks.
+    standing: Vec<u16>,
+    /// The game each other tag belongs to, by its index among these games,
+    /// beside the name and the value of the tag.
+    tags: (Vec<u32>, Vec<String>, Vec<String>),
+    /// Their `Variant` tags.
+    variant_tag: Vec<Option<String>>,
+}
+
+/// Lays out the games the PGN text `text` carries as columns, reading them
+/// in parts across every thread without the interpreter's lock, numbering
+/// the first `first`, and leaving each game rated below `floor` with no
+/// moves read.
+#[pyfunction]
+fn rows(py: Python<'_>, text: PyBackedStr, floor: u16, first: u32) -> PyResult<Laid> {
+    let rows = py
+        .detach(|| crate::rows(&text, floor, first))
+        .map_err(raised)?;
+    let lefts = |lefts: Vec<crate::Left>| {
+        lefts
+            .into_iter()
+            .map(|left| (left.place, left.dated, left.rating))
+            .multiunzip()
+    };
+    let kept = rows.kept;
+
+    Ok(Laid {
+        games: rows.games,
+        below: lefts(rows.below),
+        unread: lefts(rows.unread),
+        variant: lefts(rows.variant),
+        notes: rows
+            .notes
+            .into_iter()
+            .map(|note| (note.place, note.players, note.problems))
+            .collect(),
+        place: kept.place,
+        dated: kept.dated,
+        fen: kept.fen,
+        moves: kept.moves,
+        plies: kept.plies,
+        rating: kept.rating,
+        result: kept.result,
+        roster: kept.roster,
+        standing: kept.standing,
+        tags: (kept.tag_rows, kept.tag_names, kept.tag_values),
+        variant_tag: kept.variant,
+    })
 }
 
 /// Raises `error`, a file under another layout and an input naming nothing as
@@ -313,7 +394,7 @@ impl Held {
 #[pymodule]
 mod readers {
     #[pymodule_export]
-    use super::{Held, encoded, keys, rating, read, scored, skipped, standing, trails};
+    use super::{Held, encoded, keys, rating, read, rows, scored, skipped, standing, trails};
 
     /// The highest rating `rating` reads a tag as.
     #[pymodule_export]

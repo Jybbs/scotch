@@ -12,6 +12,7 @@ mod lines;
 mod positions;
 #[cfg(feature = "python")]
 mod python;
+mod rows;
 mod sans;
 mod tags;
 mod tokens;
@@ -22,6 +23,7 @@ pub use games::{Game, read, read_at, trails};
 pub use positions::{
     CEILING, Outcomes, Part, Positions, Run, SECTIONS, Sharing, Stored, Tally, rating, standing,
 };
+pub use rows::{Kept, Left, Note, Rows, dated, rows};
 
 use std::io;
 

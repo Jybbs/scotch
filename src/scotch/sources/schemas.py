@@ -172,6 +172,27 @@ class Source(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
                 update = {"origin": Origin(address=str(self.address), place=place)}
             )
 
+    def texts(self, directory: Path) -> Iterator[str]:
+        """
+        Reads the text of each PGN file the file fetched under `directory`
+        holds, which is the file itself or, for an archive, each member
+        whose name ends in `.pgn` in any case, in the order the archive
+        lists them, each decoded as `Game.read` decodes it.
+        """
+        path = self.path(directory)
+
+        if not is_zipfile(path):
+            yield path.read_text(encoding="utf-8", errors="replace")
+            return
+
+        with ZipFile(path) as archive:
+            for name in archive.namelist():
+                if name.casefold().endswith(".pgn"):
+                    yield ZipPath(archive, name).read_text(
+                        encoding = "utf-8",
+                        errors   = "replace"
+                    )
+
 
 class Manifest(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """

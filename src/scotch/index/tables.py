@@ -171,6 +171,29 @@ class PositionIndex:
                 f"{clashes.height} keys are shared by different games"
             )
 
+    @staticmethod
+    def digested(
+        fen     : str | None,
+        moves   : bytes,
+        roster  : Iterable[str],
+        variant : str | None
+    ) -> int:
+        """
+        Hashes the fields `keyed` names, given as their values.
+        """
+        digest = blake2b(digest_size=8)
+
+        for part in (variant, *roster, fen, moves):
+            data = (
+                b"\0"
+                if part is None
+                else part if isinstance(part, bytes) else part.encode()
+            )
+            digest.update(len(data).to_bytes(4, "little"))
+            digest.update(data)
+
+        return int.from_bytes(digest.digest(), "little")
+
     def game(self, number: int) -> Game:
         """
         Reads back the stored game at `number` in the order the index holds
@@ -207,23 +230,53 @@ class PositionIndex:
         `Game.encoded` writes it, each led by its length so no two games
         share the bytes hashed, into 64 bits.
         """
-        digest = blake2b(digest_size=8)
-
-        for part in (
-            game.tags.get("Variant"),
-            *game.roster,
+        return PositionIndex.digested(
             game.tags.get("FEN"),
-            game.encoded
-        ):
-            data = (
-                b"\0"
-                if part is None
-                else part if isinstance(part, bytes) else part.encode()
-            )
-            digest.update(len(data).to_bytes(4, "little"))
-            digest.update(data)
+            game.encoded,
+            game.roster,
+            game.tags.get("Variant")
+        )
 
-        return int.from_bytes(digest.digest(), "little")
+    @staticmethod
+    def laid(address: str, part: Any) -> DataFrame:
+        """
+        Lays out the games `readers.rows` read with no problem, as `part`,
+        one row each under the columns `ROWS` declares, the file they came
+        from named `address`.
+        """
+        tags = [[] for _ in part.place]
+
+        for row, name, value in zip(*part.tags):
+            tags[row].append({"name": name, "value": value})
+
+        return DataFrame(
+            {
+                "dated"    : part.dated,
+                "errors"   : [[] for _ in part.place],
+                "fen"      : part.fen,
+                "key"      : list(
+                    map(
+                        PositionIndex.digested,
+                        part.fen,
+                        part.moves,
+                        part.roster,
+                        part.variant_tag
+                    )
+                ),
+                "moves"    : part.moves,
+                "origin"   : [
+                    {"address": address, "place": place} for place in part.place
+                ],
+                "plies"    : part.plies,
+                "rating"   : part.rating,
+                "result"   : part.result,
+                "roster"   : part.roster,
+                "standing" : part.standing,
+                "tags"     : tags,
+                "variant"  : part.variant_tag
+            },
+            schema = ROWS
+        )
 
     def listed(self, numbers: Iterable[int]) -> list[Game]:
         """
@@ -691,37 +744,50 @@ class Batch:
         `directory`, leaving out each game rated below `floor`, which keeps
         no moves, and each game whose `problems` hold anything.
         """
-        read  = list(source.games(directory, floor))
-        games = [game for game in read if game.rating >= floor]
-        left  = tuple(game for game in games if game.problems)
+        laid  = []
+        first = 1
+
+        for text in source.texts(directory):
+            part   = readers.rows(text, floor, first)
+            first += part.games
+            laid.append(part)
+
+        address = str(source.address)
 
         return cls(
             floor = floor,
             notes = tuple(
-                f"Left out game {game.origin.place:,} of {game.origin.address},"
-                f" {game.players}: {problem}"
-                for game in left
-                for problem in game.problems
+                f"Left out game {place:,} of {address}, {players}: {problem}"
+                for part in laid
+                for place, players, problems in part.notes
+                for problem in problems
             ),
-            omitted = DataFrame(
+            omitted = concat(
                 [
-                    {
-                        "address" : game.origin.address,
-                        "dated"   : game.dated,
-                        "place"   : game.origin.place,
-                        "rating"  : game.rating,
-                        "reason"  : reason
-                    }
-                    for reason, chosen in (
-                        ("below", (game for game in read if game.rating < floor)),
-                        ("unread", (game for game in left if game.standard)),
-                        ("variant", (game for game in left if not game.standard))
+                    DataFrame(schema=LEFT),
+                    *(
+                        DataFrame(
+                            {
+                                "address" : [address] * len(places),
+                                "dated"   : dates,
+                                "place"   : places,
+                                "rating"  : ratings,
+                                "reason"  : [reason] * len(places)
+                            },
+                            schema = LEFT
+                        )
+                        for reason in ("below", "unread", "variant")
+                        for part in laid
+                        for places, dates, ratings in (getattr(part, reason),)
                     )
-                    for game in chosen
-                ],
-                schema = LEFT
+                ]
             ),
-            rows   = PositionIndex.rows(game for game in games if not game.problems),
+            rows = concat(
+                [
+                    DataFrame(schema=ROWS),
+                    *(PositionIndex.laid(address, part) for part in laid)
+                ]
+            ),
             source = source
         )
 

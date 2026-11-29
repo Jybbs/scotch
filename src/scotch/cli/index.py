@@ -5,7 +5,7 @@ of stored games from the files `scotch fetch games` downloaded, run by the
 by its path.
 """
 
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from cyclopts           import App
 from functools          import partial
 from hashlib            import sha256
@@ -53,16 +53,16 @@ def code() -> str:
 
 def games():
     """
-    Reads the games of every file `scotch fetch games` downloaded into
-    the `downloads` folder of the data directory, handing the files with
-    no batch kept to a pool of processes that read each and return the
-    folder they keep its batch in, and writes the index of them to its
-    `index` folder beside a copy of the manifest the files were read under,
-    writing them beside that folder first and replacing it only once every
-    file is written, so a build cut off partway leaves the earlier index
-    readable. Each file's games are kept under the `batches` folder of the
-    data directory, in a folder named for the code that reads them, so a
-    file whose bytes and floor are unchanged is read from there rather than
+    Reads the games of every file `scotch fetch games` downloaded into the
+    `downloads` folder of the data directory, handing the files with no
+    batch kept to a pool of threads that read each and return the folder
+    they keep its batch in, and writes the index of them to its `index`
+    folder beside a copy of the manifest the files were read under, writing
+    them beside that folder first and replacing it only once every file is
+    written, so a build cut off partway leaves the earlier index readable.
+    Each file's games are kept under the `batches` folder of the data
+    directory, in a folder named for the code that reads them, so a file
+    whose bytes and floor are unchanged is read from there rather than
     parsed again, and a batch no file reads is removed. Files are parsed
     largest first and merged in the order `sources.toml` declares them, so
     a game several files repeat is indexed under the first, and a game rated
@@ -115,7 +115,7 @@ def games():
         reverse = True
     )
 
-    with ProcessPoolExecutor() as pool:
+    with ThreadPoolExecutor() as pool:
         kept = pool.map(
             partial(Batch.cached, directory=settings.downloads, folder=folder),
             *zip(*(rows[at] for at in absent))
