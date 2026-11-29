@@ -11,6 +11,7 @@ from pathlib         import Path
 from pytest          import CaptureFixture, MonkeyPatch, raises
 from re              import escape
 
+from scotch.cli.index       import code
 from scotch.index.tables    import PositionIndex
 from scotch.sources.schemas import Manifest, Source, Sources
 
@@ -35,7 +36,7 @@ def test_a_build_after_one_cut_off_clears_what_it_left_beside_the_index(
     assert (
         sorted(path.name for path in data.iterdir()),
         (data / "index" / "stray").exists()
-    ) == (["downloads", "index"], False)
+    ) == (["batches", "downloads", "index"], False)
 
 
 def test_a_build_cut_off_partway_leaves_the_earlier_index_readable(
@@ -63,6 +64,32 @@ def test_a_build_cut_off_partway_leaves_the_earlier_index_readable(
     ) == (1, 1)
 
 
+def test_a_build_from_kept_batches_writes_the_files_a_build_from_nothing_does(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build whose batches are all kept writes, byte for byte,
+    the files a build from nothing wrote for the same fetched files, and
+    leaves one batch folder for each file.
+    """
+    fetched(
+        ("players/A.zip", zipped(("A.pgn", '[White "A"]\n\n1. e4 *\n'))),
+        ("players/B.pgn", b'[White "B"]\n\n1. e4 e5 2. Qxf7 *\n\n1. d4 *\n')
+    )
+    assert invoke("index", "games") == 0
+
+    kept = sorted((data / "batches" / code()).iterdir())
+    (data / "index").rename(data / "earlier")
+
+    assert invoke("index", "games") == 0
+    assert {
+        path.name: path.read_bytes() for path in (data / "index").iterdir()
+    } == {path.name: path.read_bytes() for path in (data / "earlier").iterdir()}
+    assert sorted((data / "batches" / code()).iterdir()) == kept
+    assert len(kept) == 2
+
+
 def test_a_build_over_an_earlier_index_replaces_it_leaving_nothing_beside_it(
     data    : Path,
     fetched : Callable[..., tuple[Source, ...]]
@@ -80,7 +107,52 @@ def test_a_build_over_an_earlier_index_replaces_it_leaving_nothing_beside_it(
     assert (
         PositionIndex.read(data / "index").positions.games,
         sorted(path.name for path in data.iterdir())
-    ) == (2, ["downloads", "index"])
+    ) == (2, ["batches", "downloads", "index"])
+
+
+def test_a_build_removes_a_stray_file_beside_the_batches(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build removes a file that is not a batch folder from the
+    `batches` folder and from the folder of its code, rather than failing.
+    """
+    fetched(("players/B.pgn", b'[White "B"]\n\n1. e4 *\n'))
+    assert invoke("index", "games") == 0
+
+    strays = [data / "batches" / ".DS_Store", data / "batches" / code() / ".DS_Store"]
+
+    for stray in strays:
+        stray.write_text("x")
+
+    assert invoke("index", "games") == 0
+    assert not any(stray.exists() for stray in strays)
+
+
+def test_a_build_removes_each_batch_no_file_reads(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build removes a batch kept for bytes no fetched file
+    holds now and the folder of batches kept for other code, keeping the
+    batch of each file it reads.
+    """
+    fetched(("players/A.pgn", b"1. e4 *\n"))
+    assert invoke("index", "games") == 0
+
+    folder = data / "batches" / code()
+    (folder / ("c" * 64 + "-0")).mkdir()
+    (data / "batches" / "other").mkdir()
+
+    assert invoke("index", "games") == 0
+    assert (
+        len(list(folder.iterdir())),
+        sorted(
+            path.name for path in (data / "batches").iterdir()
+        )
+    ) == (1, [code()])
 
 
 def test_a_declared_file_not_yet_fetched_is_left_out_of_the_build(
@@ -125,6 +197,24 @@ def test_a_file_changed_on_disk_since_its_fetch_exits_naming_it(
         " downloads again:\nhttps://example.com/players/A.pgn"
         "\nhttps://example.com/players/C.pgn"
     )
+
+
+def test_a_file_whose_bytes_changed_is_read_again_rather_than_from_its_batch(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build after a file's bytes change reads the file again
+    rather than the batch kept for its earlier bytes.
+    """
+    fetched(("players/A.pgn", b'[White "A"]\n\n1. e4 *\n'))
+
+    assert invoke("index", "games") == 0
+
+    fetched(("players/A.pgn", b'[White "A"]\n\n1. e4 *\n\n[White "B"]\n\n1. d4 *\n'))
+
+    assert invoke("index", "games") == 0
+    assert PositionIndex.read(data / "index").positions.games == 2
 
 
 def test_an_index_build_clears_the_files_of_the_last_build(
@@ -192,6 +282,7 @@ def test_an_index_build_reports_each_file_and_each_game_left_out(
         (
             "players/B.pgn",
             b'[White "A"]\n\n1. e4 *\n\n[White "B"]\n\n1. e4 e5 2. Qxf7 *\n\n'
+            b'[Annotator "Padding that makes this file outweigh the zip"]\n'
             b'[White "C"]\n\n1. d4 *\n'
         )
     )
@@ -221,3 +312,66 @@ def test_an_index_build_with_nothing_fetched_exits_naming_the_folder(data: Path)
     assert invoke("index", "games") == (
         f"No file has been fetched under {data / 'downloads'}"
     )
+
+
+def test_the_code_digest_changes_with_the_code_a_batch_runs(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that the digest of the code a batch runs under changes where
+    a source of the crate or a module of `scotch.games` does, and ignores
+    the crate's `wasm.rs` and `target` folder and the extension built under
+    `scotch.games`.
+    """
+    for folder in (
+        "rust/src", "rust/target", "src/scotch/games",
+        "src/scotch/index", "src/scotch/sources"
+    ):
+        (tmp_path / folder).mkdir(parents=True)
+
+    (tmp_path / "rust" / "src" / "lib.rs").write_text("one")
+    monkeypatch.setattr("scotch.cli.index.root", lambda: tmp_path)
+
+    before = code()
+
+    for ignored in (
+        "rust/src/wasm.rs", "rust/target/built",
+        "src/scotch/games/readers.cpython-315-darwin.so"
+    ):
+        (tmp_path / ignored).write_text("x")
+
+    assert code() == before
+
+    (tmp_path / "rust" / "src" / "lib.rs").write_text("two")
+
+    assert code() != before
+
+    (tmp_path / "rust" / "src" / "lib.rs").write_text("one")
+
+    assert code() == before
+
+    (tmp_path / "src" / "scotch" / "games" / "schemas.py").write_text("x")
+
+    assert code() != before
+
+    (tmp_path / "src" / "scotch" / "games" / "schemas.py").unlink()
+
+    assert code() == before
+
+    (tmp_path / "src" / "scotch" / "index" / "tables.py").write_text("x")
+
+    assert code() != before
+
+    (tmp_path / "src" / "scotch" / "index" / "tables.py").unlink()
+
+    for path in (
+        "rust/Cargo.lock", "rust/Cargo.toml", "src/scotch/sources/schemas.py", "uv.lock"
+    ):
+        (tmp_path / path).write_text("x")
+
+        assert code() != before
+
+        (tmp_path / path).unlink()
+
+        assert code() == before

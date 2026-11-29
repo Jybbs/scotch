@@ -1,4 +1,9 @@
 jobs:
+  publish:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Publish the store
+        run: echo published
   press:
     runs-on: ubuntu-26.04
     steps:
@@ -13,7 +18,9 @@ jobs:
   scoresheet:
     if: ${{ always() }}
     name: 🖋️ Scoresheet
-    needs: press
+    needs:
+      - press
+      - publish
     runs-on: ubuntu-26.04
     steps:
       - name: Write the summary
@@ -22,15 +29,14 @@ name: Deploy
 on:
   push:
     paths:
+      - .github/actions/provision/action.yml
       - .github/workflows/deploy.yml
+      - .mise/bin/**
+      - .mise/config.toml
       - .mise/tasks/py/coverage
       - .mise/tasks/py/test
       - .mise/tasks/rs/wasm
       - .mise/tasks/site.toml
       - .mise/tasks/site/**
+      - rust/**
   workflow_dispatch:
-  workflow_run:
-    types:
-      - completed
-    workflows:
-      - Store

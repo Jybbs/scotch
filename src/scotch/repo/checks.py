@@ -234,10 +234,9 @@ class ContributingCheck(Check):
 
 class DeployCheck(Check):
     """
-    Fails where the `push` filters of `deploy.yml` and of each workflow
-    its `workflow_run` trigger names leave a tracked file the jobs of
-    `deploy.yml` build from firing none of them, or hold a glob matching no
-    tracked file, a negated one included, those files being:
+    Fails where the `push` filter of `deploy.yml` leaves a tracked file its
+    jobs build from firing none of them, or holds a glob matching no tracked
+    file, a negated one included, those files being:
 
     - Each task file a job other than the gate runs, and each task file
       in the chain of tasks its `depends` reaches
@@ -248,8 +247,8 @@ class DeployCheck(Check):
 
     def scan(self) -> Iterator[Finding]:
         """
-        Yields a finding at `deploy.yml` for each such file, and at the
-        workflow declaring it for each such glob.
+        Yields a finding at `deploy.yml` for each such file and each such
+        glob.
         """
         root    = self.checkout.root
         tracked = set(self.checkout.tracked)
@@ -260,14 +259,6 @@ class DeployCheck(Check):
             for workflow in self.checkout.workflows
             if workflow.path.name == "deploy.yml"
         ):
-            starters = [
-                deploy,
-                *(
-                    workflow
-                    for workflow in self.checkout.workflows
-                    if deploy.follows(workflow)
-                )
-            ]
             steps   = [step for job in deploy.rows for step in job.instances]
             reached = {name for step in steps for name in step.tasks}
 
@@ -300,7 +291,7 @@ class DeployCheck(Check):
             } & tracked
 
             for path in sorted(built):
-                if not any(workflow.fires("push", path) for workflow in starters):
+                if not deploy.fires("push", path):
                     yield Finding(
                         message = (
                             f"No `push` filter starting `{deploy.path.name}` "
@@ -309,13 +300,11 @@ class DeployCheck(Check):
                         path = deploy.path
                     )
 
-            for workflow in starters:
-                for glob in workflow.triggers.get("push", Trigger()).unmatched(tracked):
-                    yield Finding(
-                        message =
-                            f"The `push` filter's `{glob}` matches no tracked file",
-                        path = workflow.path
-                    )
+            for glob in deploy.triggers.get("push", Trigger()).unmatched(tracked):
+                yield Finding(
+                    message = f"The `push` filter's `{glob}` matches no tracked file",
+                    path    = deploy.path
+                )
 
 
 class DraftCheck(Check):

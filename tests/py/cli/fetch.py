@@ -36,6 +36,27 @@ def test_a_failed_request_exits_naming_the_file_and_keeps_the_ones_before(
     assert list(Manifest.read(data / "downloads").downloads) == [first.address]
 
 
+def test_a_failed_request_keeps_the_files_fetched_after_it(
+    data     : Path,
+    declared : Callable[..., tuple[Source, ...]],
+    web      : RequestsMock
+):
+    """
+    Asserts that a fetch where the second of three files answers 404 Not
+    Found exits nonzero naming it, while the manifest lists the first and
+    the third, so the files on disk match the manifest.
+    """
+    serve("https://example.com/players/A.zip", b"a", web=web)
+    web.get("https://example.com/players/B.zip", status=404)
+    serve("https://example.com/players/C.zip", b"c", web=web)
+    first, _, third = declared("players/A.zip", "players/B.zip", "players/C.zip")
+
+    assert invoke("fetch", "games") != 0
+    assert list(Manifest.read(data / "downloads").downloads) == [
+        first.address, third.address
+    ]
+
+
 def test_a_failed_write_exits_naming_the_file_and_leaves_no_partial_file(
     data        : Path,
     declared    : Callable[..., tuple[Source, ...]],
@@ -83,6 +104,25 @@ def test_a_fetch_prints_each_file_and_records_it_beside_them(
     assert [source.path(data / "downloads").read_bytes() for source in sources] == [
         b"a", b"b"
     ]
+
+
+def test_a_fetch_where_two_files_fail_exits_naming_the_first_declared(
+    declared : Callable[..., tuple[Source, ...]],
+    web      : RequestsMock
+):
+    """
+    Asserts that a fetch where the second and third of three files answer
+    404 Not Found exits nonzero naming the second, the first failure in the
+    order declared.
+    """
+    serve("https://example.com/players/A.zip", b"a", web=web)
+    web.get("https://example.com/players/B.zip", status=404)
+    web.get("https://example.com/players/C.zip", status=404)
+    declared("players/A.zip", "players/B.zip", "players/C.zip")
+
+    assert str(invoke("fetch", "games")).startswith(
+        "Could not fetch https://example.com/players/B.zip:"
+    )
 
 
 @mark.usefixtures("data")

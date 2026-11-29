@@ -195,8 +195,8 @@ impl Held {
     }
 
     /// Writes the file to `path`.
-    fn write(&self, path: PathBuf) -> PyResult<()> {
-        self.0.write(&path).map_err(raised)
+    fn write(&self, py: Python<'_>, path: PathBuf) -> PyResult<()> {
+        py.detach(|| self.0.write(&path)).map_err(raised)
     }
 
     /// Counts the stored games.

@@ -18,7 +18,7 @@ index leaves out, each under one of the `REASONS`, and `RUNS`, the runs
 
 from base64   import urlsafe_b64encode
 from pathlib  import Path
-from polars   import Binary, Enum, Int64, List, Schema, String, Struct, UInt16, UInt32
+from polars   import Binary, Enum, Int64, List, Schema, String, Struct, UInt16, UInt32, UInt64
 from pydantic import BaseModel, NonNegativeInt, PositiveInt
 from typing   import Self
 from zlib     import compress
@@ -52,6 +52,8 @@ ROWS  = Schema(
         "dated": UInt32,
         # The `FEN` tag
         "fen": String,
+        # The 64-bit hash `PositionIndex.keyed` sets
+        "key": UInt64,
         # The higher rating `Game.rating` reads
         "rating": UInt32,
         # The mainline as `Game.encoded` writes it

@@ -9,9 +9,13 @@ Builds the index of stored games from the fetched files.
 │        index folder beside a copy of the manifest the files were read under, │
 │        writing them beside that folder first and replacing it only once      │
 │        every file is written, so a build cut off partway leaves the earlier  │
-│        index readable. Files are read in the order sources.toml declares     │
-│        them, a game several files repeat is indexed under the first, and a   │
-│        game rated below the floor sources.toml sets for its file's section,  │
-│        a game the reader records an error for, or one whose Variant tag      │
-│        names a variant other than standard chess is left out.                │
+│        index readable. Each file's games are kept under the batches folder   │
+│        of the data directory, in a folder named for the code that reads      │
+│        them, so a file whose bytes and floor are unchanged is read back from │
+│        there rather than parsed again, and a batch no file reads is removed. │
+│        Files are parsed largest first and merged in the order sources.toml   │
+│        declares them, so a game several files repeat is indexed under the    │
+│        first, and a game rated below the floor sources.toml sets for its     │
+│        file's section, a game the reader records an error for, or one whose  │
+│        Variant tag names a variant other than standard chess is left out.    │
 ╰──────────────────────────────────────────────────────────────────────────────╯

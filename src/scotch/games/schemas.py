@@ -259,16 +259,10 @@ class Game(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     def rating(self) -> int:
         """
         Reads the higher of the `WhiteElo` and `BlackElo` tags, the PGN
-        standard's tags for each player's rating, section 9.1.2, each as
-        `readers.rating` reads it, or 0 where neither carries a rating.
+        standard's tags for each player's rating, section 9.1.2, through
+        `rated`.
         """
-        return max(
-            filter(
-                None,
-                map(readers.rating, map(self.tags.get, ("WhiteElo", "BlackElo")))
-            ),
-            default = 0
-        )
+        return self.rated(self.tags)
 
     @property
     def roster(self) -> tuple[str, ...]:
@@ -438,7 +432,7 @@ class Game(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         )
 
     @classmethod
-    def parse(cls, text: str) -> Iterator[Self]:
+    def parse(cls, text: str, floor: int = 0) -> Iterator[Self]:
         """
         Reads every game the PGN text `text` carries, in the order it holds
         them, each read and keyed by the `readers` extension module as
@@ -446,14 +440,17 @@ class Game(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         variation, each move a variation holds left unread, save that each
         set of tags opens one game. A game's moves end at its result, blank
         lines after its tags leave it whole, and text past the first game
-        holding no tag pair yields no game.
+        holding no tag pair yields no game. A game rated below `floor`, as
+        `rated` reads its tags, holds no moves, since nothing reads them.
         """
-        for tags, moves, keys, errors in readers.read(text):
+        for pairs, moves, keys, errors in readers.read(text):
+            tags = frozendict(pairs)
+
             yield cls(
                 errors = errors,
                 keys   = keys,
-                moves  = map(Move.from_uci, moves),
-                tags   = frozendict(tags)
+                moves  = map(Move.from_uci, moves if cls.rated(tags) >= floor else ()),
+                tags   = tags
             )
 
     @staticmethod
@@ -468,13 +465,28 @@ class Game(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         except ValueError:
             return 0
 
+    @staticmethod
+    def rated(tags: Mapping[str, str]) -> int:
+        """
+        Reads the higher of the `WhiteElo` and `BlackElo` tags `tags`
+        holds, each as `readers.rating` reads it, or 0 where neither carries
+        a rating.
+        """
+        return max(
+            filter(
+                None,
+                map(readers.rating, map(tags.get, ("WhiteElo", "BlackElo")))
+            ),
+            default = 0
+        )
+
     @classmethod
-    def read(cls, path: Traversable) -> Iterator[Self]:
+    def read(cls, path: Traversable, floor: int = 0) -> Iterator[Self]:
         """
-        Reads every game the PGN file at `path` carries through `parse`,
-        where `path` names a file on disk or the member of a zip archive
-        `zipfile.Path` opens. The file is decoded as UTF-8, each sequence
-        UTF-8 cannot decode replaced with U+FFFD, so a file another code
-        page wrote still yields every move, every move being ASCII.
+        Reads every game the PGN file at `path` carries through `parse`
+        under `floor`, where `path` names a file on disk or the member of a
+        zip archive `zipfile.Path` opens. The file is decoded as UTF-8, each
+        sequence UTF-8 cannot decode replaced with U+FFFD, so a file another
+        code page wrote still yields every move, every move being ASCII.
         """
-        return cls.parse(path.read_text(encoding="utf-8", errors="replace"))
+        return cls.parse(path.read_text(encoding="utf-8", errors="replace"), floor)

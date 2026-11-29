@@ -228,15 +228,19 @@ def test_a_fetch_lands_the_file_only_where_its_faults_stay_within_the_retries(
     assert source.path(fetcher.directory).is_file() is lands
 
 
-def test_the_session_caps_and_spaces_its_retries_and_names_scotch(fetcher: Fetcher):
+def test_the_session_caps_its_retries_without_waiting_and_names_scotch(
+    fetcher: Fetcher
+):
     """
     Asserts that the session's adapter caps every retry, a failed
     connection's and a read timeout's included, at the fetcher's number,
-    which `responses` sends no request through, doubles its wait before each
-    retry from a factor of 1, which `responses` never sleeps for, and sends
+    which `responses` sends no request through, sends each retry at once,
+    neither backing off nor honoring a `Retry-After` header, and sends
     `scotch` and its version as its user agent.
     """
     retry = fetcher.session.get_adapter("https://example.com/").max_retries
 
-    assert (retry.total, retry.backoff_factor) == (fetcher.retries, 1)
+    assert (retry.total, retry.backoff_factor, retry.respect_retry_after_header) == (
+        fetcher.retries, 0, False
+    )
     assert fetcher.session.headers["User-Agent"] == f"scotch/{version('scotch')}"

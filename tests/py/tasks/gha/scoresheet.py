@@ -137,78 +137,88 @@ def test_the_gate_passes_only_where_every_job_succeeded_or_was_skipped(
             },
             id = "site-without-coverage"
         ),
-        param(
-            "deploy",
-            {
-                "coverage" : {"result": "success", "outputs": {}},
-                "deploy"   : {
-                    "result"  : "success",
-                    "outputs" : {"url": "https://0a1b2c3d.scotch.pages.dev"}
-                },
-                "order"    : {"result": "success", "outputs": {"skip": "false"}},
-                "press"    : {"result": "success", "outputs": {}}
-            },
-            id = "deploy-published"
-        ),
-        param(
-            "deploy",
-            {
-                "coverage" : {"result": "success", "outputs": {}},
-                "deploy"   : {"result": "success", "outputs": {}},
-                "order"    : {"result": "success", "outputs": {"skip": "false"}},
-                "press"    : {"result": "success", "outputs": {}}
-            },
-            id = "deploy-published-without-an-address"
-        ),
-        param(
-            "deploy",
-            {
-                "coverage" : {"result": "success", "outputs": {}},
-                "deploy"   : {"result": "skipped", "outputs": {}},
-                "order"    : {"result": "success", "outputs": {"skip": "false"}},
-                "press"    : {"result": "success", "outputs": {}}
-            },
-            id = "deploy-skipped"
-        ),
-        param(
-            "deploy",
-            {
-                "coverage" : {"result": "success", "outputs": {}},
-                "deploy"   : {"result": "skipped", "outputs": {}},
-                "order"    : {"result": "success", "outputs": {"skip": "false"}},
-                "press"    : {"result": "failure", "outputs": {}}
-            },
-            id = "deploy-press-failed"
-        ),
-        param(
-            "deploy",
-            {
-                "coverage" : {"result": "skipped", "outputs": {}},
-                "deploy"   : {"result": "skipped", "outputs": {}},
-                "order"    : {"result": "success", "outputs": {"skip": "true"}},
-                "press"    : {"result": "skipped", "outputs": {}}
-            },
-            id = "deploy-left-to-the-store"
-        ),
         *(
             param(
-                "store",
+                "deploy",
                 {
-                    "build"   : {
+                    "build"    : {
                         "outputs" : {
                             "store": "474151645cdb4cc7.bin"
                         } if built == "success" else {},
                         "result"  : built
                     },
-                    "publish" : {"result": published, "outputs": {}}
+                    "coverage" : {"result": "success", "outputs": {}},
+                    "deploy"   : {
+                        "outputs" : {
+                            "url": "https://0a1b2c3d.scotch.pages.dev"
+                        } if deployed == "success" else {},
+                        "result"  : deployed
+                    },
+                    "order"    : {"result": "success", "outputs": {"store": "true"}},
+                    "press"    : {"result": "success", "outputs": {}},
+                    "publish"  : {"result": published, "outputs": {}}
                 },
-                id = f"store-{name}"
+                id = f"deploy-{name}"
             )
-            for name, built, published in (
-                ("published", "success", "success"),
-                ("skipped", "success", "skipped"),
-                ("build-failed", "failure", "skipped")
+            for name, built, published, deployed in (
+                ("published", "success", "success", "success"),
+                ("unpublished", "success", "skipped", "skipped"),
+                ("store-failed", "failure", "skipped", "success")
             )
+        ),
+        param(
+            "deploy",
+            {
+                "build"    : {
+                    "result"  : "success",
+                    "outputs" : {"store": "474151645cdb4cc7.bin"}
+                },
+                "coverage" : {"result": "success", "outputs": {}},
+                "deploy"   : {
+                    "result"  : "success",
+                    "outputs" : {"url": "https://0a1b2c3d.scotch.pages.dev"}
+                },
+                "order"    : {"result": "success", "outputs": {"store": "true"}},
+                "press"    : {"result": "success", "outputs": {}},
+                "publish"  : {"result": "success", "outputs": {"same": "true"}}
+            },
+            id = "deploy-unchanged"
+        ),
+        param(
+            "deploy",
+            {
+                "build"    : {"result": "skipped", "outputs": {}},
+                "coverage" : {"result": "success", "outputs": {}},
+                "deploy"   : {"result": "success", "outputs": {"same": "true"}},
+                "order"    : {"result": "success", "outputs": {"store": "false"}},
+                "press"    : {"result": "success", "outputs": {}},
+                "publish"  : {"result": "skipped", "outputs": {}}
+            },
+            id = "deploy-site-live"
+        ),
+        param(
+            "deploy",
+            {
+                "build"    : {"result": "skipped", "outputs": {}},
+                "coverage" : {"result": "success", "outputs": {}},
+                "deploy"   : {"result": "success", "outputs": {}},
+                "order"    : {"result": "success", "outputs": {"store": "false"}},
+                "press"    : {"result": "success", "outputs": {}},
+                "publish"  : {"result": "skipped", "outputs": {}}
+            },
+            id = "deploy-site-only"
+        ),
+        param(
+            "deploy",
+            {
+                "build"    : {"result": "skipped", "outputs": {}},
+                "coverage" : {"result": "success", "outputs": {}},
+                "deploy"   : {"result": "skipped", "outputs": {}},
+                "order"    : {"result": "success", "outputs": {"store": "false"}},
+                "press"    : {"result": "failure", "outputs": {}},
+                "publish"  : {"result": "skipped", "outputs": {}}
+            },
+            id = "deploy-press-failed"
         ),
         *(
             param(

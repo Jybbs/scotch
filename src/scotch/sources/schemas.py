@@ -133,23 +133,24 @@ class Source(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         """
         return Origin(address=str(self.address), place=1).file
 
-    def games(self, directory: Path) -> Iterator[Game]:
+    def games(self, directory: Path, floor: int = 0) -> Iterator[Game]:
         """
         Reads every game the file fetched under `directory` holds, reading
         an archive in place, member by member in the order it lists them,
         and leaving out every member whose name does not end in `.pgn` in
         any case. Each game carries the `Origin` naming this file's address
-        and the game's place in it.
+        and the game's place in it, and each game rated below `floor`
+        holding no moves, as `Game.parse` reads it.
         """
         path = self.path(directory)
 
         if not is_zipfile(path):
-            yield from self.placed(Game.read(path))
+            yield from self.placed(Game.read(path, floor))
             return
 
         with ZipFile(path) as archive:
             yield from self.placed(
-                *Game.read(ZipPath(archive, name))
+                *Game.read(ZipPath(archive, name), floor)
                 for name in archive.namelist()
                 if name.casefold().endswith(".pgn")
             )

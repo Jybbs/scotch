@@ -2,10 +2,14 @@
 
 | **Job** | **Result** |
 |---|---|
+| `build` | success |
 | `coverage` | success |
 | `deploy` | success |
 | `order` | success |
 | `press` | success |
+| `publish` | success |
+
+The run published `474151645cdb4cc7.bin` to the store and named it in the manifest.
 
 The deploy published the site at <https://0a1b2c3d.scotch.pages.dev>.
 

@@ -4,11 +4,12 @@ the store's sources declare, run by the `data:fetch` task. `fetch_group`
 registers it as the group the app imports by its path.
 """
 
-from cyclopts import App
+from concurrent.futures import ThreadPoolExecutor
+from cyclopts           import App
 
 from scotch.cli.settings     import Settings
 from scotch.sources.fetchers import Fetcher
-from scotch.sources.schemas  import Manifest, Sources
+from scotch.sources.schemas  import Download, Manifest, Source, Sources
 
 
 def games():
@@ -19,6 +20,9 @@ def games():
     manifest records is fetched again where the server reports it changed
     since, where the copy on disk no longer holds the bytes recorded, or
     where the server sent it with no entity tag to ask about.
+
+    Sends the requests concurrently, one thread per file up to 32, and
+    records and prints each file in the order declared.
 
     Prints one line per file, naming it as fetched or as unchanged, and
     exits nonzero naming the file and the error where the server answers
@@ -33,18 +37,37 @@ def games():
         timeout_s = settings.timeout_s
     )
     manifest = Manifest.read(settings.downloads)
+    recorded = manifest.downloads
+    sources  = Sources.read().sources
 
-    for source in Sources.read().sources:
-        known = manifest.downloads.get(source.address)
-
+    def fetch(source: Source) -> Download | OSError:
+        """
+        Downloads `source` on a worker thread, returning the `OSError`
+        it raises so the main thread names the file and exits in declared
+        order.
+        """
         try:
-            download = fetcher.fetch(source, known=known)
+            return fetcher.fetch(source, known=recorded.get(source.address))
         except OSError as error:
-            raise SystemExit(f"Could not fetch {source.address}: {error}")
+            return error
 
-        manifest = manifest.recording(source.address, download)
+    failure = None
+
+    with ThreadPoolExecutor(max_workers=max(1, min(len(sources), 32))) as pool:
+        for source, download in zip(sources, pool.map(fetch, sources)):
+            if isinstance(download, OSError):
+                failure = failure or f"Could not fetch {source.address}: {download}"
+                continue
+
+            known    = recorded.get(source.address)
+            manifest = manifest.recording(source.address, download)
+            print(f"{'Unchanged' if download is known else 'Fetched'} {source.address}")
+
+    if manifest.downloads != recorded:
         manifest.write(settings.downloads)
-        print(f"{'Unchanged' if download is known else 'Fetched'} {source.address}")
+
+    if failure:
+        raise SystemExit(failure)
 
 
 fetch_group = App(name="fetch")

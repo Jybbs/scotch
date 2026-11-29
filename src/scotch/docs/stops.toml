@@ -113,6 +113,12 @@ message  = "No index has been built under <index>"
 when     = "The data directory holds no index"
 
 [[stops]]
+clears   = "Report the games sharing a key, since the build refuses to drop either"
+commands = ["index games"]
+message  = "<count> keys are shared by different games"
+when     = "Two different games hash to one 64-bit key"
+
+[[stops]]
 clears   = "Run `scotch index games`, which rebuilds the index in this layout"
 commands = ["match game", "match games", "show game", "show position"]
 message  = "The index under <index> holds another layout"

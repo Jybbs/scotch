@@ -6,7 +6,7 @@ Each `scotch` command reads the settings below from what `Settings` declares, so
 | **Variable** | **Key** | **Type** | **Default** | **Meaning** |
 |---|---|---|---|---|
 | `SCOTCH_DATA` | `data` | A path | `.cache/data` | The directory holding the store's data, with the fetched files under its `downloads` folder and the index under its `index` folder, read against the project's root where relative. |
-| `SCOTCH_RETRIES` | `retries` | An integer from 0 | `5` | The number of times a request is sent again after it fails to connect, times out before the response's headers arrive, or meets a status naming a passing fault such as 503, the first at once and each later one after a wait doubling from 2 seconds up to 120. |
+| `SCOTCH_RETRIES` | `retries` | An integer from 0 | `5` | The number of times a request is sent again after it fails to connect, times out before the response's headers arrive, or meets a status naming a passing fault such as 503, each one at once. |
 | `SCOTCH_TIMEOUT_S` | `timeout_s` | A number above 0 | `30` | The seconds a request waits to connect, and then for each read of the response, before it fails. |
 <!-- /settings -->
 
