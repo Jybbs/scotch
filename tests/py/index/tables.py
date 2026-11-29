@@ -51,16 +51,24 @@ def test_a_batch_kept_reads_back_as_the_file_it_was_read_from_reads(tmp_path: Pa
         )
     )
     kept  = tmp_path / "batches"
-    first = Batch.cached("a" * 64, 0, source, directory=tmp_path, folder=kept)
+    first = Batch.read(tmp_path, source)
+    Batch.cached("a" * 64, 0, source, directory=tmp_path, folder=kept)
     source.path(tmp_path).unlink()
-    second = Batch.cached("a" * 64, 0, source, directory=tmp_path, folder=kept)
+    second = Batch.scan(
+        0,
+        Batch.cached("a" * 64, 0, source, directory=tmp_path, folder=kept),
+        source
+    )
 
     assert (
-        second.rows.equals(first.rows),
-        second.omitted.equals(first.omitted),
+        second.rows.collect().equals(first.rows),
+        second.omitted.collect().equals(first.omitted),
         second.summary,
         sorted(path.name for path in kept.iterdir())
-    ) == (True, True, first.summary, [Batch.kept("a" * 64, 0, kept, source).name])
+    ) == (
+        True, True, first.summary,
+        [Batch.kept("a" * 64, 0, kept, source).name]
+    )
 
 
 def test_a_batch_leaves_out_each_game_with_a_problem(tmp_path: Path):
@@ -104,8 +112,16 @@ def test_a_batch_of_the_same_bytes_at_another_address_is_kept_beside_the_first(
     first  = land(tmp_path, "First.pgn", body=body)
     second = land(tmp_path, "Second.pgn", body=body)
     kept   = tmp_path / "batches"
-    one    = Batch.cached("c" * 64, 0, first, directory=tmp_path, folder=kept)
-    two    = Batch.cached("c" * 64, 0, second, directory=tmp_path, folder=kept)
+    one    = Batch.scan(
+        0,
+        Batch.cached("c" * 64, 0, first, directory=tmp_path, folder=kept),
+        first
+    )
+    two = Batch.scan(
+        0,
+        Batch.cached("c" * 64, 0, second, directory=tmp_path, folder=kept),
+        second
+    )
 
     assert (len(list(kept.iterdir())), one.notes != two.notes) == (2, True)
     assert "Second.pgn" in two.notes[0]
@@ -118,10 +134,22 @@ def test_a_batch_read_at_another_floor_is_kept_beside_the_first(tmp_path: Path):
     """
     source = land(tmp_path, "Floor.pgn", body=b'[WhiteElo "1500"]\n\n1. e4 *\n')
     kept   = tmp_path / "batches"
-    low    = Batch.cached("b" * 64, 0, source, directory=tmp_path, folder=kept)
-    high   = Batch.cached("b" * 64, 2000, source, directory=tmp_path, folder=kept)
+    low    = Batch.scan(
+        0,
+        Batch.cached("b" * 64, 0, source, directory=tmp_path, folder=kept),
+        source
+    )
+    high = Batch.scan(
+        2000,
+        Batch.cached("b" * 64, 2000, source, directory=tmp_path, folder=kept),
+        source
+    )
 
-    assert (low.rows.height, high.rows.height, high.below) == (1, 0, 1)
+    assert (
+        low.rows.collect().height,
+        high.rows.collect().height,
+        high.below
+    ) == (1, 0, 1)
     assert sorted(path.name for path in kept.iterdir()) == sorted(
         Batch.kept("b" * 64, floor, kept, source).name for floor in (0, 2000)
     )

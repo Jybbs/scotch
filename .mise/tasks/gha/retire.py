@@ -13,7 +13,7 @@ environment the job sets, so it imports the standard library alone.
 
 from dataclasses import dataclass
 from datetime    import datetime
-from json        import loads
+from json        import dumps, loads
 from operator    import attrgetter
 from subprocess  import run
 from sys         import argv
@@ -89,16 +89,30 @@ class Bucket:
 
     def retire(self, store: str):
         """
-        Deletes each object `superseded` lists through `aws s3api
-        delete-object`.
+        Deletes each object `superseded` lists in one `aws s3api
+        delete-objects` call, making none where it lists nothing, and exits
+        naming each key the response lists under `Errors`.
         """
-        for entry in self.superseded(store):
-            run(
-                [
-                    "aws", "s3api", "delete-object", "--bucket",
-                    self.name, "--key", entry.key
-                ],
-                check = True
+        if not (gone := self.superseded(store)):
+            return
+
+        response = run(
+            [
+                "aws", "s3api", "delete-objects", "--bucket", self.name, "--delete",
+                dumps({"Objects": [{"Key": entry.key} for entry in gone]}),
+                "--output", "json", "--query", "Errors"
+            ],
+            capture_output = True,
+            check          = True,
+            text           = True
+        )
+
+        if errors := loads(response.stdout):
+            raise SystemExit(
+                "\n".join(
+                    f"{error['Key']}: {error['Code']} {error['Message']}"
+                    for error in errors
+                )
             )
 
     def superseded(self, store: str) -> tuple[Object, ...]:

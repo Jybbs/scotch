@@ -21,11 +21,12 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
 ):
     """
     Asserts that every entry but the newest of its ref and tool subset, or
-    of its ref and Cargo cache, or of its ref and download, batch, or store
-    cache, is deleted, in the order the listing gives them, an older entry
-    naming another mise version, runner image, toolchain, or crate lockfile
-    included, while a tool subset, a Cargo cache, or a ref of its own keeps
-    its one entry, and an entry another action saved stays.
+    of its ref and Cargo cache, or of its ref and download or store cache,
+    or of its ref and shard and batch cache, is deleted, in the order the
+    listing gives them, an older entry naming another mise version, runner
+    image, toolchain, or crate lockfile included, while a tool subset,
+    a Cargo cache, or a ref of its own keeps its one entry, and an entry
+    another action saved stays.
     """
     listing(
         (
@@ -73,10 +74,13 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
             "refs/heads/main", "2026-10-01T12:00:00Z"
         ),
         (
-            12, "batches-cccc-dddd", "refs/heads/main", "2026-09-30T12:00:00Z"
+            12, "batches-0-cccc-dddd", "refs/heads/main", "2026-09-30T12:00:00Z"
         ),
         (
-            13, "batches-eeee-ffff", "refs/heads/main", "2026-10-02T12:00:00Z"
+            13, "batches-0-eeee-ffff", "refs/heads/main", "2026-10-02T12:00:00Z"
+        ),
+        (
+            22, "batches-1-cccc-dddd", "refs/heads/main", "2026-09-30T12:00:00Z"
         ),
         (
             14, "downloads-gggg", "refs/heads/main", "2026-09-30T12:00:00Z"

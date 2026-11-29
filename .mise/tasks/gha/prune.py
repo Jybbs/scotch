@@ -66,12 +66,17 @@ class Entry:
         - For a Cargo cache, the key `Swatinem/rust-cache` writes up to its
           two trailing hashes, whichever toolchain or crate lockfile an
           older key was saved under
-        - For a deploy, download, batch, site, store, total, or uv cache,
-          its first field, since each save holds all the work an earlier
-          one held and every key after the first field names the inputs it
+        - For a batch cache, its first two fields, the prefix and the
+          shard, since each shard saves its own entries
+        - For a deploy, download, site, store, total, or uv cache, its
+          first field, since each save holds all the work an earlier one
+          held and every key after the first field names the inputs it
           was saved for
         """
         fields = self.key.split("-")
+
+        if self.key.startswith("batches-"):
+            return self.ref, "-".join(fields[:2])
 
         if self.key.startswith(DATA):
             return self.ref, fields[0]

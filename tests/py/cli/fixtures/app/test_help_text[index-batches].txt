@@ -1,0 +1,17 @@
+Usage: scotch index batches SHARD SHARDS
+
+Keeps the batch of each file in the shardth of shards shards of the files scotch
+fetch games downloaded, the files sources.toml declares at each shardsth place  
+from the shardth, reading each file whose batch is not kept already, as scotch  
+index games does, and writes no index. A file stays in its shard while          
+sources.toml and shards are unchanged, so one runner's batches are those another
+run of the shard keeps.                                                         
+
+Prints the count of games read from each file read and exits as scotch index    
+games does.
+
+╭─ Parameters ─────────────────────────────────────────────────────────────────╮
+│ *  SHARD --shard    The shard to keep the batches of, counted from zero.     │
+│                     [required]                                               │
+│ *  SHARDS --shards  The count of shards the files are dealt into. [required] │
+╰──────────────────────────────────────────────────────────────────────────────╯

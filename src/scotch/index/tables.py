@@ -22,7 +22,6 @@ from polars          import (
     col,
     concat,
     lit,
-    read_parquet,
     read_parquet_schema,
     scan_parquet,
     struct
@@ -592,13 +591,15 @@ class Batch:
     under the columns `ROWS` declares, each game rated below the floor
     or read with a problem recorded in `omitted` under the columns `LEFT`
     declares, and the line naming each problem of a game left out for a
-    report as `notes`.
+    report as `notes`. A batch read from its file holds both tables in
+    memory, whereas one `scan` opens holds each as a lazy scan of the file
+    that keeps it.
     """
 
     floor   : int
     notes   : tuple[str, ...]
-    omitted : DataFrame
-    rows    : DataFrame
+    omitted : DataFrame | LazyFrame
+    rows    : DataFrame | LazyFrame
     source  : Source
 
     @property
@@ -607,9 +608,10 @@ class Batch:
         Counts the games the file holds rated below the floor.
         """
         return (
-            self.omitted.get_column("reason")
-                .eq("below")
-                .sum()
+            self.omitted.lazy()
+                .select((col("reason") == "below").sum())
+                .collect()
+                .item()
         )
 
     @property
@@ -619,7 +621,17 @@ class Batch:
         below its floor where it has one, then one line for each problem of
         a game left out naming its place in the file and its players.
         """
-        count = counted(self.rows.height + self.omitted.height)
+        count = counted(
+            sum(
+                (
+                    frame.lazy()
+                         .select(col("dated").len())
+                         .collect()
+                         .item()
+                )
+                for frame in (self.omitted, self.rows)
+            )
+        )
         floor = f", {self.below:,} left below {self.floor}" if self.floor else ""
 
         return "\n".join(
@@ -635,25 +647,19 @@ class Batch:
         *,
         directory : Path,
         folder    : Path
-    ) -> Self:
+    ) -> Path:
         """
-        Reads the batch the folder `folder` keeps for the file `source`
-        declares under the SHA-256 `digest` of its bytes and the `floor`,
-        and where it keeps none reads the file fetched under `directory`
-        through `read` and keeps the batch there, in a folder beside the one
-        it names that it moves onto it once whole, so a read cut off partway
-        keeps no batch.
+        Names the folder `folder` keeps the batch of the file `source`
+        declares in, under the SHA-256 `digest` of its bytes and the
+        `floor`. Where it keeps none, reads the file fetched under
+        `directory` through `read` and keeps the batch there, in a folder
+        beside the one it names that it moves onto it once whole, so a read
+        cut off partway keeps no batch.
         """
         kept = cls.kept(digest, floor, folder, source)
 
         if kept.is_dir():
-            return cls(
-                floor   = floor,
-                notes   = tuple(loads((kept / "notes.json").read_bytes())),
-                omitted = read_parquet(kept / "omitted.parquet"),
-                rows    = read_parquet(kept / "rows.parquet"),
-                source  = source
-            )
+            return kept
 
         batch = cls.read(directory, source, floor)
         part  = kept.with_name(f"{kept.name}.part")
@@ -665,7 +671,7 @@ class Batch:
 
         part.replace(kept)
 
-        return batch
+        return kept
 
     @staticmethod
     def kept(digest: str, floor: int, folder: Path, source: Source) -> Path:
@@ -717,4 +723,18 @@ class Batch:
             ),
             rows   = PositionIndex.rows(game for game in games if not game.problems),
             source = source
+        )
+
+    @classmethod
+    def scan(cls, floor: int, kept: Path, source: Source) -> Self:
+        """
+        Opens the batch the folder `kept` holds for the file `source`
+        declares, read at `floor`, as a scan of each table.
+        """
+        return cls(
+            floor   = floor,
+            notes   = tuple(loads((kept / "notes.json").read_bytes())),
+            omitted = scan_parquet(kept / "omitted.parquet"),
+            rows    = scan_parquet(kept / "rows.parquet"),
+            source  = source
         )

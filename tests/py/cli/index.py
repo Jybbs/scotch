@@ -8,7 +8,7 @@ from collections.abc import Callable
 from common.app      import invoke
 from common.sources  import FULL, fill, zipped
 from pathlib         import Path
-from pytest          import CaptureFixture, MonkeyPatch, raises
+from pytest          import CaptureFixture, MonkeyPatch, mark, param, raises
 from re              import escape
 
 from scotch.cli.index       import code
@@ -88,6 +88,68 @@ def test_a_build_from_kept_batches_writes_the_files_a_build_from_nothing_does(
     } == {path.name: path.read_bytes() for path in (data / "earlier").iterdir()}
     assert sorted((data / "batches" / code()).iterdir()) == kept
     assert len(kept) == 2
+
+
+def test_a_build_from_kept_batches_reads_no_file_the_downloads_folder_lacks(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build whose every batch is kept writes, byte for byte, the
+    files the build that kept them wrote, though the files it read them from
+    are gone and only the manifest remains beside them.
+    """
+    sources = fetched(
+        ("players/A.pgn", b'[White "A"]\n\n1. e4 *\n'),
+        ("players/B.pgn", b'[White "B"]\n\n1. d4 *\n')
+    )
+    assert invoke("index", "games") == 0
+
+    for source in sources:
+        source.path(data / "downloads").unlink()
+
+    (data / "index").rename(data / "earlier")
+
+    assert invoke("index", "games") == 0
+    assert {
+        path.name: path.read_bytes() for path in (data / "index").iterdir()
+    } == {path.name: path.read_bytes() for path in (data / "earlier").iterdir()}
+
+
+@mark.parametrize(
+    ("shard", "addresses"),
+    [
+        param(0, ("A", "C"), id="first"),
+        param(1, ("B",), id="second")
+    ]
+)
+def test_a_shard_keeps_the_batches_of_its_own_files_and_writes_no_index(
+    addresses : tuple[str, ...],
+    capsys    : CaptureFixture[str],
+    data      : Path,
+    fetched   : Callable[..., tuple[Source, ...]],
+    shard     : int
+):
+    """
+    Asserts that a shard of two keeps the batch of the files at every second
+    place from its own, prints a line for each, and leaves the index folder
+    unwritten.
+    """
+    fetched(
+        ("players/A.pgn", b"1. e4 *\n"),
+        ("players/B.pgn", b"1. d4 *\n"),
+        ("players/C.pgn", b"1. c4 *\n")
+    )
+
+    assert invoke("index", "batches", "--shard", str(shard), "--shards", "2") == 0
+    assert capsys.readouterr().out.splitlines() == [
+        f"Read 1 game from https://example.com/players/{name}.pgn"
+        for name in addresses
+    ]
+    assert (
+        len(list((data / "batches" / code()).iterdir())),
+        (data / "index").exists()
+    ) == (len(addresses), False)
 
 
 def test_a_build_over_an_earlier_index_replaces_it_leaving_nothing_beside_it(
