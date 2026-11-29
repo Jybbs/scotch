@@ -14,7 +14,7 @@ from operator    import attrgetter
 from subprocess  import run
 from typing      import Self
 
-DATA = ("batches-", "downloads-", "store-", "uv-")
+DATA = ("batches-", "deployed-", "downloads-", "store-", "uv-")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -41,7 +41,7 @@ class Entry:
     lockfile, and for a Cargo cache ends on the runner's system and
     architecture, the hash of the Rust toolchain and environment, and then
     the hash of the crate's manifest and lockfile, and for a download or
-    batch cache opens on `downloads-`, `batches-`, `store-`, or `uv-`.
+    batch cache opens on `batches-`, `deployed-`, `downloads-`, `store-`, or `uv-`.
     """
 
     ref: str

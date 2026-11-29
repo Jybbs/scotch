@@ -36,6 +36,27 @@ def test_a_failed_request_exits_naming_the_file_and_keeps_the_ones_before(
     assert list(Manifest.read(data / "downloads").downloads) == [first.address]
 
 
+def test_a_failed_request_keeps_the_files_fetched_after_it(
+    data     : Path,
+    declared : Callable[..., tuple[Source, ...]],
+    web      : RequestsMock
+):
+    """
+    Asserts that a fetch where the second of three files answers 404 Not
+    Found exits nonzero naming it, while the manifest lists the first and
+    the third, so the files on disk match the manifest.
+    """
+    serve("https://example.com/players/A.zip", b"a", web=web)
+    web.get("https://example.com/players/B.zip", status=404)
+    serve("https://example.com/players/C.zip", b"c", web=web)
+    first, _, third = declared("players/A.zip", "players/B.zip", "players/C.zip")
+
+    assert invoke("fetch", "games") != 0
+    assert list(Manifest.read(data / "downloads").downloads) == [
+        first.address, third.address
+    ]
+
+
 def test_a_failed_write_exits_naming_the_file_and_leaves_no_partial_file(
     data        : Path,
     declared    : Callable[..., tuple[Source, ...]],

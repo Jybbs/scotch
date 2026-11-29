@@ -41,7 +41,7 @@ jobs:
         env:
           BATCHES: ${{ hashFiles('.cache/data/downloads/manifest.json', 'src/scotch/sources/sources.toml') }}
           DOWNLOADS: ${{ hashFiles('.cache/data/downloads/manifest.json') }}
-          STORE: ${{ hashFiles('.cache/data/downloads/manifest.json', 'rust/**', 'src/scotch/games/*.py', 'src/scotch/index/*.py', 'src/scotch/sources/*.py', 'src/scotch/sources/sources.toml', 'src/scotch/cli/index.py', 'src/scotch/cli/publish.py', 'uv.lock') }}
+          STORE: ${{ hashFiles('.cache/data/downloads/manifest.json', '.mise/tasks/data/**', 'rust/**', 'src/scotch/games/*.py', 'src/scotch/index/*.py', 'src/scotch/sources/*.py', 'src/scotch/sources/sources.toml', 'src/scotch/cli/index.py', 'src/scotch/cli/publish.py', 'uv.lock') }}
         id: files
         run: |
           echo "batches=$BATCHES" >> "$GITHUB_OUTPUT"
@@ -88,6 +88,10 @@ jobs:
       - name: Name the store's file
         id: named
         run: echo "store=$(jq --raw-output .store .cache/data/store/manifest.json)" >> "$GITHUB_OUTPUT"
+      - name: Record the commit the store was built from
+        env:
+          COMMIT: ${{ needs.order.outputs.commit }}
+        run: jq --arg commit "$COMMIT" '. + {commit: $commit}' .cache/data/store/manifest.json > "$RUNNER_TEMP/manifest.json" && mv "$RUNNER_TEMP/manifest.json" .cache/data/store/manifest.json
       - name: Save the uv cache
         if: ${{ steps.uv.outputs.cache-matched-key != format('uv-{0}', hashFiles('uv.lock')) }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
@@ -175,14 +179,19 @@ jobs:
     permissions: {}
     runs-on: ubuntu-26.04
     steps:
-      - name: Restore the mark of the deploy
-        id: marked
+      - name: Restore the mark of the last deploy
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          key: deployed-${{ needs.press.outputs.hash }}-${{ needs.coverage.outputs.hash }}
+          key: deployed-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/deployed
+          restore-keys: deployed-
+      - name: Compare the site and the total with the last deploy's
+        id: last
+        env:
+          HASH: ${{ needs.press.outputs.hash }}-${{ needs.coverage.outputs.hash }}
+        run: echo "same=$([ "$(cat "$RUNNER_TEMP/deployed/mark" 2>/dev/null)" = "$HASH" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - name: Download the site and the total
-        if: ${{ steps.marked.outputs.cache-hit != 'true' }}
+        if: ${{ steps.last.outputs.same != 'true' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           merge-multiple: true
@@ -190,7 +199,7 @@ jobs:
           pattern: '{site,total}'
       - name: Publish the site to Cloudflare Pages
         id: publish
-        if: ${{ steps.marked.outputs.cache-hit != 'true' }}
+        if: ${{ steps.last.outputs.same != 'true' }}
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0
         with:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -198,13 +207,15 @@ jobs:
           command: pages deploy --branch=main --project-name=scotch docs/.vitepress/dist
           wranglerVersion: 4.164.0
       - name: Mark the deploy
-        if: ${{ steps.marked.outputs.cache-hit != 'true' }}
-        run: mkdir -p "$RUNNER_TEMP/deployed" && echo done > "$RUNNER_TEMP/deployed/mark"
+        if: ${{ steps.last.outputs.same != 'true' }}
+        env:
+          HASH: ${{ needs.press.outputs.hash }}-${{ needs.coverage.outputs.hash }}
+        run: mkdir -p "$RUNNER_TEMP/deployed" && echo "$HASH" > "$RUNNER_TEMP/deployed/mark"
       - name: Save the mark of the deploy
-        if: ${{ steps.marked.outputs.cache-hit != 'true' }}
+        if: ${{ steps.last.outputs.same != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          key: deployed-${{ needs.press.outputs.hash }}-${{ needs.coverage.outputs.hash }}
+          key: deployed-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/deployed
     timeout-minutes: 10
   order:
@@ -220,9 +231,12 @@ jobs:
         uses: $/.github/actions/provision
         with:
           tools: gh
+      - name: Read the commit the live store was built from
+        id: live
+        run: echo "commit=$(curl --fail --silent https://store.scotch.fyi/manifest.json | jq --raw-output '.commit // empty')" >> "$GITHUB_OUTPUT"
       - name: Decide which commit the run builds and whether it builds the store
         env:
-          BASE: ${{ github.event.before || inputs.base }}
+          BASE: ${{ inputs.base || steps.live.outputs.commit }}
           COMMIT: ${{ inputs.ref || github.sha }}
           EVENT: ${{ github.event_name }}
           GH_REPO: ${{ github.repository }}
@@ -290,6 +304,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     name: 🪣 Publish
     needs: build
+    outputs:
+      same: ${{ steps.live.outputs.same }}
     permissions:
       contents: read
     runs-on: ubuntu-26.04
@@ -302,16 +318,15 @@ jobs:
         id: live
         run: echo "same=$([ "$(curl --fail --silent https://store.scotch.fyi/manifest.json | jq --raw-output .store)" = "$STORE" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - name: Download the store
-        if: ${{ steps.live.outputs.same != 'true' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: store
           path: ${{ runner.temp }}/store
-      - name: Publish the store to R2, then the manifest naming it
+      - name: Publish the store to R2
         if: ${{ steps.live.outputs.same != 'true' }}
-        run: |
-          aws s3 cp "$RUNNER_TEMP/store/$STORE" "s3://scotch-store/$STORE" --cache-control "public, max-age=31536000, immutable" --content-type application/octet-stream --no-progress
-          aws s3 cp "$RUNNER_TEMP/store/manifest.json" s3://scotch-store/manifest.json --cache-control no-cache --content-type application/json --no-progress
+        run: aws s3 cp "$RUNNER_TEMP/store/$STORE" "s3://scotch-store/$STORE" --cache-control "public, max-age=31536000, immutable" --content-type application/octet-stream --no-progress
+      - name: Publish the manifest naming it
+        run: aws s3 cp "$RUNNER_TEMP/store/manifest.json" s3://scotch-store/manifest.json --cache-control no-cache --content-type application/json --no-progress
       - name: Delete each store file past the newest earlier ones
         continue-on-error: true
         if: ${{ steps.live.outputs.same != 'true' }}
@@ -370,7 +385,7 @@ on:
     inputs:
       base:
         default: ''
-        description: The commit whose differences from the built commit decide whether the store jobs run, an empty value running them
+        description: The commit whose differences from the built commit decide whether the store jobs run, an empty value reading the commit the live store records
       ref:
         default: ''
         description: The commit the run builds and publishes, an empty value building the one the branch names

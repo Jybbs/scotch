@@ -605,8 +605,8 @@ class Batch:
     def read(cls, directory: Path, source: Source, floor: int = 0) -> Self:
         """
         Reads the games of the file `source` declares, fetched under
-        `directory`, leaving out each game rated below `floor`, whose moves
-        it never parses, and each game whose `problems` hold anything.
+        `directory`, leaving out each game rated below `floor`, which keeps
+        no moves, and each game whose `problems` hold anything.
         """
         read  = list(source.games(directory, floor))
         games = [game for game in read if game.rating >= floor]

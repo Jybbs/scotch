@@ -169,6 +169,24 @@ def test_the_gate_passes_only_where_every_job_succeeded_or_was_skipped(
         param(
             "deploy",
             {
+                "build"    : {
+                    "result"  : "success",
+                    "outputs" : {"store": "474151645cdb4cc7.bin"}
+                },
+                "coverage" : {"result": "success", "outputs": {}},
+                "deploy"   : {
+                    "result"  : "success",
+                    "outputs" : {"url": "https://0a1b2c3d.scotch.pages.dev"}
+                },
+                "order"    : {"result": "success", "outputs": {"store": "true"}},
+                "press"    : {"result": "success", "outputs": {}},
+                "publish"  : {"result": "success", "outputs": {"same": "true"}}
+            },
+            id = "deploy-unchanged"
+        ),
+        param(
+            "deploy",
+            {
                 "build"    : {"result": "skipped", "outputs": {}},
                 "coverage" : {"result": "success", "outputs": {}},
                 "deploy"   : {"result": "success", "outputs": {}},

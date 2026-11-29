@@ -110,6 +110,26 @@ def test_a_build_over_an_earlier_index_replaces_it_leaving_nothing_beside_it(
     ) == (2, ["batches", "downloads", "index"])
 
 
+def test_a_build_removes_a_stray_file_beside_the_batches(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build removes a file that is not a batch folder from the
+    `batches` folder and from the folder of its code, rather than failing.
+    """
+    fetched(("players/B.pgn", b'[White "B"]\n\n1. e4 *\n'))
+    assert invoke("index", "games") == 0
+
+    strays = [data / "batches" / ".DS_Store", data / "batches" / code() / ".DS_Store"]
+
+    for stray in strays:
+        stray.write_text("x")
+
+    assert invoke("index", "games") == 0
+    assert not any(stray.exists() for stray in strays)
+
+
 def test_a_build_removes_each_batch_no_file_reads(
     data    : Path,
     fetched : Callable[..., tuple[Source, ...]]
@@ -285,7 +305,10 @@ def test_the_code_digest_changes_with_the_code_a_batch_runs(
     the crate's `wasm.rs` and `target` folder and the extension built under
     `scotch.games`.
     """
-    for folder in ("rust/src", "rust/target", "src/scotch/games", "src/scotch/index"):
+    for folder in (
+        "rust/src", "rust/target", "src/scotch/games",
+        "src/scotch/index", "src/scotch/sources"
+    ):
         (tmp_path / folder).mkdir(parents=True)
 
     (tmp_path / "rust" / "src" / "lib.rs").write_text("one")
@@ -320,3 +343,14 @@ def test_the_code_digest_changes_with_the_code_a_batch_runs(
     (tmp_path / "src" / "scotch" / "index" / "tables.py").write_text("x")
 
     assert code() != before
+
+    (tmp_path / "src" / "scotch" / "index" / "tables.py").unlink()
+
+    for path in ("uv.lock", "src/scotch/sources/schemas.py"):
+        (tmp_path / path).write_text("x")
+
+        assert code() != before
+
+        (tmp_path / path).unlink()
+
+        assert code() == before
