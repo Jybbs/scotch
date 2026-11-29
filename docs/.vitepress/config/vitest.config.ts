@@ -15,6 +15,11 @@ const isolated = [
   'tests/site/lib/markdown/**/*.test.ts',
   // Each file mocks `@vueuse/core` or renders pages, so a shared registry hands it the previous file's mock or renderer state
   'tests/site/theme/components/data/**/*.test.ts',
+  // Each file mocks `@vueuse/core`, which never reaches a module an earlier file in the worker already imported with the real one
+  'tests/site/lib/front/**/*.test.ts',
+  'tests/site/theme/components/front/**/*.test.ts',
+  'tests/site/theme/components/reference/**/*.test.ts',
+  'tests/site/theme/components/viewer/controls.test.ts',
   // Each case mounts an app under fake timers, whose unflushed callbacks and focus survive into the next file
   'tests/site/theme/components/viewer/tool/**/*.test.ts'
 ]
