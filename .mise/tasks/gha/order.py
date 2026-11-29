@@ -5,12 +5,12 @@ Decides which commit the `♟️ Deploy` run the `⏳ Order` job opens builds an
 whether it builds one, writing `commit` and `skip` to the job's outputs.
 
 A push leaves the publish to the `♟️ Store` run the same push started, since
-that run starts `♟️ Deploy` once the store it publishes is live. A dispatch
-on `main` naming a commit other than the one `main` points at builds the
-commit `main` points at instead, so a store run finishing after a later push
-cannot publish its older commit over the newer one, unless a `♟️ Store` push
-run on that newer commit starts its own deploy, in which case the dispatch
-builds nothing.
+the end of that run starts `♟️ Deploy` through `workflow_run`, whatever its
+conclusion. A dispatch, or a run `workflow_run` starts, on `main` for a
+commit other than the one `main` points at builds the commit `main` points
+at instead, so a store run finishing after a later push cannot publish its
+older commit over the newer one, unless a `♟️ Store` push run on that newer
+commit starts its own deploy, in which case the run builds nothing.
 
 The job runs this script on the runner's own `python3`, so it imports the
 standard library alone, and calls the `gh` that `.mise/config.toml` pins.
@@ -33,6 +33,7 @@ class Event(StrEnum):
 
     PUSH              = auto()
     WORKFLOW_DISPATCH = auto()
+    WORKFLOW_RUN      = auto()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -43,7 +44,8 @@ class Deploy:
 
     commit: str
     """
-    The commit the run was started for, the `ref` input of a dispatch or
+    The commit the run was started for, the `ref` input of a dispatch, the
+    commit the `♟️ Store` run behind a `workflow_run` run built, or
     otherwise the commit the run started on.
     """
 
@@ -61,15 +63,15 @@ class Deploy:
     @property
     def head(self) -> str | None:
         """
-        Reads the commit `main` points at where the run was dispatched on
-        `main` for another commit.
+        Reads the commit `main` points at where the run was dispatched, or
+        started by `workflow_run`, on `main` for another commit.
 
         Returns:
             The commit `main` points at, or `None` where the run is a push,
             was dispatched on another branch, or was started for that same
             commit.
         """
-        if self.event is not Event.WORKFLOW_DISPATCH or self.ref != "refs/heads/main":
+        if self.event is Event.PUSH or self.ref != "refs/heads/main":
             return None
 
         head = resolve("heads/main")

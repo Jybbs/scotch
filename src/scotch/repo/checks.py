@@ -235,7 +235,7 @@ class ContributingCheck(Check):
 class DeployCheck(Check):
     """
     Fails where the `push` filters of `deploy.yml` and of each workflow
-    starting it through `gh workflow run` leave a tracked file the jobs of
+    its `workflow_run` trigger names leave a tracked file the jobs of
     `deploy.yml` build from firing none of them, or hold a glob matching no
     tracked file, a negated one included, those files being:
 
@@ -265,7 +265,7 @@ class DeployCheck(Check):
                 *(
                     workflow
                     for workflow in self.checkout.workflows
-                    if workflow.starts(deploy.path.name)
+                    if deploy.follows(workflow)
                 )
             ]
             steps   = [step for job in deploy.rows for step in job.instances]
