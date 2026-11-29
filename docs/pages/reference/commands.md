@@ -51,6 +51,7 @@ It exits nonzero on each message below.
 
 | **Message** | **When** | **Clears It** |
 |---|---|---|
+| `<count> keys are shared by different games` | Two different games hash to one 64-bit key | Report the games sharing a key, since the build refuses to drop either |
 | `No file has been fetched under <downloads>` | The manifest records no file `sources.toml` declares | Run `scotch fetch games` |
 | `` These files changed on disk since their fetch, which `scotch fetch games` downloads again: `` | A fetched file no longer holds the bytes the manifest records | Run `scotch fetch games`, which downloads each file named below the line again |
 <!-- /command-index-games -->

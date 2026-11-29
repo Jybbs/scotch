@@ -91,7 +91,7 @@ jobs:
       - name: Record the commit the store was built from
         env:
           COMMIT: ${{ needs.order.outputs.commit }}
-        run: jq --arg commit "$COMMIT" '. + {commit: $commit}' .cache/data/store/manifest.json > "$RUNNER_TEMP/manifest.json" && mv "$RUNNER_TEMP/manifest.json" .cache/data/store/manifest.json
+        run: jq --arg commit "$COMMIT" '.commit = $commit' .cache/data/store/manifest.json > "$RUNNER_TEMP/manifest.json" && mv "$RUNNER_TEMP/manifest.json" .cache/data/store/manifest.json
       - name: Save the uv cache
         if: ${{ steps.uv.outputs.cache-matched-key != format('uv-{0}', hashFiles('uv.lock')) }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
