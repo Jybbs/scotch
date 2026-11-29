@@ -25,9 +25,7 @@
 </picture>
 </a>
 
-## 🗄️ Games
-
-The store holds <!-- games -->1,147,017<!-- /games --> games read from the <!-- files -->1,465<!-- /files --> files [PGN Mentor](https://www.pgnmentor.com/files.html) publishes under its Players, Events, and Openings sections, an Openings game kept only where one of its players reaches the rating floor **[Data](https://scotch.fyi/data/)** sets out, each file declared once in `src/scotch/sources/sources.toml`, which **[The Source Files](https://scotch.fyi/data/sources)** lists file by file. A source joins the store as a row added there, then fetched and indexed again, as **[The Store](https://scotch.fyi/guide/store)** shows.
+The store behind it holds <!-- games -->1,147,017<!-- /games --> games read from the <!-- files -->1,465<!-- /files --> files [PGN Mentor](https://www.pgnmentor.com/files.html) publishes under its Players, Events, and Openings sections, an Openings game kept only where one of its players reaches the rating floor **[Data](https://scotch.fyi/data/)** sets out. Each file is declared once in `src/scotch/sources/sources.toml`, which **[The Source Files](https://scotch.fyi/data/sources)** lists file by file, and a source joins the store as a row added there, then fetched and indexed again, as **[The Store](https://scotch.fyi/guide/store)** shows.
 
 ## ⌨️ Install
 
@@ -72,9 +70,9 @@ With `--json` and a path, the same command writes the match to a file the **[Vie
 <a href="https://scotch.fyi/methods/"><picture><source media="(prefers-color-scheme: dark)" srcset="../docs/assets/readme/methods-dark.svg"><img src="../docs/assets/readme/methods-light.svg" alt="Methods" width="260"></picture></a>
 </p>
 
-- **[Guide](https://scotch.fyi/guide/)** takes a fresh clone through building the store to reading each line of a match's report, from **[Setting Up](https://scotch.fyi/guide/setup)** to **[Studying a Match](https://scotch.fyi/guide/studying)**
-- **[Viewer](https://scotch.fyi/viewer/)** matches a game pasted or dropped in as PGN right in the browser, against the published store, with no clone at all
-- **[Methods](https://scotch.fyi/methods/)** measures how often two positions share a key by accident and how often the longest run passes over a match a reader would also want
+- **[Reference](https://scotch.fyi/reference/)** looks up what each command takes, each setting changes, and each term means, from **[The Commands](https://scotch.fyi/reference/commands)** to **[Settings](https://scotch.fyi/reference/settings)**
+- **[Data](https://scotch.fyi/data/)** answers where the stored games come from and which are left out, from **[Games Left Out](https://scotch.fyi/data/omitted)** to **[Shared Positions](https://scotch.fyi/data/shared)**
+- **[Develop](https://scotch.fyi/develop/)** takes a contributor through the **[Tasks](https://scotch.fyi/develop/tasks)** that run each check on a clone, and the **[issue tracker](https://github.com/Jybbs/scotch/issues)** holds what is open
 
 ## ©️ License
 
