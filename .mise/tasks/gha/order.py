@@ -5,10 +5,11 @@ Decides which commit the `♟️ Deploy` run builds and whether its store jobs
 run, writing `commit` and `store` to the outputs of the `⏳ Order` job.
 
 The store jobs run where a file the store is built from changed between
-`BASE` and the commit, and on a run with no `BASE`, which a run finding no
-commit in the live store's manifest is. A dispatch, on `main` for a commit
-other than the one `main` points at, builds the commit `main` points at
-instead, so an older commit cannot publish over a newer one.
+`BASE` and the commit, and on a run with no `BASE`, which a dispatch with no
+`base` input and a push finding no commit in the live store's manifest both
+are. A dispatch, on `main` for a commit other than the one `main` points
+at, builds the commit `main` points at instead, so an older commit cannot
+publish over a newer one.
 
 The job runs this script on the runner's own `python3`, so it imports the
 standard library alone, and calls the `gh` that `.mise/config.toml` pins.
@@ -59,7 +60,7 @@ class Deploy:
     base: str
     """
     The commit the run reads the changed files against, the `base` input of
-    a dispatch or otherwise the commit the live store's manifest records,
+    a dispatch or, for a push, the commit the live store's manifest records,
     empty or all zeros where the run has none.
     """
 

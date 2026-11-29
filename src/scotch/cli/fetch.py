@@ -21,9 +21,8 @@ def games():
     since, where the copy on disk no longer holds the bytes recorded, or
     where the server sent it with no entity tag to ask about.
 
-    Sends the requests concurrently, one thread per file up to the
-    executor's default, and records and prints each file in the order
-    declared.
+    Sends the requests concurrently, one thread per file up to 32, and
+    records and prints each file in the order declared.
 
     Prints one line per file, naming it as fetched or as unchanged, and
     exits nonzero naming the file and the error where the server answers

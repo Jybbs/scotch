@@ -15,7 +15,7 @@ from hashlib           import sha256
 from itertools         import product, takewhile
 from json              import loads
 from pathlib           import Path
-from polars            import DataFrame, read_parquet
+from polars            import DataFrame, UInt64, lit, read_parquet
 from polars.exceptions import SchemaError
 from pytest            import MonkeyPatch, mark, param, raises
 from re                import escape
@@ -339,15 +339,51 @@ def test_a_merge_of_two_different_games_under_one_key_raises():
     key raises naming the count of such pairs, rather than dropping the
     second.
     """
-    first, second = (
-        PositionIndex.rows([line("e4"), line("d4")])
-                     .with_columns(key=0)
-                     .to_dicts()
-    )
-    rows = DataFrame([first, second], schema=ROWS)
+    rows = PositionIndex.rows([line("e4"), line("d4")]).with_columns(key=lit(0, UInt64))
 
     with raises(ValueError, match="1 pairs of different games share a key"):
         PositionIndex.confirm(rows)
+
+    with raises(ValueError, match="1 pairs of different games share a key"):
+        PositionIndex.merge(
+            [
+                Batch(
+                    floor   = 0,
+                    notes   = (),
+                    omitted = DataFrame(schema=LEFT),
+                    rows    = rows,
+                    source  = declare("keyed.pgn")
+                )
+            ]
+        )
+
+
+@mark.parametrize(
+    "other",
+    [
+        param(line("e4", Variant="Atomic"), id="the-variant"),
+        param(
+            line(
+                "e5",
+                FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1"
+            ),
+            id = "the-start"
+        ),
+        param(line("e4", Black="bc", White="a"), id="a-split-roster-field")
+    ]
+)
+def test_the_key_of_a_game_differs_from_one_differing_in_a_field_it_hashes(other: Game):
+    """
+    Asserts that a game's key differs from that of a game differing from
+    it only in the `Variant` tag, the `FEN` tag, or where its roster fields
+    split their characters, and holds across a tag it leaves out.
+    """
+    base = line("e4", Black="c", White="ab")
+
+    assert PositionIndex.keyed(base) != PositionIndex.keyed(other)
+    assert PositionIndex.keyed(base) == PositionIndex.keyed(
+        line("e4", Black="c", ECO="C20", White="ab")
+    )
 
 
 def test_a_publish_of_the_same_index_again_leaves_the_store_as_it_stood(
@@ -364,6 +400,44 @@ def test_a_publish_of_the_same_index_again_leaves_the_store_as_it_stood(
     index.publish(tmp_path)
 
     assert {file.name: file.read_bytes() for file in tmp_path.iterdir()} == earlier
+
+
+def test_a_published_store_holds_each_piece_and_the_tags_of_its_games(
+    index    : PositionIndex,
+    stored   : list[Game],
+    tmp_path : Path
+):
+    """
+    Asserts that a published store opens on a head as long as its manifest
+    names, then holds each key piece as `positions.bin` holds it, then one
+    block of raw DEFLATE per game piece holding the piece and the tags of
+    each stored game its slots hold, under a name hashed from its bytes.
+    """
+    path           = index.publish(tmp_path)
+    data           = path.read_bytes()
+    manifest       = loads((tmp_path / "manifest.json").read_text())
+    keyed, shelved = index.positions.pieces
+    keys           = b"".join(index.positions.part(True, at) for at in range(keyed))
+    rest           = data[manifest["head"] + len(keys) :]
+    shelves        = []
+
+    for _ in range(shelved):
+        block = decompressobj(wbits=-15)
+        whole = block.decompress(rest)
+        rest  = block.unused_data
+        size  = int.from_bytes(whole[:4], "little")
+        shelves.append((whole[4 : 4 + size], loads(whole[4 + size :])))
+
+    assert manifest["store"] == path.name == f"{sha256(data).hexdigest()[:16]}.bin"
+    assert data[manifest["head"] :].startswith(keys)
+    assert rest == b""
+    assert shelves == [
+        (
+            index.positions.part(False, at),
+            [stored[number].tags for number in index.positions.numbers(at)]
+        )
+        for at in range(shelved)
+    ]
 
 
 @mark.parametrize(
@@ -445,23 +519,28 @@ def test_a_store_reads_back_as_it_was_built(store: list[Game], tmp_path: Path):
     assert list(map(PositionIndex.read(tmp_path).game, range(len(store)))) == store
 
 
-def test_a_published_store_holds_each_piece_and_the_tags_of_its_games(
-    index    : PositionIndex,
-    stored   : list[Game],
-    tmp_path : Path
-):
+def test_a_published_store_of_several_game_pieces_holds_them_in_order(tmp_path: Path):
     """
-    Asserts that a published store opens on a head as long as its manifest
-    names, then holds each key piece as `positions.bin` holds it, then one
-    block of raw DEFLATE per game piece holding the piece and the tags of
-    each stored game its slots hold, under a name hashed from its bytes.
+    Asserts that a store of more games than one game piece holds publishes
+    its blocks in the order of the pieces, each holding the piece and the
+    tags of the games its slots hold.
     """
-    path           = index.publish(tmp_path)
-    data           = path.read_bytes()
-    manifest       = loads((tmp_path / "manifest.json").read_text())
+    games = [line("e4", White=f"W{number}") for number in range(300)]
+    index = PositionIndex.merge(
+        [
+            Batch(
+                floor   = 0,
+                notes   = (),
+                omitted = DataFrame(schema=LEFT),
+                rows    = PositionIndex.rows(games),
+                source  = declare("many.pgn")
+            )
+        ]
+    )
+    data           = index.publish(tmp_path).read_bytes()
     keyed, shelved = index.positions.pieces
     keys           = b"".join(index.positions.part(True, at) for at in range(keyed))
-    rest           = data[manifest["head"] + len(keys) :]
+    rest           = data[data.index(keys) + len(keys) :]
     shelves        = []
 
     for _ in range(shelved):
@@ -471,13 +550,11 @@ def test_a_published_store_holds_each_piece_and_the_tags_of_its_games(
         size  = int.from_bytes(whole[:4], "little")
         shelves.append((whole[4 : 4 + size], loads(whole[4 + size :])))
 
-    assert manifest["store"] == path.name == f"{sha256(data).hexdigest()[:16]}.bin"
-    assert data[manifest["head"] :].startswith(keys)
-    assert rest == b""
+    assert shelved > 1
     assert shelves == [
         (
             index.positions.part(False, at),
-            [stored[number].tags for number in index.positions.numbers(at)]
+            [games[number].tags for number in index.positions.numbers(at)]
         )
         for at in range(shelved)
     ]

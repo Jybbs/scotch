@@ -62,12 +62,12 @@ def games():
     Each file's games are kept under the `batches` folder of the data
     directory, in a folder named for the code that reads them, so a file
     whose bytes and floor are unchanged is read back from there rather than
-    parsed again, and a batch no file reads is removed. Files are read in
-    the order `sources.toml` declares them, a game several files repeat is
-    indexed under the first, and a game rated below the floor `sources.toml`
-    sets for its file's section, a game the reader records an error for,
-    or one whose `Variant` tag names a variant other than standard chess is
-    left out.
+    parsed again, and a batch no file reads is removed. Files are parsed
+    largest first and merged in the order `sources.toml` declares them, so
+    a game several files repeat is indexed under the first, and a game rated
+    below the floor `sources.toml` sets for its file's section, a game the
+    reader records an error for, or one whose `Variant` tag names a variant
+    other than standard chess is left out.
 
     Prints the count of games read from each file beside the count left
     below its floor where its section sets one, one line for each problem

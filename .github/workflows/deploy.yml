@@ -233,6 +233,7 @@ jobs:
           tools: gh
       - name: Read the commit the live store was built from
         id: live
+        if: ${{ github.event_name == 'push' }}
         run: echo "commit=$(curl --fail --silent https://store.scotch.fyi/manifest.json | jq --raw-output '.commit // empty')" >> "$GITHUB_OUTPUT"
       - name: Decide which commit the run builds and whether it builds the store
         env:
@@ -385,7 +386,7 @@ on:
     inputs:
       base:
         default: ''
-        description: The commit whose differences from the built commit decide whether the store jobs run, an empty value reading the commit the live store records
+        description: The commit whose differences from the built commit decide whether the store jobs run, an empty value running them
       ref:
         default: ''
         description: The commit the run builds and publishes, an empty value building the one the branch names
