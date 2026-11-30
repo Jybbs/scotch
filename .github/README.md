@@ -52,9 +52,7 @@ scotch match game docs/public/games/demo.pgn
 ```
 
 ```text
-   stored players/Kasparov.zip:193
-          Kasparov, Gary vs. Sosonko, Gennadi
-          Tilburg 1981
+   stored players/Kasparov.zip:193  Kasparov, Gary vs. Sosonko, Gennadi  Tilburg 1981
 
    shares 43 positions, plies 0–42 and 0–42
 
@@ -68,8 +66,8 @@ scotch match game docs/public/games/demo.pgn
           1 ·   · ♖ ·   ·
             a b c d e f g h
 
-continues 22. Bc2 Ba6+ 23. Ke1 Bc4 24. Nxc4 dxc4 25. Rd6 Re8 26. Bxe5 fxe5 27.
-          Qxc4 Qf7 28. Qe4 g3 29. fxg3 1-0
+continues 22. Bc2 Ba6+ 23. Ke1 Bc4 24. Nxc4 dxc4 25. Rd6 Re8 26. Bxe5 fxe5 27. Qxc4 Qf7 28. Qe4 g3
+          29. fxg3 1-0
 
      ties 0 other stored games share all 43
 ```
