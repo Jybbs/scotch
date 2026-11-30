@@ -1,0 +1,24 @@
+   stored A.zip:2                                 
+          One vs. ?                               
+          ?                                       
+                                                  
+   shares 4 positions, plies 0–3 and 0–3          
+                                                  
+    parts 8 ♜ ♞ ♝ ♛ ♚ ♝ ♞ ♜                       
+          7 ♟︎ ♟︎ ♟︎ ♟︎ · ♟︎ ♟︎ ♟︎                       
+          6   ·   ·   ·   ·                       
+          5 ·   ·   ♟︎   ·       2...Nf6  submitted
+          4   ·   · ♙ ·   ·     ends     stored   
+          3 ·   ·   · ♘ ·                         
+          2 ♙ ♙ ♙ ♙   ♙ ♙ ♙                       
+          1 ♖ ♘ ♗ ♕ ♔ ♗ · ♖                       
+            a b c d e f g h                       
+                                                  
+continues *                                       
+                                                  
+     ties 0 other stored games share all 4        
+                                                  
+     next game      players         run           
+          ─────────────────────────────           
+          A.zip:4   Two vs. ?         3           
+          A.zip:3   Unrated vs. ?     3           

@@ -1,0 +1,12 @@
+game.pgn:1  ? – ?
+········································
+4 of 5 positions shared
+└ players/White.zip:1  White, W – Black,
+  B, parts at move 2                    
+
+game.pgn:2  ? – ?
+························×
+unreadable after 3 positions
+└ illegal san: 'Qxf7' in                
+  rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PP…
+  w KQkq - 0 2                          
