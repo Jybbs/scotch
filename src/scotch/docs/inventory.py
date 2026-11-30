@@ -14,7 +14,11 @@ from subprocess      import run
 from typing          import ClassVar, Self
 
 from scotch.citations.schemas import References
+from scotch.cli.index         import Indexed, Tally
+from scotch.cli.match         import Pairing, Report
 from scotch.cli.settings      import Settings
+from scotch.cli.show          import Position, Store
+from scotch.cli.style         import plain
 from scotch.docs.census       import Census
 from scotch.docs.commands     import Commands, commands
 from scotch.docs.examples     import Example
@@ -29,7 +33,7 @@ from scotch.docs.terms        import Terms
 from scotch.games             import readers
 from scotch.games.schemas     import Game
 from scotch.identity.schemas  import Identity
-from scotch.index.schemas     import Holding, Pairing
+from scotch.index.schemas     import Holding, REASONS
 from scotch.index.tables      import PositionIndex
 from scotch.sources.schemas   import Sources
 
@@ -44,12 +48,11 @@ class Outputs(RootModel[list[Output]]):
     games    : ClassVar[Path]            = Path("docs/public/games")
     glosses  : ClassVar[tuple[str, ...]] = (
         "names the stored game as its file and its place there, then its players,"
-        " its event, and its date",
+        " its event, and its year",
         "counts the positions of the run the two games share, then the plies of"
         " each game the run spans",
-        "sets out the last position of the run in Forsyth–Edwards Notation (FEN),"
-        " and the move each game played from it, the stored game's being the"
-        " parting move",
+        "draws the last position of the run, and names the move each game played"
+        " from it, the stored game's being the parting move",
         "lists the stored game's moves from the parting move through its result",
         "counts the other stored games sharing a run as long as the match's"
     )
@@ -131,23 +134,25 @@ class Outputs(RootModel[list[Output]]):
         runs      = {
             "match-game": lambda: (
                 f"scotch match game {Outputs.demo.path} --top {Outputs.top}",
-                found()[0].report(),
-                *(match.line for match in found()[1:])
+                plain(Report(found()[0], tuple(found()[1:])))
             ),
 
             "match-games": lambda: (
                 f"scotch match games {Outputs.demo.path}",
-                Pairing(
-                    file      = Outputs.demo.path.name,
-                    match     = found()[0],
-                    place     = 1,
-                    submitted = submitted()
-                ).line
+                plain(
+                    Pairing(
+                        file      = Outputs.demo.path.name,
+                        match     = found()[0],
+                        place     = 1,
+                        scale     = len(submitted().moves) + 1,
+                        submitted = submitted()
+                    )
+                )
             ),
 
             "plies": lambda: (
                 f"scotch match game {Outputs.demo.path} --plies {Outputs.plies}",
-                found()[0].report(Outputs.plies)
+                plain(Report(found()[0], plies=Outputs.plies))
             ),
 
             "show-game": lambda: (
@@ -157,17 +162,23 @@ class Outputs(RootModel[list[Output]]):
 
             "show-position": lambda: (
                 f"scotch show position {Outputs.position} --top {Outputs.top}",
-                index.answer(Outputs.position, Outputs.top).summary
+                plain(Position(index.answer(Outputs.position, Outputs.top)))
             ),
 
             "show-store": lambda: (
                 "scotch show store", "…",
-                Holding(
-                    fetched = (),
-                    folder  = Settings.model_construct().index,
-                    held    = (index.positions.games, index.positions.positions),
-                    stale   = False
-                ).summary
+                plain(
+                    Store(
+                        Holding(
+                            fetched = (),
+                            folder  = Settings.model_construct().index,
+                            held    = (
+                                index.positions.games, index.positions.positions
+                            ),
+                            stale = False
+                        )
+                    )
+                )
             )
         }
 
@@ -270,7 +281,27 @@ class Outputs(RootModel[list[Output]]):
                 render = lambda: ran(
                     "scotch index games",
                     "…",
-                    index.written(Settings.model_construct().index)
+                    plain(
+                        Indexed(
+                            Settings.model_construct().index,
+                            census.sources.floors,
+                            [census.illegal(settings.downloads)],
+                            {
+                                ledger.section: Tally(
+                                    below   = ledger.below,
+                                    files   = ledger.files,
+                                    indexed = ledger.kept,
+                                    read    = sum(
+                                        getattr(ledger, reason)
+                                        for reason in (*REASONS.categories, "kept")
+                                    ),
+                                    repeats = ledger.repeat,
+                                    unread  = ledger.unread + ledger.variant
+                                )
+                                for ledger in census.omissions.sections
+                            }
+                        )
+                    )
                 )
             ),
             *(
@@ -287,7 +318,7 @@ class Outputs(RootModel[list[Output]]):
                 path   = Outputs.guide / "matching.md",
                 render = lambda: numbered(
                     zip(
-                        found()[0].report().splitlines(),
+                        Report(found()[0]).lines(),
                         Outputs.glosses,
                         strict = True
                     )

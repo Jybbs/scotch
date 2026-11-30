@@ -215,14 +215,14 @@ def test_an_index_adds_the_files_written_from_it(
                 in text["reference/commands.md"]
             )
 
-    assert "Indexed 3 games into .cache/data/index\n" in text["reference/commands.md"]
+    assert "Indexed into .cache/data/index\n" in text["reference/commands.md"]
     assert '\n[White "Kasparov, Gary"]\n' in text["reference/commands.md"]
-    assert "The index holds 3 games and" in text["reference/commands.md"]
+    assert "index  3 games" in text["reference/commands.md"]
     assert "scotch show game players/Kasparov.zip:1\n" in text["reference/commands.md"]
     assert text["guide/matching.md"].startswith(
-        "<!-- gloss -->\n1. `players/Kasparov.zip:1  Kasparov, Gary vs. Sosonko,"
-        " Gennadi, Tilburg, 1981.??.??` names the stored game as its file and its"
-        " place there"
+        "<!-- gloss -->\n1. `stored players/Kasparov.zip:1  Kasparov, Gary vs."
+        " Sosonko, Gennadi  Tilburg 1981` names the stored game as its file and"
+        " its place there"
     )
     assert [
         line.split(". ", 1)[0]
@@ -375,6 +375,7 @@ def test_each_example_run_holds_what_its_command_prints(
             output.write(root)
 
     monkeypatch.chdir(root)
+    monkeypatch.setenv("COLUMNS", "100")
     monkeypatch.setattr(Settings, "opened", lambda _: index)
     invoke(*argv)
     pages = "".join(
@@ -382,7 +383,11 @@ def test_each_example_run_holds_what_its_command_prints(
         for page in (Outputs.commands, Outputs.guide / "studying.md")
     )
 
-    assert f"```text\n{capsys.readouterr().out}```" in pages
+    printed = "".join(
+        f"{line.rstrip()}\n" for line in capsys.readouterr().out.splitlines()
+    )
+
+    assert f"```text\n{printed}```" in pages
 
 
 def test_every_declared_output_renders_and_then_holds_its_rendering(

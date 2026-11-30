@@ -6,7 +6,7 @@ out, and the `Batch` of games each fetched file holds, which `scotch index
 games` merges into one index.
 """
 
-from chess              import Move
+from chess              import Move, STARTING_FEN
 from collections.abc    import Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses        import dataclass, field
@@ -40,12 +40,12 @@ from scotch.index.schemas   import (
     GAMES,
     LEFT,
     Match,
+    REASONS,
     RESULTS,
     ROWS,
     RUNS,
     Reply,
-    Span,
-    counted
+    Span
 )
 from scotch.sources.schemas import Source
 from scotch.sources.writers import replaced
@@ -79,9 +79,10 @@ class PositionIndex:
                         blank line or the result ending its moves.
         """
         fen, moves, fields = None, (), position.split()
+        reached            = STARTING_FEN
 
         if fields and "/" in fields[0]:
-            fen = " ".join(fields)
+            fen = reached = " ".join(fields)
 
             if len(fields) < 4:
                 raise ValueError(
@@ -91,6 +92,7 @@ class PositionIndex:
                 )
         elif line := next(Game.parse(position), None):
             fen, moves = line.tags.get("FEN"), [move.uci() for move in line.moves]
+            reached    = line.at(len(moves)).fen()
             problems   = (
                 *line.problems,
                 *(f"names no move: {word!r}" for word in readers.skipped(position)),
@@ -108,6 +110,7 @@ class PositionIndex:
 
         return Answer(
             ended   = Reply(outcomes=ended, san="end"),
+            fen     = reached,
             games   = self.listed(games),
             replies = [Reply(outcomes=outcomes, san=san) for san, outcomes in replies]
         )
@@ -590,13 +593,6 @@ class PositionIndex:
             ):
                 written.result()
 
-    def written(self, directory: Path) -> str:
-        """
-        Writes the count of games the index holds beside `directory`, as
-        `scotch index games` prints it once it writes the index there.
-        """
-        return f"Indexed {counted(self.positions.games)} into {directory}"
-
 
 @dataclass(frozen=True, kw_only=True)
 class Batch:
@@ -622,36 +618,36 @@ class Batch:
         """
         Counts the games the file holds rated below the floor.
         """
+        return self.left("below")
+
+    @property
+    def games(self) -> int:
+        """
+        Counts the games the file holds, those laid out as rows and those
+        left out.
+        """
+        return self.held + self.left(*REASONS.categories)
+
+    @property
+    def held(self) -> int:
+        """
+        Counts the games the file holds that the batch lays out as rows.
+        """
         return (
-            self.omitted.lazy()
-                .select((col("reason") == "below").sum())
+            self.rows.lazy()
+                .select(col("dated").len())
                 .collect()
                 .item()
         )
 
     @property
-    def summary(self) -> str:
+    def unread(self) -> int:
         """
-        Writes the count of games read from the file beside the count left
-        below its floor where it has one, then one line for each problem of
-        a game left out naming its place in the file and its players.
+        Counts the games the file holds that the reader recorded a problem
+        for or whose `Variant` tag names a variant other than standard
+        chess.
         """
-        count = counted(
-            sum(
-                (
-                    frame.lazy()
-                         .select(col("dated").len())
-                         .collect()
-                         .item()
-                )
-                for frame in (self.omitted, self.rows)
-            )
-        )
-        floor = f", {self.below:,} left below {self.floor}" if self.floor else ""
-
-        return "\n".join(
-            (f"Read {count} from {self.source.address}{floor}", *self.notes)
-        )
+        return self.left("unread", "variant")
 
     @classmethod
     def cached(
@@ -698,6 +694,17 @@ class Batch:
         address = sha256(str(source.address).encode()).hexdigest()
 
         return folder / f"{address}-{digest}-{floor}"
+
+    def left(self, *reasons: str) -> int:
+        """
+        Counts the games the file holds left out for any of `reasons`.
+        """
+        return (
+            self.omitted.lazy()
+                .select(col("reason").is_in(reasons).sum())
+                .collect()
+                .item()
+        )
 
     @classmethod
     def read(cls, directory: Path, source: Source, floor: int = 0) -> Self:

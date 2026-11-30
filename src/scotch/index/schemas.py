@@ -5,7 +5,6 @@ Holds the records a command reads a match or a position through:
 - `Match`, what a `PositionIndex` finds for a submitted game
 - `Export`, what `scotch match game --json` writes for the Viewer
 - `Answer`, what `scotch show position` prints for a position
-- `Pairing`, what `scotch match games` prints for one game of a file
 - `Holding`, what `scotch show store` prints for the store
 
 The Polars schemas sit beside them, meaning `GAMES`, the index's Parquet
@@ -123,44 +122,6 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     files than the ones the index was read from.
     """
 
-    @property
-    def summary(self) -> str:
-        """
-        Writes each file with its size and fetch date, the games and the
-        positions the index holds, whether the files have changed since
-        the index was built from them, and the command to run next, one to
-        a line.
-        """
-        current = self.held is not None and not self.stale
-
-        return "\n".join(
-            (
-                *(
-                    f"{name}  {download.summary if download else 'not fetched'}"
-                    for name, download in self.fetched
-                ),
-                *(
-                    (
-                        f"The index holds {counted(self.held[0])} and"
-                        f" {self.held[1]:,} positions",
-                        "The index was built from the files as fetched"
-                        if current
-                        else "The files have changed since the index was built"
-                        " from them"
-                    )
-                    if self.held
-                    else (
-                        f"No index in this layout has been built under {self.folder}",
-                    )
-                ),
-                "Next: scotch fetch games"
-                if any(download is None for _, download in self.fetched)
-                else "Next: scotch match game <pgn>"
-                if current
-                else "Next: scotch index games"
-            )
-        )
-
 
 class Reply(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
@@ -184,19 +145,6 @@ class Reply(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         Counts the games playing the move.
         """
         return sum(self.outcomes)
-
-    @property
-    def line(self) -> str:
-        """
-        Writes the move, how many games played it, and how those games
-        ended.
-        """
-        ended = "  ".join(
-            f"{result} {count:,}"
-            for result, count in zip(RESULTS, self.outcomes, strict=True)
-        )
-
-        return f"{self.san:<8}{self.games:>9,}  {ended}"
 
 
 class Side(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -276,6 +224,12 @@ class Answer(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     The games ending at the position, under the name `end`.
     """
 
+    fen: str
+    """
+    The position the games are counted from, in Forsyth–Edwards Notation
+    (FEN).
+    """
+
     games: tuple[Game, ...]
     """
     The newest games reaching the position, the newest first.
@@ -285,25 +239,6 @@ class Answer(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     """
     Each move the games played from the position, the most played first.
     """
-
-    @property
-    def summary(self) -> str:
-        """
-        Writes the count of games reaching the position, each move with how
-        those games ended, and then the newest games, one to a line.
-        """
-        count = sum(reply.games for reply in (*self.replies, self.ended))
-
-        return "\n".join(
-            (
-                f"{count:,} stored {'game reaches' if count == 1 else 'games reach'}"
-                " this position",
-                *(reply.line for reply in self.replies),
-                *([self.ended.line] if self.ended.games else []),
-                *(["Newest first:"] if self.games else []),
-                *(game.title for game in self.games)
-            )
-        )
 
 
 class Match(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -342,16 +277,6 @@ class Match(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         return self.submitted.at(self.span.submitted[-1]).fen()
 
     @property
-    def line(self) -> str:
-        """
-        Writes the stored game's title beside the positions the run holds,
-        on one line.
-        """
-        count = self.span.length
-
-        return f"{self.game.title}, {count} {'position' if count == 1 else 'positions'}"
-
-    @property
     def parting(self) -> str | None:
         """
         Writes the move the stored game played from the last position the
@@ -385,45 +310,6 @@ class Match(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                     self.game.tags["Result"]
                     if plies is None or ply + plies >= len(self.game.moves)
                     else None
-                )
-            )
-        )
-
-    def report(self, plies: int | None = None) -> str:
-        """
-        Writes the stored game's title, the plies the two games share, the
-        position where they part with the move each played from it, the
-        stored game's moves from there, at most `plies` of them, and the
-        count of other stored games sharing a run as long, one to a line.
-        """
-        span  = self.span
-        count = self.ties
-
-        return "\n".join(
-            (
-                self.game.title,
-                (
-                    f"Shares {span.length} positions, plies {span.submitted[0]} to"
-                    f" {span.submitted[-1]} of the submitted game and plies"
-                    f" {span.stored[0]} to {span.stored[-1]} of the stored game"
-                )
-                if span.length > 1
-                else (
-                    f"Shares 1 position, ply {span.submitted[0]} of the submitted"
-                    f" game and ply {span.stored[0]} of the stored game"
-                ),
-                f"Parts at {self.before}, where "
-                + " and ".join(
-                    f"the {name} game {f'played {move}' if move else 'ends'}"
-                    for name, move in (
-                        ("submitted", self.played),
-                        ("stored", self.parting)
-                    )
-                ),
-                f"Continues {self.continuation(plies)}",
-                (
-                    f"{count:,} other stored"
-                    f" {'game shares' if count == 1 else 'games share'} a run as long"
                 )
             )
         )
@@ -489,55 +375,3 @@ class Export(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             submitted = Side.from_game(submitted),
             ties      = match.ties
         )
-
-
-class Pairing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    One game of a file beside the stored game closest to it, as `scotch
-    match games` prints it.
-    """
-
-    file: str
-    """
-    The name of the file the game was read from.
-    """
-
-    match: Match | None
-    """
-    The match the index finds for the game, or `None` where the game carries
-    a problem or no stored game shares a position with it.
-    """
-
-    place: PositiveInt
-    """
-    The game's place in the file, counting from 1.
-    """
-
-    submitted: Game
-    """
-    The game.
-    """
-
-    @property
-    def line(self) -> str:
-        """
-        Writes the game as `<file>:<n>` beside its problems, the stored game
-        closest to it, or a sentence saying no stored game shares a position
-        with it.
-        """
-        return f"{self.file}:{self.place}  " + (
-            ", ".join(self.submitted.problems)
-            or (
-                self.match.line
-                if self.match
-                else "No stored game shares a position with this game"
-            )
-        )
-
-
-def counted(count: int) -> str:
-    """
-    Writes `count` with its thousands separated, followed by game or games
-    to agree with it.
-    """
-    return f"{count:,} {'game' if count == 1 else 'games'}"

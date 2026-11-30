@@ -52,11 +52,26 @@ scotch match game docs/public/games/demo.pgn
 ```
 
 ```text
-players/Kasparov.zip:193  Kasparov, Gary vs. Sosonko, Gennadi, Tilburg, 1981.??.??
-Shares 43 positions, plies 0 to 42 of the submitted game and plies 0 to 42 of the stored game
-Parts at r1b2k1r/p3q3/1p1N1p1p/2Ppn3/6pP/2QBP1B1/P3KPP1/3R4 w - - 0 22, where the submitted game played 22. c6 and the stored game played 22. Bc2
-Continues 22. Bc2 Ba6+ 23. Ke1 Bc4 24. Nxc4 dxc4 25. Rd6 Re8 26. Bxe5 fxe5 27. Qxc4 Qf7 28. Qe4 g3 29. fxg3 1-0
-0 other stored games share a run as long
+   stored players/Kasparov.zip:193
+          Kasparov, Gary vs. Sosonko, Gennadi
+          Tilburg 1981
+
+   shares 43 positions, plies 0–42 and 0–42
+
+    parts 8 ♜ · ♝ ·   ♚   ♜
+          7 ♟︎   ·   ♛   ·
+          6   ♟︎   ♘   ♟︎   ♟︎
+          5 ·   ♙ ♟︎ ♞   ·       22. c6   submitted
+          4   ·   ·   · ♟︎ ♙     22. Bc2  stored
+          3 ·   ♕ ♗ ♙   ♗
+          2 ♙ ·   · ♔ ♙ ♙ ·
+          1 ·   · ♖ ·   ·
+            a b c d e f g h
+
+continues 22. Bc2 Ba6+ 23. Ke1 Bc4 24. Nxc4 dxc4 25. Rd6 Re8 26. Bxe5 fxe5 27.
+          Qxc4 Qf7 28. Qe4 g3 29. fxg3 1-0
+
+     ties 0 other stored games share all 43
 ```
 <!-- /example -->
 
