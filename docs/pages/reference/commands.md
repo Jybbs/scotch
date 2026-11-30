@@ -127,7 +127,7 @@ openings/QGDOther34.zip:13675  Sargissian,G vs. Dizdar,G, ADCF Masters, 2003.08.
 
 Matches every game of a PGN file against the index of stored games.
 
-Prints one line per game, naming it as `<file>:<n>` beside the stored game closest to it as `scotch match game` ranks them, or saying no stored game shares a position with it. Where reading a game recorded an error, or its `Variant` tag names a variant other than standard chess, its line holds the problem in place of a match, and the rest of the report still prints.
+Prints each game as `<file>:<n>` beside its players, a row of dots standing for the positions it reaches beside how many of them it shares with the stored game closest to it as `scotch match game` ranks them, and that stored game, or a line saying no stored game shares a position with it. Where reading a game recorded an error, or its `Variant` tag names a variant other than standard chess, the line holds the problem in place of a match, and the rest of the report still prints.
 
 Warns where the files changed since the index was built, and exits nonzero naming the problem where the file cannot be read or holds no game, where no index has been built, or where the one built holds another layout.
 

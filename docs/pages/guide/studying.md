@@ -43,7 +43,7 @@ openings/QGDOther34.zip:13675  Sargissian,G vs. Dizdar,G, ADCF Masters, 2003.08.
 
 ## Every Game of a File
 
-`scotch match games` matches every game a file holds and prints one line per game, naming it by its place in the file beside the stored game closest to it, so a file of your games shows which of them share the longest run with a stored game. A game the reader recorded an error for, or whose `Variant` tag names a variant other than standard chess, prints its problem on its line in place of a match, and the lines after it still print:
+`scotch match games` matches every game a file holds and prints each game by its place in the file beside its players, a row of dots standing for its positions beside how many of them the stored game closest to it shares, and that stored game, so a file of your games shows which of them share the longest run with a stored game. A game the reader recorded an error for, or whose `Variant` tag names a variant other than standard chess, prints its problem in place of a match, and the games after it still print:
 
 <!-- run-match-games -->
 ```bash
