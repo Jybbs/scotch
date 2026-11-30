@@ -1,0 +1,14 @@
+
+section        files     read      below floor     repeats     unread    indexed
+────────────────────────────────────────────────────────────────────────────────
+Players            2        4                –           1          1          2
+                                                                                
+all                2        4                –           1          1          2
+
+Indexed into <index>
+
+Left out 1 games whose moves the reader cannot play
+
+game                              players                  move   illegal       
+────────────────────────────────────────────────────────────────────────────────
+players/B.pgn:2                   B vs. ?                    2.   Qxf7          

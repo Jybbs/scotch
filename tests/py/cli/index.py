@@ -4,16 +4,30 @@ under the data directory, read across a pool of processes, and the problem
 it names where it exits nonzero.
 """
 
-from collections.abc import Callable
-from common.app      import invoke
-from common.sources  import FULL, fill, zipped
-from pathlib         import Path
-from pytest          import CaptureFixture, MonkeyPatch, raises
-from re              import escape
+from collections.abc  import Callable
+from common.app       import invoke
+from common.sources   import FULL, fill, zipped
+from pathlib          import Path
+from pytest           import CaptureFixture, MonkeyPatch, raises
+from re               import DOTALL, escape, sub
+from syrupy.assertion import SnapshotAssertion
 
 from scotch.cli.index       import code
 from scotch.index.tables    import PositionIndex
 from scotch.sources.schemas import Manifest, Source, Sources
+
+
+def named(printed: str) -> str:
+    """
+    Writes `printed` with the index folder it names, which the console folds
+    across lines at its width, as `<index>`.
+    """
+    return sub(
+        r"Indexed into .*?index\n(?=\n|\Z)",
+        "Indexed into <index>\n",
+        printed,
+        flags = DOTALL
+    )
 
 
 def test_a_build_after_one_cut_off_clears_what_it_left_beside_the_index(
@@ -185,7 +199,8 @@ def test_a_declared_file_not_yet_fetched_is_left_out_of_the_build(
     capsys   : CaptureFixture[str],
     data     : Path,
     declared : Callable[..., tuple[Source, ...]],
-    fetched  : Callable[..., tuple[Source, ...]]
+    fetched  : Callable[..., tuple[Source, ...]],
+    snapshot : SnapshotAssertion
 ):
     """
     Asserts that a build reads only the declared files the manifest records,
@@ -195,10 +210,7 @@ def test_a_declared_file_not_yet_fetched_is_left_out_of_the_build(
     declared("players/A.pgn", "players/B.pgn")
 
     assert invoke("index", "games") == 0
-    assert capsys.readouterr().out.splitlines() == [
-        "Read 1 game from https://example.com/players/A.pgn",
-        f"Indexed 1 game into {data / 'index'}"
-    ]
+    assert named(capsys.readouterr().out) == snapshot
 
 
 def test_a_file_changed_on_disk_since_its_fetch_exits_naming_it(
@@ -264,7 +276,8 @@ def test_an_index_build_leaves_out_a_game_below_its_section_s_floor(
     capsys      : CaptureFixture[str],
     data        : Path,
     fetched     : Callable[..., tuple[Source, ...]],
-    monkeypatch : MonkeyPatch
+    monkeypatch : MonkeyPatch,
+    snapshot    : SnapshotAssertion
 ):
     """
     Asserts that a build reads the floor `sources.toml` sets for a file's
@@ -284,21 +297,19 @@ def test_an_index_build_leaves_out_a_game_below_its_section_s_floor(
     )
 
     assert invoke("index", "games") == 0
-    assert capsys.readouterr().out.splitlines() == [
-        "Read 2 games from https://example.com/players/A.pgn, 1 left below 2500",
-        f"Indexed 1 game into {data / 'index'}"
-    ]
+    assert named(capsys.readouterr().out) == snapshot
 
 
 def test_an_index_build_reports_each_file_and_each_game_left_out(
-    capsys  : CaptureFixture[str],
-    data    : Path,
-    fetched : Callable[..., tuple[Source, ...]]
+    capsys   : CaptureFixture[str],
+    data     : Path,
+    fetched  : Callable[..., tuple[Source, ...]],
+    snapshot : SnapshotAssertion
 ):
     """
     Asserts that a build reads every fetched file in the order declared and
-    prints, for each, the games read and a line per problem of a game left
-    out naming its file, its place, and its players, then the games indexed.
+    prints, for each section, the games read and left out, then a line per
+    problem of a game left out naming its file, its place, and its players.
     A game the second file repeats is indexed once, under the first, and
     the index is written beside a copy of the manifest the files were read
     under.
@@ -314,13 +325,7 @@ def test_an_index_build_reports_each_file_and_each_game_left_out(
     )
 
     assert invoke("index", "games") == 0
-    assert capsys.readouterr().out.splitlines() == [
-        "Read 1 game from https://example.com/players/A.zip",
-        "Read 3 games from https://example.com/players/B.pgn",
-        "Left out game 2 of https://example.com/players/B.pgn, B vs. ?: illegal san:"
-        " 'Qxf7' in rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
-        f"Indexed 2 games into {data / 'index'}"
-    ]
+    assert named(capsys.readouterr().out) == snapshot
 
     index = PositionIndex.read(data / "index")
 
