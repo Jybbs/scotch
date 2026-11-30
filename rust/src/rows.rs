@@ -2,11 +2,12 @@
 //! index keeps, so a file's games reach Python as columns rather than as
 //! one record each.
 
-use std::{io, mem};
+use std::mem;
 
+use blake2::{Blake2b, Digest, digest::consts::U8};
 use rayon::prelude::*;
 
-use crate::{STANDARD, encoded, positions::rating, positions::standing, problems, read_at};
+use crate::{STANDARD, positions::rating, positions::standing, problems, read_encoded};
 
 /// The most digits python-chess's `int` converts, per
 /// `sys.get_int_max_str_digits`.
@@ -47,12 +48,17 @@ pub struct Kept {
     pub dated: Vec<u32>,
     /// The `FEN` tag.
     pub fen: Vec<Option<String>>,
+    /// The 64-bit hash `key` sets of the game's fields.
+    pub key: Vec<u64>,
     /// The mainline as `encoded` writes it.
     pub moves: Vec<Vec<u8>>,
     /// The count of the mainline's plies.
     pub plies: Vec<u32>,
     /// The place of the game, counting from the first the caller names.
     pub place: Vec<u32>,
+    /// The key of each position the mainline reaches, each as 8 bytes in
+    /// little-endian order, the first being the position it starts from.
+    pub positions: Vec<Vec<u8>>,
     /// The higher of the two ratings, or 0 for none.
     pub rating: Vec<u32>,
     /// The `Result` tag.
@@ -140,10 +146,12 @@ impl Rows {
 
         kept.dated.extend(other.dated);
         kept.fen.extend(other.fen);
+        kept.key.extend(other.key);
         kept.moves.extend(other.moves);
         kept.place
             .extend(other.place.into_iter().map(|place| place + at));
         kept.plies.extend(other.plies);
+        kept.positions.extend(other.positions);
         kept.rating.extend(other.rating);
         kept.result.extend(other.result);
         kept.roster.extend(other.roster);
@@ -156,22 +164,42 @@ impl Rows {
     }
 }
 
+/// Hashes the `Variant` tag, the values of the Seven Tag Roster, the `FEN`
+/// tag, and the mainline `moves`, each led by its length as 4 little-endian
+/// bytes and an absent tag as one zero byte, with `BLAKE2b` into 64 bits, read as
+/// a little-endian number.
+fn keyed(variant: Option<&str>, roster: &[String], fen: Option<&str>, moves: &[u8]) -> u64 {
+    let mut hash = Blake2b::<U8>::new();
+    let mut part = |data: Option<&[u8]>| {
+        let data = data.unwrap_or(&[0]);
+
+        hash.update(u32::try_from(data.len()).unwrap_or(u32::MAX).to_le_bytes());
+        hash.update(data);
+    };
+
+    part(variant.map(str::as_bytes));
+    for value in roster {
+        part(Some(value.as_bytes()));
+    }
+    part(fen.map(str::as_bytes));
+    part(Some(moves));
+
+    u64::from_le_bytes(hash.finalize().into())
+}
+
 /// Lays out the games `text` carries, numbering the first `first`, reading
 /// the text in parts across the threads rayon holds. A part opens on a line
 /// holding an `[Event` tag, and a part the reader's own run from the one
 /// before does not reach is read again from where that run ends, so the
 /// games are those a single run over the text reads.
-///
-/// # Errors
-///
-/// Returns the error the bit writer raises.
-pub fn rows(text: &str, floor: u16, first: u32) -> io::Result<Rows> {
+#[must_use]
+pub fn rows(text: &str, floor: u16, first: u32) -> Rows {
     split(text, floor, first, rayon::current_num_threads() * 4, LEAST)
 }
 
 /// Lays out `text` as `rows` does, in at most `parts` parts of at least
 /// `least` bytes.
-fn split(text: &str, floor: u16, first: u32, parts: usize, least: usize) -> io::Result<Rows> {
+fn split(text: &str, floor: u16, first: u32, parts: usize, least: usize) -> Rows {
     let starts = starts(text, parts, least);
     let ends = starts
         .iter()
@@ -183,7 +211,7 @@ fn split(text: &str, floor: u16, first: u32, parts: usize, least: usize) -> io::
         .par_iter()
         .zip(&ends)
         .map(|(&from, &to)| chunk(text, from, to, floor))
-        .collect::<io::Result<Vec<_>>>()?;
+        .collect::<Vec<_>>();
     let mut rows = Rows::default();
     let mut reached = 0;
 
@@ -191,14 +219,14 @@ fn split(text: &str, floor: u16, first: u32, parts: usize, least: usize) -> io::
         let (part, end) = if from == reached {
             part
         } else {
-            chunk(text, reached, to, floor)?
+            chunk(text, reached, to, floor)
         };
 
         reached = end.max(reached);
         rows.append(part, first);
     }
 
-    Ok(rows)
+    rows
 }
 
 /// Lists the byte each part of `text` opens at, the first at 0 and each
@@ -225,12 +253,12 @@ fn starts(text: &str, parts: usize, least: usize) -> Vec<usize> {
 
 /// Lays out the games whose lines open in `text` from the byte `from` up to
 /// the byte `to`, numbering them from 0, beside the byte the reader stops at.
-fn chunk(text: &str, from: usize, to: usize, floor: u16) -> io::Result<(Rows, usize)> {
+fn chunk(text: &str, from: usize, to: usize, floor: u16) -> (Rows, usize) {
     let mut rows = Rows::default();
     let mut at = from;
 
     while at < to {
-        let Some((mut game, next)) = read_at(text, at) else {
+        let Some((mut game, next)) = read_encoded(text, at) else {
             break;
         };
 
@@ -310,26 +338,33 @@ fn chunk(text: &str, from: usize, to: usize, floor: u16) -> io::Result<(Rows, us
             kept.tag_values.push(value.clone());
         }
 
-        kept.dated.push(left.dated);
-        kept.moves.push(encoded(
-            fen.as_deref(),
+        let roster = kept.roster.last().map_or(&[][..], Vec::as_slice);
+
+        kept.key.push(keyed(
             variant.as_deref(),
-            mem::take(&mut game.moves),
-        )?);
+            roster,
+            fen.as_deref(),
+            &game.encoded,
+        ));
+        kept.dated.push(left.dated);
         kept.plies
             .push(u32::try_from(game.keys.len().saturating_sub(1)).unwrap_or(u32::MAX));
+        kept.positions
+            .push(game.keys.iter().flat_map(|key| key.to_le_bytes()).collect());
+        kept.moves.push(mem::take(&mut game.encoded));
         kept.place.push(place);
         kept.rating.push(rated);
         kept.fen.push(fen);
         kept.variant.push(variant);
     }
 
-    Ok((rows, at))
+    (rows, at)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::encoded;
 
     #[test]
     fn parts_read_the_games_a_single_run_reads() {
@@ -344,12 +379,66 @@ mod tests {
             })
             .collect::<Vec<_>>()
             .concat();
-        let whole = split(&text, 2400, 3, 1, usize::MAX).unwrap();
+        let whole = split(&text, 2400, 3, 1, usize::MAX);
 
         assert_eq!(whole.games, 40);
 
         for (parts, least) in [(4, 10), (13, 1), (40, 200)] {
-            assert_eq!(split(&text, 2400, 3, parts, least).unwrap(), whole);
+            assert_eq!(split(&text, 2400, 3, parts, least), whole);
+        }
+    }
+
+    #[test]
+    fn a_key_hashes_its_fields_as_the_python_digest_does() {
+        let roster =
+            ["Event", "Site", "2000.01.01", "1", "White", "Black", "1-0"].map(str::to_owned);
+
+        assert_eq!(
+            keyed(Some("Standard"), &roster, None, &[1, 2]),
+            11_493_572_174_049_232_594
+        );
+        assert_eq!(
+            keyed(
+                None,
+                &["a", "b", "c", "d", "e", "f", "g"].map(str::to_owned),
+                Some("8/8/8/8/8/8/8/K6k w - - 0 1"),
+                &[]
+            ),
+            17_354_312_212_475_325_075
+        );
+    }
+
+    #[test]
+    fn a_game_is_written_and_keyed_in_the_one_pass_that_reads_it() {
+        let text = "[Event \"A\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *\n\n\
+            [Event \"B\"]\n[Variant \"Chess960\"]\n[FEN \"bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w HFhf - 0 1\"]\n\n\
+            1. g3 g6 2. O-O O-O *\n\n\
+            [Event \"C\"]\n[FEN \"8/8/8/8/8/8/8/K6k w - - 0 1\"]\n\n1. Kb1 --  2. Ka1 *\n";
+        let rows = rows(text, 0, 1);
+        let games = crate::read(text);
+
+        assert_eq!((rows.kept.moves.len(), rows.variant.len()), (2, 1));
+
+        for (at, &place) in rows.kept.place.iter().enumerate() {
+            let game = &games[place as usize - 1];
+            let tag = |name: &str| {
+                game.tags
+                    .iter()
+                    .find(|(held, _)| held == name)
+                    .map(|(_, value)| value.as_str())
+            };
+
+            assert_eq!(
+                rows.kept.moves[at],
+                encoded(tag("FEN"), tag("Variant"), game.moves.clone()).unwrap()
+            );
+            assert_eq!(
+                rows.kept.positions[at],
+                game.keys
+                    .iter()
+                    .flat_map(|key| key.to_le_bytes())
+                    .collect::<Vec<u8>>()
+            );
         }
     }
 
@@ -373,8 +462,7 @@ mod tests {
             "[WhiteElo \"2400\"]\n\n1. e4 e5 *\n\n[WhiteElo \"2600\"]\n\n1. d4 *\n",
             2500,
             5,
-        )
-        .unwrap();
+        );
 
         assert_eq!(rows.games, 2);
         assert_eq!(rows.below.len(), 1);
@@ -385,7 +473,7 @@ mod tests {
 
     #[test]
     fn a_game_with_a_problem_is_left_out_with_its_players_and_each_problem() {
-        let rows = rows("[White \"A\"]\n[Black \"B\"]\n\n1. e4 e5 2. Ke5 *\n", 0, 1).unwrap();
+        let rows = rows("[White \"A\"]\n[Black \"B\"]\n\n1. e4 e5 2. Ke5 *\n", 0, 1);
 
         assert_eq!(rows.kept.place.len(), 0);
         assert_eq!(rows.unread.len(), 1);
@@ -395,7 +483,7 @@ mod tests {
 
     #[test]
     fn a_game_naming_another_variant_is_left_out_as_a_variant() {
-        let rows = rows("[Variant \"Atomic\"]\n\n1. e4 *\n", 0, 1).unwrap();
+        let rows = rows("[Variant \"Atomic\"]\n\n1. e4 *\n", 0, 1);
 
         assert_eq!(rows.variant.len(), 1);
         assert_eq!(rows.notes[0].problems, ["unsupported variant: Atomic"]);

@@ -12,7 +12,8 @@ use core::convert::identity;
 use shakmaty::uci::UciMove;
 
 use crate::{
-    boards::Board,
+    boards::{Board, Turn},
+    codes::Writer,
     lines::{Lines, is_blank, is_space},
     sans::{self, Reading},
     tags::{Rules, Tags},
@@ -45,17 +46,19 @@ pub struct Game {
     /// closes, a `(` the text never closes or that opens before any move, and
     /// a `)` with no `(` open.
     pub skipped: Vec<String>,
+    /// The mainline as `encoded` writes it, which only `read_encoded` fills.
+    pub encoded: Vec<u8>,
 }
 
 /// Reads every game `text` carries, in the order it holds them.
 #[must_use]
 pub fn read(text: &str) -> Vec<Game> {
     let mut lines = Lines::new(text);
-    let first = next(&mut lines, true);
+    let first = next(&mut lines, true, false);
 
     first
         .into_iter()
-        .chain(std::iter::from_fn(|| next(&mut lines, false)))
+        .chain(std::iter::from_fn(|| next(&mut lines, false, false)))
         .collect()
 }
 
@@ -64,8 +67,21 @@ pub fn read(text: &str) -> Vec<Game> {
 /// one, so a caller holding the text reads its games one at a time.
 #[must_use]
 pub fn read_at(text: &str, at: usize) -> Option<(Game, usize)> {
+    read_from(text, at, false)
+}
+
+/// Reads the game `read_at` reads, writing its mainline as `encoded` writes
+/// it in the same pass that keys its positions.
+#[must_use]
+pub fn read_encoded(text: &str, at: usize) -> Option<(Game, usize)> {
+    read_from(text, at, true)
+}
+
+/// Reads the game whose lines open at `at`, writing its mainline where
+/// `encode` holds.
+fn read_from(text: &str, at: usize, encode: bool) -> Option<(Game, usize)> {
     let mut lines = Lines::new(&text[at..]);
-    let game = next(&mut lines, at == 0)?;
+    let game = next(&mut lines, at == 0, encode)?;
 
     Some((game, text.len() - lines.remaining()))
 }
@@ -83,7 +99,7 @@ pub fn trails(text: &str, at: usize) -> bool {
 /// line before it passed over, and that blank lines after the tags lead to
 /// the game's movetext unless a line opening on `[` follows them, which opens
 /// the next game and leaves this one with no movetext.
-fn next(lines: &mut Lines<'_>, first: bool) -> Option<Game> {
+fn next(lines: &mut Lines<'_>, first: bool, encode: bool) -> Option<Game> {
     let mut line = lines.next_line().trim_start_matches('\u{feff}');
 
     while passed_over(line) || !(first || line.is_empty() || line.starts_with('[')) {
@@ -169,8 +185,14 @@ fn next(lines: &mut Lines<'_>, first: bool) -> Option<Game> {
         depth: 0,
         moved: false,
         failed: false,
+        writer: encode.then(Writer::default),
     };
     reader.movetext(lines, line);
+    reader.game.encoded = reader
+        .writer
+        .take()
+        .and_then(|writer| writer.finish().ok())
+        .unwrap_or_default();
 
     if reader.depth > 0 && reader.game.errors.is_empty() {
         reader.game.skipped.push("(".to_owned());
@@ -245,6 +267,9 @@ struct Mainline {
     /// Whether a move python-chess cannot read has been met, past which a
     /// result ends the game wherever it stands.
     failed: bool,
+    /// The bits of the mainline, written as each move is played, where the
+    /// caller asks for them.
+    writer: Option<Writer>,
 }
 
 impl Mainline {
@@ -347,13 +372,31 @@ impl Mainline {
 
         let played = match sans::read(board, token) {
             Ok(Reading::Move(m, uci)) => {
+                let written = self
+                    .writer
+                    .as_mut()
+                    .map_or(Ok(()), |writer| writer.play(board, Turn::Move(m)));
+
                 board.play(m);
-                Ok(uci.to_string())
+                written
+                    .map(|()| uci.to_string())
+                    .map_err(|error| error.to_string())
             }
-            Ok(Reading::Null) if board.pass() => Ok(UciMove::Null.to_string()),
-            Ok(Reading::Null) => Err(board
-                .fen()
-                .map_or_else(identity, |fen| format!("illegal san: '{token}' in {fen}"))),
+            Ok(Reading::Null) => {
+                let before = self.writer.is_some().then(|| board.clone());
+
+                if board.pass() {
+                    before
+                        .zip(self.writer.as_mut())
+                        .map_or(Ok(()), |(before, writer)| writer.play(&before, Turn::Null))
+                        .map(|()| UciMove::Null.to_string())
+                        .map_err(|error| error.to_string())
+                } else {
+                    Err(board
+                        .fen()
+                        .map_or_else(identity, |fen| format!("illegal san: '{token}' in {fen}")))
+                }
+            }
             Err(error) => Err(error),
         };
 

@@ -21,6 +21,7 @@ from polars          import (
     UInt8,
     col,
     concat,
+    from_arrow,
     lit,
     read_parquet_schema,
     scan_parquet,
@@ -28,6 +29,7 @@ from polars          import (
 )
 from polars.exceptions import ComputeError, SchemaError
 from shutil            import rmtree
+from struct            import pack
 from typing            import Any, Self
 from zlib              import compress
 
@@ -237,47 +239,6 @@ class PositionIndex:
             game.tags.get("Variant")
         )
 
-    @staticmethod
-    def laid(address: str, part: Any) -> DataFrame:
-        """
-        Lays out the games `readers.rows` read with no problem, as `part`,
-        one row each under the columns `ROWS` declares, the file they came
-        from named `address`.
-        """
-        tags = [[] for _ in part.place]
-
-        for row, name, value in zip(*part.tags):
-            tags[row].append({"name": name, "value": value})
-
-        return DataFrame(
-            {
-                "dated"    : part.dated,
-                "errors"   : [[] for _ in part.place],
-                "fen"      : part.fen,
-                "key"      : list(
-                    map(
-                        PositionIndex.digested,
-                        part.fen,
-                        part.moves,
-                        part.roster,
-                        part.variant_tag
-                    )
-                ),
-                "moves"    : part.moves,
-                "origin"   : [
-                    {"address": address, "place": place} for place in part.place
-                ],
-                "plies"    : part.plies,
-                "rating"   : part.rating,
-                "result"   : part.result,
-                "roster"   : part.roster,
-                "standing" : part.standing,
-                "tags"     : tags,
-                "variant"  : part.variant_tag
-            },
-            schema = ROWS
-        )
-
     def listed(self, numbers: Iterable[int]) -> list[Game]:
         """
         Reads back the stored game at each of `numbers`, in that order,
@@ -395,7 +356,6 @@ class PositionIndex:
                     column.to_list()
                     for column in frame.select(
                         "moves",
-                        "plies",
                         "fen",
                         "variant",
                         "standing",
@@ -405,7 +365,8 @@ class PositionIndex:
                             range(len(RESULTS)),
                             default      = len(RESULTS) - 1,
                             return_dtype = UInt8
-                        )
+                        ),
+                        "positions"
                     )
                 )
             )
@@ -543,23 +504,24 @@ class PositionIndex:
         return DataFrame(
             [
                 {
-                    "dated"    : game.dated,
-                    "errors"   : game.errors,
-                    "fen"      : game.tags.get("FEN"),
-                    "key"      : PositionIndex.keyed(game),
-                    "moves"    : game.encoded,
-                    "rating"   : game.rating,
-                    "origin"   : game.origin.model_dump() if game.origin else None,
-                    "plies"    : max(len(game.keys) - 1, 0),
-                    "result"   : game.tags["Result"],
-                    "roster"   : game.roster,
-                    "standing" : game.standing,
-                    "tags"     : [
+                    "dated"     : game.dated,
+                    "errors"    : game.errors,
+                    "fen"       : game.tags.get("FEN"),
+                    "key"       : PositionIndex.keyed(game),
+                    "moves"     : game.encoded,
+                    "rating"    : game.rating,
+                    "origin"    : game.origin.model_dump() if game.origin else None,
+                    "plies"     : max(len(game.keys) - 1, 0),
+                    "positions" : pack(f"<{len(game.keys)}Q", *game.keys),
+                    "result"    : game.tags["Result"],
+                    "roster"    : game.roster,
+                    "standing"  : game.standing,
+                    "tags"      : [
                         {"name": name, "value": value}
                         for name, value in game.tags.items()
                         if name != "Result"
                     ],
-                    "variant"  : game.tags.get("Variant")
+                    "variant"   : game.tags.get("Variant")
                 }
                 for game in games
             ],
@@ -748,7 +710,7 @@ class Batch:
         first = 1
 
         for text in source.texts(directory):
-            part   = readers.rows(text, floor, first)
+            part   = readers.rows(text, str(source.address), floor, first)
             first += part.games
             laid.append(part)
 
@@ -785,7 +747,7 @@ class Batch:
             rows = concat(
                 [
                     DataFrame(schema=ROWS),
-                    *(PositionIndex.laid(address, part) for part in laid)
+                    *(from_arrow(part.kept).struct.unnest().select(ROWS.names()) for part in laid)
                 ]
             ),
             source = source

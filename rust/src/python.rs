@@ -4,16 +4,21 @@
 
 use std::{
     io::{self, ErrorKind},
+    mem,
     path::PathBuf,
+    sync::Arc,
 };
 
+use arrow_array::{RecordBatch, StructArray};
+use arrow_schema::{DataType, Field};
 use itertools::{Itertools, izip};
 use pyo3::{
     exceptions::PyValueError,
     prelude::*,
     pybacked::{PyBackedBytes, PyBackedStr},
-    types::{PyBytes, PyString},
+    types::{PyBytes, PyCapsule, PyString, PyTuple},
 };
+use pyo3_arrow::{error::PyArrowResult, ffi::to_array_pycapsules};
 
 use crate::{Outcomes, Part, Sharing, Stored, Tally};
 
@@ -122,9 +127,9 @@ fn standing(white: Option<&str>, black: Option<&str>) -> u16 {
     crate::standing(white, black)
 }
 
-/// The games `rows` reads laid out as columns: each game left out as its
-/// place, its `Date`, and its rating, the games read with no problem as one
-/// entry per game in each column, and the problems of each game left out.
+/// The games `rows` reads laid out: each game left out as its place, its
+/// `Date`, and its rating, the problems of each game left out, and the games
+/// read with no problem as one Arrow record batch.
 #[pyclass(frozen, get_all)]
 struct Laid {
     /// The count of games the text carries.
@@ -137,47 +142,62 @@ struct Laid {
     variant: (Vec<u32>, Vec<u32>, Vec<u32>),
     /// The place, the players, and the problems of each game with one.
     notes: Vec<(u32, String, Vec<String>)>,
-    /// The places of the games read with no problem.
-    place: Vec<u32>,
-    /// Their `Date` tags as numbers.
-    dated: Vec<u32>,
-    /// Their `FEN` tags.
-    fen: Vec<Option<String>>,
-    /// Their mainlines as `encoded` writes them.
-    moves: Vec<Vec<u8>>,
-    /// Their counts of plies.
-    plies: Vec<u32>,
-    /// Their higher ratings.
-    rating: Vec<u32>,
-    /// Their `Result` tags.
-    result: Vec<String>,
-    /// Their Seven Tag Rosters.
-    roster: Vec<Vec<String>>,
-    /// Their ranks.
-    standing: Vec<u16>,
-    /// The game each other tag belongs to, by its index among these games,
-    /// beside the name and the value of the tag.
-    tags: (Vec<u32>, Vec<String>, Vec<String>),
-    /// Their `Variant` tags.
-    variant_tag: Vec<Option<String>>,
+    /// The games read with no problem, under the columns of `ROWS`.
+    kept: Py<Arrowed>,
 }
 
-/// Lays out the games the PGN text `text` carries as columns, reading them
-/// in parts across every thread without the interpreter's lock, numbering
-/// the first `first`, and leaving each game rated below `floor` with no
-/// moves read.
+/// A record batch Python reads through the Arrow `PyCapsule` interface.
+#[pyclass(frozen)]
+struct Arrowed(RecordBatch);
+
+#[pymethods]
+impl Arrowed {
+    /// Exports the batch as an Arrow schema and array capsule.
+    #[pyo3(signature = (requested_schema=None))]
+    fn __arrow_c_array__<'py>(
+        &self,
+        py: Python<'py>,
+        requested_schema: Option<Bound<'py, PyCapsule>>,
+    ) -> PyArrowResult<Bound<'py, PyTuple>> {
+        let field = Field::new(
+            "",
+            DataType::Struct(self.0.schema().fields().clone()),
+            false,
+        );
+
+        to_array_pycapsules(
+            py,
+            Arc::new(field),
+            &StructArray::from(self.0.clone()),
+            requested_schema,
+        )
+    }
+}
+
+/// Lays out the games the PGN text `text` carries, reading them in parts
+/// across every thread without the interpreter's lock, numbering the first
+/// `first`, naming their file `address`, and leaving each game rated below
+/// `floor` with no moves read.
 #[pyfunction]
-fn rows(py: Python<'_>, text: PyBackedStr, floor: u16, first: u32) -> PyResult<Laid> {
-    let rows = py
-        .detach(|| crate::rows(&text, floor, first))
-        .map_err(raised)?;
+fn rows(
+    py: Python<'_>,
+    text: PyBackedStr,
+    address: &str,
+    floor: u16,
+    first: u32,
+) -> PyResult<Laid> {
+    let (rows, batch) = py.detach(|| {
+        let mut rows = crate::rows(&text, floor, first);
+        let batch = crate::arrows::batch(mem::take(&mut rows.kept), address);
+
+        (rows, batch)
+    });
     let lefts = |lefts: Vec<crate::Left>| {
         lefts
             .into_iter()
             .map(|left| (left.place, left.dated, left.rating))
             .multiunzip()
     };
-    let kept = rows.kept;
 
     Ok(Laid {
         games: rows.games,
@@ -189,17 +209,7 @@ fn rows(py: Python<'_>, text: PyBackedStr, floor: u16, first: u32) -> PyResult<L
             .into_iter()
             .map(|note| (note.place, note.players, note.problems))
             .collect(),
-        place: kept.place,
-        dated: kept.dated,
-        fen: kept.fen,
-        moves: kept.moves,
-        plies: kept.plies,
-        rating: kept.rating,
-        result: kept.result,
-        roster: kept.roster,
-        standing: kept.standing,
-        tags: (kept.tag_rows, kept.tag_names, kept.tag_values),
-        variant_tag: kept.variant,
+        kept: Py::new(py, Arrowed(batch))?,
     })
 }
 
@@ -243,20 +253,21 @@ impl Held {
     #[staticmethod]
     fn build(
         moves: Vec<PyBackedBytes>,
-        plies: Vec<u16>,
         fens: Vec<Option<String>>,
         variants: Vec<Option<String>>,
         standings: Vec<u16>,
         dates: Vec<u32>,
         results: Vec<u8>,
+        keys: Vec<PyBackedBytes>,
     ) -> PyResult<Self> {
         let stored = izip!(
-            &moves, &plies, &fens, &variants, &standings, &dates, &results
+            &moves, &fens, &variants, &standings, &dates, &results, &keys
         )
         .map(
-            |(moves, &plies, fen, variant, &standing, &dated, &result)| Stored {
+            |(moves, fen, variant, &standing, &dated, &result, keys)| Stored {
+                keys: Some(keys),
                 moves,
-                plies,
+                plies: u16::try_from((keys.len() / 8).saturating_sub(1)).unwrap_or(u16::MAX),
                 fen: fen.as_deref(),
                 variant: variant.as_deref(),
                 standing,

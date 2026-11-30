@@ -58,6 +58,9 @@ ROWS  = Schema(
         "rating": UInt32,
         # The mainline as `Game.encoded` writes it
         "moves": Binary,
+        # The key of each position the mainline reaches, each as 8 little-endian
+        # bytes, the first being the position the game starts from
+        "positions": Binary,
         # The values of the Seven Tag Roster, as `Game.roster` reads them
         "roster": List(String),
         # The rank `Game.standing` gives the game
