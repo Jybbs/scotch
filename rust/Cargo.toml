@@ -9,11 +9,11 @@ publish      = false
 crate-type = ["cdylib", "rlib"]
 
 [features]
-python = ["dep:arrow-array", "dep:arrow-buffer", "dep:arrow-schema", "dep:pyo3", "dep:pyo3-arrow", "shakmaty/magics"]
+python = ["dep:arrow-array", "dep:arrow-buffer", "dep:arrow-schema", "dep:pyo3", "shakmaty/magics"]
 wasm   = ["dep:wasm-bindgen"]
 
 [dependencies]
-arrow-array      = { optional = true, version = "60.1.0" }
+arrow-array      = { features = ["ffi"], optional = true, version = "60.1.0" }
 arrow-buffer     = { optional = true, version = "60.1.0" }
 arrow-schema     = { optional = true, version = "60.1.0" }
 bitstream-io     = "4.10.0"
@@ -22,7 +22,6 @@ integer-encoding = "4.1.0"
 itertools        = "0.15.0"
 memmap2          = "0.9.12"
 pyo3             = { optional = true, version = "0.30.1" }
-pyo3-arrow       = { optional = true, version = "0.21.0" }
 rayon            = "1.12.0"
 shakmaty         = { default-features = false, features = ["std"], version = "0.30.2" }
 sucds            = "0.11.0"

@@ -6,11 +6,9 @@ use std::{
     io::{self, ErrorKind},
     mem,
     path::PathBuf,
-    sync::Arc,
 };
 
-use arrow_array::{RecordBatch, StructArray};
-use arrow_schema::{DataType, Field};
+use arrow_array::{Array, RecordBatch, StructArray, ffi::to_ffi};
 use itertools::{Itertools, izip};
 use pyo3::{
     exceptions::PyValueError,
@@ -18,7 +16,6 @@ use pyo3::{
     pybacked::{PyBackedBytes, PyBackedStr},
     types::{PyBytes, PyCapsule, PyString, PyTuple},
 };
-use pyo3_arrow::{error::PyArrowResult, ffi::to_array_pycapsules};
 
 use crate::{Outcomes, Part, Sharing, Stored, Tally};
 
@@ -152,24 +149,24 @@ struct Arrowed(RecordBatch);
 
 #[pymethods]
 impl Arrowed {
-    /// Exports the batch as an Arrow schema and array capsule.
+    /// Exports the batch as an Arrow schema capsule and an array capsule,
+    /// each owning its half of the C data interface until a consumer takes it.
     #[pyo3(signature = (requested_schema=None))]
     fn __arrow_c_array__<'py>(
         &self,
         py: Python<'py>,
         requested_schema: Option<Bound<'py, PyCapsule>>,
-    ) -> PyArrowResult<Bound<'py, PyTuple>> {
-        let field = Field::new(
-            "",
-            DataType::Struct(self.0.schema().fields().clone()),
-            false,
-        );
+    ) -> PyResult<Bound<'py, PyTuple>> {
+        let _ = requested_schema;
+        let (array, schema) = to_ffi(&StructArray::from(self.0.clone()).to_data())
+            .map_err(|error| PyValueError::new_err(error.to_string()))?;
 
-        to_array_pycapsules(
+        PyTuple::new(
             py,
-            Arc::new(field),
-            &StructArray::from(self.0.clone()),
-            requested_schema,
+            [
+                PyCapsule::new_with_value(py, schema, c"arrow_schema")?.into_any(),
+                PyCapsule::new_with_value(py, array, c"arrow_array")?.into_any(),
+            ],
         )
     }
 }
