@@ -11,7 +11,7 @@ from cyclopts.types    import PositiveInt
 from math              import ceil
 from polars.exceptions import SchemaError
 from re                import match
-from rich.box          import ROUNDED
+from rich.box          import HEAVY, ROUNDED
 from rich.console      import Console, ConsoleOptions, Group, RenderResult
 from rich.panel        import Panel
 from rich.table        import Table
@@ -34,6 +34,18 @@ SCORES = {"0-1": "0–1", "1-0": "1–0", "1/2-1/2": "½–½"}
 Each result as the card writes it, with an en dash.
 """
 
+BOARD = 24
+"""
+The columns the framed board takes beside the replies, its 21 and the 3
+between them.
+"""
+
+TABLE = 43
+"""
+The columns the replies take at the narrowest, whose legend is 15 wide over
+the move, the games, and the shares.
+"""
+
 MINIMUM = 20
 """
 The fewest games a move needs for its outcomes to draw as a bar, since the
@@ -45,7 +57,7 @@ class Card:
     """
     A stored game as `scotch show game` prints it in a terminal: a card
     naming the event, the opening, the players with their ratings and the
-    result beside its length, over the game's moves.
+    result beside its length, over the game's moves, each in the gutter.
     """
 
     def __init__(self, game: Game):
@@ -87,7 +99,7 @@ class Card:
                 Text(elo[1], PALETTE["mute"])
             )
 
-        yield Panel(
+        panel = Panel(
             card,
             border_style = PALETTE["rule"],
             box          = ROUNDED,
@@ -98,10 +110,10 @@ class Card:
             subtitle_align = "right",
             title          = title,
             title_align    = "left",
-            width          = min(options.max_width, 70)
+            width          = min(options.max_width - GUTTER, 70)
         )
-        yield Text()
-        yield gutter(("moves", moves(self.game.numbered(0, None))))
+
+        yield gutter(("game", panel), ("moves", moves(self.game.numbered(0, None))))
 
 
 class Position:
@@ -123,9 +135,10 @@ class Position:
         board  = Board(answer.fen)
         count  = sum(reply.games for reply in (*answer.replies, answer.ended))
         narrow = options.max_width < Width.MEDIUM
+        beside = options.max_width >= GUTTER + BOARD + TABLE
         bar    = max(
-            10,
-            min(36, options.max_width - (GUTTER if narrow else GUTTER + 24) - 30)
+            15,
+            min(36, options.max_width - GUTTER - (BOARD if beside else 0) - 28)
         )
         rows = [
             *answer.replies,
@@ -145,7 +158,7 @@ class Position:
                 " 0-1"
             )
         )
-        table.add_column(style=PALETTE["mute"])
+        table.add_column("%", style=PALETTE["mute"])
 
         for reply in shown:
             table.add_row(
@@ -154,35 +167,42 @@ class Position:
                 *self.bar("███" if console.color_system else "█▒░", reply, bar)
             )
 
+        reaches = Text.assemble(
+            figure(count),
+            f" {'game reaches' if count == 1 else 'games reach'} it"
+        )
         replies = Group(
-            table,
+            *(
+                (table,)
+                if rows else ()
+            ),
             *(
                 (Text(f"… {len(rows) - len(shown)} more", PALETTE["mute"]),)
                 if len(shown) < len(rows) else ()
             )
         )
+        framed = Panel(
+            Chessboard(board),
+            border_style = PALETTE["light"],
+            box          = HEAVY,
+            expand       = False,
+            padding      = (0, 0, 0, 1),
+            title        = Text(
+                f"{'White' if board.turn == WHITE else 'Black'} to move",
+                PALETTE["mute"]
+            )
+        )
         parts = Table.grid(padding=(0, 3))
         parts.add_column()
 
-        if narrow:
-            parts.add_row(Group(Chessboard(board), *(Text(), replies) if rows else ()))
-        else:
+        if beside:
             parts.add_column()
-            parts.add_row(Chessboard(board), replies if rows else "")
+            parts.add_row(framed, Group(reaches, Text(), replies))
+        else:
+            parts.add_row(Group(framed, reaches, replies))
 
         yield gutter(
-            (
-                "reaches",
-                Text.assemble(
-                    figure(count),
-                    f" {'game reaches' if count == 1 else 'games reach'} it, ",
-                    (
-                        f"{'White' if board.turn == WHITE else 'Black'} to move",
-                        PALETTE["mute"]
-                    )
-                )
-            ),
-            ("moves", parts),
+            ("position", parts),
             *[("newest", self.newest(narrow))] if answer.games else []
         )
 
@@ -225,12 +245,12 @@ class Position:
             games.add_column()
 
         for found in self.answer.games:
+            where = Text.assemble(("◷ ", PALETTE["amber"]), reference(found.origin))
+
             if narrow:
-                games.add_row(
-                    Text.assemble(reference(found.origin), "\n", players(found))
-                )
+                games.add_row(Text.assemble(where, "\n  ", players(found)))
             else:
-                games.add_row(reference(found.origin), players(found))
+                games.add_row(where, players(found))
 
         return games
 
@@ -284,7 +304,7 @@ class Store:
             )
 
             if narrow:
-                files.add_row(Text.assemble((name, PALETTE["light"]), "\n", summary))
+                files.add_row(Text.assemble((name, PALETTE["light"]), "\n  ", summary))
             else:
                 files.add_row(Text(name, PALETTE["light"]), summary)
 
@@ -293,7 +313,7 @@ class Store:
                 [
                     ("files", files),
                     (
-                        "fetched",
+                        "fetch",
                         self.march(
                             "♙",
                             "e2",

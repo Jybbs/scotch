@@ -1,7 +1,7 @@
     files players/A.pgn    1,234 bytes, fetched <date>
           players/B C.pgn  not fetched                    
                                                           
-  fetched e2 ♙ 1 of 2 files                               
+    fetch e2 ♙ 1 of 2 files                               
                                                           
     index e4 ♙ 2 games                                    
                5 positions                                

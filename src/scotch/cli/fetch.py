@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from cyclopts           import App
 from rich.console       import Console, ConsoleOptions, RenderResult
 from rich.filesize      import decimal
+from rich.style         import Style
 from rich.table         import Table
 from rich.text          import Text
 
@@ -70,7 +71,7 @@ class Fetched:
                 Text(name, PALETTE["light"]),
                 *(Text(cell, style) for cell, style in zip(
                     cells,
-                    ("", PALETTE["mute"])
+                    (Style(color=PALETTE["accent"].color), PALETTE["mute"])
                 )),
                 Text(size, PALETTE["stored"])
             )

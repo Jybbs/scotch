@@ -1,13 +1,13 @@
-  reaches 1 game reaches it, Black to move                       
-                                                                 
-    moves 8 ♜ ♞ ♝ ♛ ♚ ♝ ♞ ♜    move   games   ■ 1-0 ■ ½ ■ 0-1    
-          7 ♟︎ ♟︎ ♟︎ ♟︎ · ♟︎ ♟︎ ♟︎    ──────────────────────────────────
-          6   ·   ·   ·   ·    Nc6        1   ················   
-          5 ·   ·   ♟︎   ·                                        
-          4   ·   · ♙ ·   ·                                      
-          3 ·   ·   · ♘ ·                                        
-          2 ♙ ♙ ♙ ♙   ♙ ♙ ♙                                      
-          1 ♖ ♘ ♗ ♕ ♔ ♗ · ♖                                      
-            a b c d e f g h                                      
-                                                                 
-   newest players/White.zip:1  White, W vs. Black, B             
+ position ┏━━ Black to move ━━┓   1 game reaches it                    
+          ┃ 8 ♜ ♞ ♝ ♛ ♚ ♝ ♞ ♜ ┃                                        
+          ┃ 7 ♟︎ ♟︎ ♟︎ ♟︎ · ♟︎ ♟︎ ♟︎ ┃   move   games   ■ 1-0 ■ ½ ■ 0-1      %
+          ┃ 6   ·   ·   ·   · ┃   ─────────────────────────────────────
+          ┃ 5 ·   ·   ♟︎   ·   ┃   Nc6        1   ··················    
+          ┃ 4   ·   · ♙ ·   · ┃                                        
+          ┃ 3 ·   ·   · ♘ ·   ┃                                        
+          ┃ 2 ♙ ♙ ♙ ♙   ♙ ♙ ♙ ┃                                        
+          ┃ 1 ♖ ♘ ♗ ♕ ♔ ♗ · ♖ ┃                                        
+          ┃   a b c d e f g h ┃                                        
+          ┗━━━━━━━━━━━━━━━━━━━┛                                        
+                                                                       
+   newest ◷ players/White.zip:1  White, W vs. Black, B                 
