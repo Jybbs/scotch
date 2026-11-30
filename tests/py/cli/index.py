@@ -23,8 +23,8 @@ def named(printed: str) -> str:
     across lines at its width, as `<index>`.
     """
     return sub(
-        r"Indexed into .*?index\n(?=\n|\Z)",
-        "Indexed into <index>\n",
+        r"games into .*?index *\n(?= *\n|\Z)",
+        "games into <index>\n",
         printed,
         flags = DOTALL
     )

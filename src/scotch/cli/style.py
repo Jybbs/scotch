@@ -3,18 +3,21 @@ Holds what every command prints its output through: `PALETTE`, the styles
 the output takes, `Width`, the widths a layout is set out for, `console`,
 which reads the terminal's color support, `reference`, which writes where
 a game was read from, `gutter`, the right-aligned labels the reports open
-their parts on, and `plain`, which writes a renderable as the text a pipe
-receives.
+their parts on, `event`, `figure`, `place`, and `players`, which write the
+events, counts, paths, and players every report names, `sheet`, the headed
+table the reports list rows in, and `plain`, which writes a renderable as
+the text a pipe receives.
 """
 
 from enum         import IntEnum
+from pathlib      import Path
 from re           import fullmatch
 from rich.console import Console, RenderableType
 from rich.style   import Style
-from rich.table   import Table
+from rich.table   import Table, box
 from rich.text    import Text
 
-from scotch.games.schemas import Origin
+from scotch.games.schemas import Game, Origin
 from scotch.index.schemas import RESULTS
 
 PALETTE = {
@@ -38,6 +41,12 @@ between them.
 """
 
 
+GUTTER = 10
+"""
+The columns a gutter takes, its nine-cell label and the cell beside it.
+"""
+
+
 class Width(IntEnum):
     """
     The narrowest console, in columns, that each layout is set out for,
@@ -57,17 +66,36 @@ def console() -> Console:
     return Console(highlight=False)
 
 
-def gutter(*rows: tuple[str, RenderableType]) -> Table:
+def event(game: Game) -> Text:
+    """
+    Writes the game's event beside the year of its `Date` tag, dimmed, and
+    nothing for the year where the tag holds none.
+    """
+    return Text.assemble(
+        game.tags["Event"],
+        *[(f" {found}", PALETTE["mute"])] if (found := year(game)) else []
+    )
+
+
+def figure(count: int) -> Text:
+    """
+    Writes `count` with thousands separators, bold.
+    """
+    return Text(f"{count:,}", PALETTE["strong"])
+
+
+def gutter(*rows: tuple[str, RenderableType], spaced: bool = True) -> Table:
     """
     Sets each of `rows` out as a label right-aligned in a nine-cell column
-    in the accent color, beside what it names, a blank line between them.
+    in the accent color, beside what it names, a blank line between them
+    where `spaced`.
     """
     table = Table.grid(padding=(0, 1))
     table.add_column(justify="right", style=PALETTE["accent"], width=9)
-    table.add_column()
+    table.add_column(overflow="fold")
 
     for at, (label, body) in enumerate(rows):
-        if at:
+        if at and spaced:
             table.add_row()
 
         table.add_row(label, body)
@@ -105,6 +133,25 @@ def moves(text: str, *, bold: bool = False) -> Text:
     return out
 
 
+def place(location: Path) -> Text:
+    """
+    Writes a path in the light color.
+    """
+    return Text(str(location), PALETTE["light"])
+
+
+def players(game: Game, *, narrow: bool = False) -> Text:
+    """
+    Writes the players of `game`, White bold, `vs.` dimmed, and Black in the
+    light color, on two lines where `narrow`.
+    """
+    return Text.assemble(
+        (game.tags["White"], PALETTE["strong"]),
+        ("\nvs. " if narrow else " vs. ", PALETTE["mute"]),
+        (game.tags["Black"], PALETTE["light"])
+    )
+
+
 def reference(origin: Origin | None) -> Text:
     """
     Writes the `<file>:<n>` an `Origin` names, its colon in the rule color,
@@ -118,6 +165,28 @@ def reference(origin: Origin | None) -> Text:
         (":", PALETTE["rule"]),
         (str(origin.place), PALETTE["light"])
     )
+
+
+def sheet(*, expand: bool = False) -> Table:
+    """
+    Opens a table of rows under a header in the accent color, a rule beneath
+    it and no frame.
+    """
+    return Table(
+        border_style = PALETTE["rule"],
+        box          = box.SIMPLE_HEAD,
+        expand       = expand,
+        header_style = PALETTE["accent"],
+        pad_edge     = False,
+        show_edge    = False
+    )
+
+
+def year(game: Game) -> str:
+    """
+    Reads the year of the game's `Date` tag, or nothing where it holds none.
+    """
+    return found if (found := game.tags["Date"][:4]).isdigit() else ""
 
 
 def plain(renderable: RenderableType, width: int = Width.WIDE) -> str:

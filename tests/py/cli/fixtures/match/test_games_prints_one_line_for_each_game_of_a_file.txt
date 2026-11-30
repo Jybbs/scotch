@@ -1,20 +1,20 @@
-game.pgn:1  ? – ?
-····················································            4 of 5 positions
-└ players/White.zip:1  White, W – Black, B, parts at move 2
+     game game.pgn:1  ? vs. ?                                                  
+   shares ···········································           4 of 5 positions
+   stored players/White.zip:1  White, W vs. Black, B, parts at move 2           
 
-game.pgn:2  ? – ?
-······························×                               unreadable after 3
-└ illegal san: 'Qxf7' in rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq 
-  - 0 2                                                                         
+     game game.pgn:2  ? vs. ?                                                  
+   shares ·························×                          unreadable after 3
+  problem illegal san: 'Qxf7' in rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR
+          w KQkq - 0 2                                                          
 
-game.pgn:3  ? – ?
-··········×                                                   unreadable after 1
-└ unsupported variant: Atomic
+     game game.pgn:3  ? vs. ?                                                  
+   shares ········×                                           unreadable after 1
+  problem unsupported variant: Atomic                                           
 
-game.pgn:4  ? – ?
-·····················                                           0 of 2 positions
-└ no stored game shares a position
+     game game.pgn:4  ? vs. ?                                                  
+   shares ·················                                     0 of 2 positions
+   stored no stored game shares a position                                      
 
-game.pgn:5  ? – ?
-······························································  5 of 6 positions
-└ players/White.zip:1  White, W – Black, B, parts at move 3
+     game game.pgn:5  ? vs. ?                                                  
+   shares ····················································  5 of 6 positions
+   stored players/White.zip:1  White, W vs. Black, B, parts at move 3           

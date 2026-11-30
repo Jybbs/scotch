@@ -1,2 +1,2 @@
-unchanged =  1 files                 
-   result +- 0 fetched of 1   0 bytes
+unchanged 1 files                
+   result 0 fetched of 1, 0 bytes

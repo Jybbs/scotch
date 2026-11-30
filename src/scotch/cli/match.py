@@ -11,14 +11,17 @@ from cyclopts.types import ExistingFile, NonNegativeInt, PositiveInt
 from pathlib        import Path
 from rich.console   import Console, ConsoleOptions, Group, RenderResult
 from rich.style     import Style
-from rich.table     import Table, box
+from rich.table     import Table
 from rich.text      import Text
 from sys            import stdin
 from typing         import Annotated
 
-from scotch.cli.boards    import Chessboard
-from scotch.cli.settings  import Settings
-from scotch.cli.style     import PALETTE, Width, console, gutter, moves, reference
+from scotch.cli.boards   import Chessboard
+from scotch.cli.settings import Settings
+from scotch.cli.style     import (
+    GUTTER, PALETTE, Width, console, event, figure, gutter, moves, players, reference,
+    sheet
+)
 from scotch.games.schemas import Game
 from scotch.index.schemas import Export, Match
 
@@ -57,29 +60,27 @@ class Pairing:
         narrow = options.max_width < Width.MEDIUM
         stored = self.match.game if self.match else None
         shared = f"{self.match.span.length}" if self.match else "0"
-        yield Text.assemble(
-            (f"{self.file}:{self.place}", PALETTE["light"]),
-            "  ",
-            f"{game.tags['White']} – {game.tags['Black']}"
-        )
+        width  = options.max_width - GUTTER
 
         if game.problems:
             count = Text(
                 f"unreadable after {self.positions}{' positions' if narrow else ''}",
                 PALETTE["alert"]
             )
-            note = Text(", ".join(game.problems), PALETTE["alert"])
-            tail = Text("×", PALETTE["alert"] + PALETTE["strong"])
+            label = "problem"
+            note  = Text(", ".join(game.problems), PALETTE["alert"])
+            tail  = Text("×", PALETTE["alert"] + PALETTE["strong"])
         else:
             count = Text(
                 f"{shared} of {self.positions} positions{' shared' if narrow else ''}",
                 PALETTE["stored"] + PALETTE["strong"] if stored else PALETTE["mute"]
             )
-            note = (
+            label = "stored"
+            note  = (
                 Text.assemble(
                     reference(stored.origin),
                     "  ",
-                    f"{stored.tags['White']} – {stored.tags['Black']}",
+                    players(stored),
                     (
                         ", parts at move"
                         f" {game.at(self.match.span.submitted[-1]).fullmove_number}",
@@ -91,27 +92,30 @@ class Pairing:
             )
             tail = Text()
 
-        room = options.max_width - (0 if narrow else len(count) + 2)
+        room = width - (0 if narrow else len(count) + 2)
         dots = Text(
             "·" * max(1, round(self.positions * room / self.scale)),
             PALETTE["rule"]
         ) + tail
 
-        if narrow:
-            yield dots
-            yield count
-        else:
-            line = Table.grid(expand=True)
-            line.add_column(ratio=1)
-            line.add_column(justify="right", no_wrap=True)
-            line.add_row(dots, count)
-            yield line
-
-        below = Table.grid(padding=(0, 1))
-        below.add_column(style=PALETTE["rule"], width=1)
-        below.add_column()
-        below.add_row("└", note)
-        yield below
+        yield gutter(
+            (
+                "game",
+                Text.assemble(
+                    (f"{self.file}:{self.place}", PALETTE["light"]),
+                    "  ",
+                    players(game, narrow=narrow)
+                )
+            ),
+            (
+                "shares",
+                Text.assemble(dots, "\n", count)
+                if narrow
+                else Text.assemble(dots, " " * (width - len(dots) - len(count)), count)
+            ),
+            (label, note),
+            spaced = False
+        )
 
     @property
     def positions(self) -> int:
@@ -240,13 +244,7 @@ class Report:
         console is not narrow, its event where it is wide, and the positions
         its run holds.
         """
-        table = Table(
-            border_style = PALETTE["rule"],
-            box          = box.SIMPLE_HEAD,
-            header_style = PALETTE["accent"],
-            pad_edge     = False,
-            show_edge    = False
-        )
+        table = sheet()
         table.add_column("game", no_wrap=True, style=PALETTE["light"])
 
         if not narrow:
@@ -258,11 +256,10 @@ class Report:
         table.add_column("run", justify="right", style=PALETTE["strong"])
 
         for match in self.closest:
-            tags = match.game.tags
             table.add_row(
                 reference(match.game.origin),
-                *[f"{tags['White']} vs. {tags['Black']}"] if not narrow else [],
-                *[f"{tags['Event']} {year(match.game)}".rstrip()] if wide else [],
+                *[players(match.game)] if not narrow else [],
+                *[event(match.game)] if wide else [],
                 str(match.span.length)
             )
 
@@ -307,12 +304,9 @@ class Report:
         return Text.assemble(
             reference(game.origin),
             "  " if wide else "\n",
-            (game.tags["White"], PALETTE["strong"]),
-            ("\nvs. " if narrow else " vs. ", PALETTE["mute"]),
-            (game.tags["Black"], PALETTE["light"]),
+            players(game, narrow=narrow),
             "  " if wide else "\n",
-            game.tags["Event"],
-            *[(f" {year(game)}", PALETTE["mute"])] if year(game) else []
+            event(game)
         )
 
     def tied(self, narrow: bool) -> Text:
@@ -324,7 +318,7 @@ class Report:
         unit = "" if narrow else " stored game" if ties == 1 else " stored games"
 
         return Text.assemble(
-            (f"{ties:,}", PALETTE["strong"]),
+            figure(ties),
             (
                 f" {word}{unit} share{'s' if ties == 1 else ''}"
                 f" all {self.match.span.length}",
@@ -431,7 +425,17 @@ def game(
     if found:
         console().print(Report(found[0], tuple(found[1:]), plies))
     else:
-        print("No stored game shares a position with this game")
+        console().print(
+            gutter(
+                (
+                    "stored",
+                    Text(
+                        "no stored game shares a position with this game",
+                        PALETTE["mute"]
+                    )
+                )
+            )
+        )
 
     if link:
         print(export.link)
@@ -445,12 +449,13 @@ def games(pgn: ExistingFile):
     """
     Matches every game of a PGN file against the index of stored games.
 
-    Prints one line per game, naming it as `<file>:<n>` beside the stored
-    game closest to it as `scotch match game` ranks them, or saying no
-    stored game shares a position with it. Where reading a game recorded an
-    error, or its `Variant` tag names a variant other than standard chess,
-    its line holds the problem in place of a match, and the rest of the
-    report still prints.
+    Prints each game as `<file>:<n>` beside its players, a row of dots
+    standing for the positions it reaches beside how many of them it shares
+    with the stored game closest to it as `scotch match game` ranks them,
+    and that stored game, or a line saying no stored game shares a position
+    with it. Where reading a game recorded an error, or its `Variant` tag
+    names a variant other than standard chess, the line holds the problem in
+    place of a match, and the rest of the report still prints.
 
     Warns where the files changed since the index was built, and exits
     nonzero naming the problem where the file cannot be read or holds
@@ -487,13 +492,6 @@ def games(pgn: ExistingFile):
                 submitted = submitted
             )
         )
-
-
-def year(game: Game) -> str:
-    """
-    Reads the year of the game's `Date` tag, or nothing where it holds none.
-    """
-    return found if (found := game.tags["Date"][:4]).isdigit() else ""
 
 
 match_group = App(name="match")

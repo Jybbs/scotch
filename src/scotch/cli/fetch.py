@@ -12,7 +12,7 @@ from rich.table         import Table
 from rich.text          import Text
 
 from scotch.cli.settings     import Settings
-from scotch.cli.style        import PALETTE, console
+from scotch.cli.style        import GUTTER, PALETTE, console, figure, gutter
 from scotch.sources.fetchers import Fetcher
 from scotch.sources.schemas  import Download, Manifest, Source, Sources
 
@@ -35,20 +35,18 @@ class Fetched:
         console : Console,
         options : ConsoleOptions
     ) -> RenderResult:
-        count   = len(self.fetched) + self.unchanged
-        ended   = f"{len(self.fetched):,} fetched of {count:,}"
         names   = [source.file.rpartition("/")[2] for source, _ in self.fetched]
         sizes   = [decimal(download.size_bytes) for _, download in self.fetched]
         columns = [
             [source.section for source, _ in self.fetched],
             [source.title for source, _ in self.fetched]
         ]
-        # The label, the mark, the file, the size, and one cell between each
-        # pair of columns.
-        needed = 9 + 2 + max([len(ended), *map(len, names)]) + max(
+        # The gutter, then the file, the size, and one cell between each pair
+        # of columns.
+        needed = GUTTER + max(map(len, names), default=0) + max(
             map(len, sizes),
             default = 0
-        ) + 3
+        ) + 1
         shown = []
 
         for column in columns:
@@ -60,22 +58,15 @@ class Fetched:
             shown.append(column)
 
         table = Table.grid(padding=(0, 1))
-        table.add_column(justify="right", width=9)
-        table.add_column()
-        table.add_column(min_width=len(ended), no_wrap=True)
+        table.add_column(no_wrap=True)
 
         for _ in shown:
             table.add_column(no_wrap=True)
 
         table.add_column(justify="right")
 
-        for at, (name, size, *cells) in enumerate(zip(names, sizes, *shown)):
+        for name, size, *cells in zip(names, sizes, *shown):
             table.add_row(
-                Text(
-                    "fetched" if at == 0 else "",
-                    PALETTE["submitted"] + PALETTE["strong"]
-                ),
-                Text("!", PALETTE["submitted"] + PALETTE["strong"]),
                 Text(name, PALETTE["light"]),
                 *(Text(cell, style) for cell, style in zip(
                     cells,
@@ -84,23 +75,28 @@ class Fetched:
                 Text(size, PALETTE["stored"])
             )
 
-        table.add_row(
-            Text("unchanged", PALETTE["mute"]),
-            Text("=", PALETTE["mute"]),
-            Text(f"{self.unchanged:,} files")
+        yield gutter(
+            *[("fetched", table)] if self.fetched else [],
+            (
+                "unchanged",
+                Text.assemble(figure(self.unchanged), (" files", PALETTE["mute"]))
+            ),
+            (
+                "result",
+                Text.assemble(
+                    figure(len(self.fetched)),
+                    (" fetched of ", PALETTE["mute"]),
+                    figure(len(self.fetched) + self.unchanged),
+                    (
+                        ", " + decimal(
+                            sum(download.size_bytes for _, download in self.fetched)
+                        ),
+                        PALETTE["stored"]
+                    )
+                )
+            ),
+            spaced = False
         )
-        table.add_row(
-            Text("result", PALETTE["accent"]),
-            Text("+-", PALETTE["submitted"] + PALETTE["strong"]),
-            Text(ended, PALETTE["strong"]),
-            *[""] * len(shown),
-            Text(
-                decimal(sum(download.size_bytes for _, download in self.fetched)),
-                PALETTE["stored"]
-            )
-        )
-
-        yield table
 
 
 def games():

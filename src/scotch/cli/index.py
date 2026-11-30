@@ -14,15 +14,17 @@ from operator           import add
 from pathlib            import Path
 from polars             import col
 from re                 import fullmatch
-from rich.console       import Console, ConsoleOptions, RenderResult
+from rich.console       import Console, ConsoleOptions, Group, RenderResult
 from rich.progress      import BarColumn, Progress, TextColumn
-from rich.table         import Column, Table, box
+from rich.table         import Column, Table
 from rich.text          import Text
 from shutil             import rmtree
 from typing             import NamedTuple
 
 from scotch.cli.settings    import Settings, root
-from scotch.cli.style       import PALETTE, Width, console
+from scotch.cli.style       import (
+    PALETTE, Width, console, figure, gutter, place, sheet
+)
 from scotch.games.schemas   import Origin
 from scotch.index.tables    import Batch, PositionIndex
 from scotch.sources.schemas import Manifest, Sources
@@ -67,9 +69,10 @@ class Tally(NamedTuple):
 class Indexed:
     """
     What `scotch index games` prints once it has built the index: a row of
-    counts for each section the files fall in and one for all of them, then
-    each game left out for an illegal move beside that move. A console too
-    narrow for the columns gets each section as a short list.
+    counts for each section the files fall in and one for all of them, where
+    the index went, then each game left out for an illegal move beside that
+    move. A console too narrow for the columns gets each section as a short
+    list.
     """
 
     def __init__(
@@ -91,31 +94,47 @@ class Indexed:
     ) -> RenderResult:
         narrow = options.max_width < Width.MEDIUM
         total  = sum(self.tallies.values(), Tally())
+        left   = [found for note in self.notes if (found := reached(note))]
 
-        yield Text()
-
-        if narrow:
-            for section, tally in self.tallies.items():
-                yield self.listing(section, tally)
-        else:
-            yield self.table(total)
-
-        yield Text()
-        yield Text.assemble(
-            ("Indexed ", PALETTE["mute"]),
-            *(f"{total.indexed:,} games ", PALETTE["strong"]) if narrow else (),
-            ("into ", PALETTE["mute"]),
-            (str(self.directory), PALETTE["light"])
-        )
-
-        if left := [found for note in self.notes if (found := reached(note))]:
-            yield Text()
-            yield Text(
-                f"Left out {len(left):,} games whose moves the reader cannot play",
-                PALETTE["mute"]
+        yield gutter(
+            (
+                "sections",
+                Group(
+                    *(
+                        self.listing(section, tally)
+                        for section, tally in self.tallies.items()
+                    )
+                )
+                if narrow
+                else self.table(total)
+            ),
+            (
+                "indexed",
+                Text.assemble(
+                    figure(total.indexed),
+                    (" games into ", PALETTE["mute"]),
+                    place(self.directory)
+                )
+            ),
+            *(
+                [
+                    (
+                        "left out",
+                        Group(
+                            Text.assemble(
+                                figure(len(left)),
+                                (
+                                    " games whose moves the reader cannot play\n",
+                                    PALETTE["mute"]
+                                )
+                            ),
+                            self.leftovers(left, narrow)
+                        )
+                    )
+                ]
+                if left else []
             )
-            yield Text()
-            yield self.leftovers(left, narrow)
+        )
 
     @staticmethod
     def leftovers(left: Sequence[tuple[str, str, str, str]], narrow: bool) -> Table:
@@ -139,14 +158,7 @@ class Indexed:
 
             return table
 
-        table = Table(
-            border_style = PALETTE["rule"],
-            box          = box.SIMPLE_HEAD,
-            expand       = True,
-            header_style = PALETTE["accent"],
-            pad_edge     = False,
-            show_edge    = False
-        )
+        table = sheet(expand=True)
         table.add_column("game", no_wrap=True, style=PALETTE["light"])
         table.add_column("players", no_wrap=True, overflow="ellipsis")
         table.add_column("move", justify="right", style=PALETTE["mute"])
@@ -184,14 +196,7 @@ class Indexed:
         Sets the counts of each section and of all of them in columns.
         """
         floors = set(self.floors.values())
-        table  = Table(
-            border_style = PALETTE["rule"],
-            box          = box.SIMPLE_HEAD,
-            expand       = True,
-            header_style = PALETTE["accent"],
-            pad_edge     = False,
-            show_edge    = False
-        )
+        table  = sheet(expand=True)
         table.add_column("section", style=PALETTE["light"])
 
         for name, style in (

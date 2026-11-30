@@ -401,7 +401,9 @@ def test_link_of_a_game_sharing_no_position_opens_the_submitted_game_alone(
 
     printed = capsys.readouterr().out.splitlines()
 
-    assert printed[0] == "No stored game shares a position with this game"
+    assert printed[0].split(maxsplit=1) == [
+        "stored", "no stored game shares a position with this game"
+    ]
     assert "/viewer#match=" in printed[1]
 
 

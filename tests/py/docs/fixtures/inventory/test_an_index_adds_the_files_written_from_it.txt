@@ -73,9 +73,9 @@ scotch match games docs/public/games/demo.pgn
 ```
 
 ```text
-demo.pgn:1  ? – ?
-···············································································  43 of 108 positions
-└ players/Kasparov.zip:1  Kasparov, Gary – Sosonko, Gennadi, parts at move 22
+     game demo.pgn:1  ? vs. ?
+   shares ·····································································  43 of 108 positions
+   stored players/Kasparov.zip:1  Kasparov, Gary vs. Sosonko, Gennadi, parts at move 22
 ```
 <!-- /run-match-games -->
 
@@ -106,18 +106,19 @@ scotch show position 1. d4 Nf6 2. c4 e6 --top 3
 ```
 
 ```text
-White to move        1 game reaches it
-8 ♜ ♞ ♝ ♛ ♚ ♝   ♜
-7 ♟︎ ♟︎ ♟︎ ♟︎ · ♟︎ ♟︎ ♟︎    move   games  ■ 1-0 ■ ½ ■ 0-1
-6   ·   · ♟︎ ♞   ·    Nf3  1  ··································…
-5 ·   ·   ·   ·
-4   · ♙ ♙   ·   ·
-3 ·   ·   ·   ·
-2 ♙ ♙   · ♙ ♙ ♙ ♙
-1 ♖ ♘ ♗ ♕ ♔ ♗ ♘ ♖
-  a b c d e f g h
-Newest first
-◷ players/Kasparov.zip:1 Kasparov, Gary vs. Sosonko, Gennadi
+  reaches 1 game reaches it, White to move
+
+    moves 8 ♜ ♞ ♝ ♛ ♚ ♝   ♜    move   games  ■ 1-0 ■ ½ ■ 0-1
+          7 ♟︎ ♟︎ ♟︎ ♟︎ · ♟︎ ♟︎ ♟︎    Nf3  1  ··································…
+          6   ·   · ♟︎ ♞   ·
+          5 ·   ·   ·   ·
+          4   · ♙ ♙   ·   ·
+          3 ·   ·   ·   ·
+          2 ♙ ♙   · ♙ ♙ ♙ ♙
+          1 ♖ ♘ ♗ ♕ ♔ ♗ ♘ ♖
+            a b c d e f g h
+
+   newest players/Kasparov.zip:1  Kasparov, Gary vs. Sosonko, Gennadi
 ```
 <!-- /run-show-position -->
 
@@ -128,10 +129,10 @@ scotch show store
 
 ```text
 …
-e4  ♙  index  3 games
-              199 positions
-    │         built from the files as fetched
-e8  ♕  next   scotch match game <pgn>
+    index 3 games, 199 positions
+          built from the files as fetched
+
+     next scotch match game <pgn>
 ```
 <!-- /run-show-store -->
 
