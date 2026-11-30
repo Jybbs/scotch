@@ -125,6 +125,7 @@ def test_a_fetch_where_two_files_fail_exits_naming_the_first_declared(
     )
 
 
+@mark.usefixtures("data")
 def test_a_fetch_wraps_a_long_file_name_on_a_console_30_columns_wide(
     capsys      : CaptureFixture[str],
     declared    : Callable[..., tuple[Source, ...]],
