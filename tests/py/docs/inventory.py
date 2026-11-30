@@ -217,7 +217,7 @@ def test_an_index_adds_the_files_written_from_it(
 
     assert " games into .cache/data/index\n" in text["reference/commands.md"]
     assert '\n[White "Kasparov, Gary"]\n' in text["reference/commands.md"]
-    assert "index 3 games, " in text["reference/commands.md"]
+    assert "index e4 ♙ 3 games\n" in text["reference/commands.md"]
     assert "scotch show game players/Kasparov.zip:1\n" in text["reference/commands.md"]
     assert text["guide/matching.md"].startswith(
         "<!-- gloss -->\n1. `stored players/Kasparov.zip:1  Kasparov, Gary vs."

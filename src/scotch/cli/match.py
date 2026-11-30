@@ -113,8 +113,7 @@ class Pairing:
                 if narrow
                 else Text.assemble(dots, " " * (width - len(dots) - len(count)), count)
             ),
-            (label, note),
-            spaced = False
+            (label, note)
         )
 
     @property

@@ -74,7 +74,9 @@ scotch match games docs/public/games/demo.pgn
 
 ```text
      game demo.pgn:1  ? vs. ?
+
    shares ·····································································  43 of 108 positions
+
    stored players/Kasparov.zip:1  Kasparov, Gary vs. Sosonko, Gennadi, parts at move 22
 ```
 <!-- /run-match-games -->
@@ -108,9 +110,9 @@ scotch show position 1. d4 Nf6 2. c4 e6 --top 3
 ```text
   reaches 1 game reaches it, White to move
 
-    moves 8 ♜ ♞ ♝ ♛ ♚ ♝   ♜    move   games  ■ 1-0 ■ ½ ■ 0-1
-          7 ♟︎ ♟︎ ♟︎ ♟︎ · ♟︎ ♟︎ ♟︎    Nf3  1  ··································…
-          6   ·   · ♟︎ ♞   ·
+    moves 8 ♜ ♞ ♝ ♛ ♚ ♝   ♜    move   games   ■ 1-0 ■ ½ ■ 0-1
+          7 ♟︎ ♟︎ ♟︎ ♟︎ · ♟︎ ♟︎ ♟︎    ──────────────────────────────────────────────────────
+          6   ·   · ♟︎ ♞   ·    Nf3        1   ····································
           5 ·   ·   ·   ·
           4   · ♙ ♙   ·   ·
           3 ·   ·   ·   ·
@@ -129,10 +131,11 @@ scotch show store
 
 ```text
 …
-    index 3 games, 199 positions
-          built from the files as fetched
+    index e4 ♙ 3 games
+               199 positions
+             │ built from the files as fetched
 
-     next scotch match game <pgn>
+     next e8 ♕ scotch match game <pgn>
 ```
 <!-- /run-show-store -->
 

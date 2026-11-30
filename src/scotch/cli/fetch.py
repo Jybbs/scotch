@@ -70,7 +70,7 @@ class Fetched:
                 Text(name, PALETTE["light"]),
                 *(Text(cell, style) for cell, style in zip(
                     cells,
-                    (PALETTE["accent"], PALETTE["mute"])
+                    ("", PALETTE["mute"])
                 )),
                 Text(size, PALETTE["stored"])
             )
@@ -94,8 +94,7 @@ class Fetched:
                         PALETTE["stored"]
                     )
                 )
-            ),
-            spaced = False
+            )
         )
 
 

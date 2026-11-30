@@ -11,7 +11,9 @@ from cyclopts.types    import PositiveInt
 from math              import ceil
 from polars.exceptions import SchemaError
 from re                import match
+from rich.box          import ROUNDED
 from rich.console      import Console, ConsoleOptions, Group, RenderResult
+from rich.panel        import Panel
 from rich.table        import Table
 from rich.text         import Text
 from typing            import Annotated
@@ -20,7 +22,7 @@ from scotch.cli.boards   import Chessboard
 from scotch.cli.settings import Settings
 from scotch.cli.style       import (
     GUTTER, PALETTE, Width, console, event, figure, gutter, moves, place, players,
-    reference
+    reference, sheet
 )
 from scotch.games.schemas   import Game
 from scotch.index.schemas   import Answer, Holding, Reply
@@ -41,9 +43,9 @@ share of a smaller count shifts with each game.
 
 class Card:
     """
-    A stored game as `scotch show game` prints it in a terminal: its event,
-    its players with their ratings, its result beside its length, and its
-    moves.
+    A stored game as `scotch show game` prints it in a terminal: a card
+    naming the event, the opening, the players with their ratings and the
+    result beside its length, over the game's moves.
     """
 
     def __init__(self, game: Game):
@@ -54,39 +56,52 @@ class Card:
         console : Console,
         options : ConsoleOptions
     ) -> RenderResult:
-        tags  = self.game.tags
+        tags   = self.game.tags
+        narrow = options.max_width < Width.MEDIUM
+        names  = [
+            tags[side].partition(",")[0] if narrow else tags[side]
+            for side in ("White", "Black")
+        ]
         count = ceil(len(self.game.moves) / 2)
-        elo   = [tags.get("WhiteElo", ""), tags.get("BlackElo", "")]
         title = Text.assemble(
             event(self.game),
             *((" · " + eco, PALETTE["mute"]) for eco in [tags.get("ECO", "")] if eco)
         )
-        rows = [
-            ("event", title),
-            (
-                "players",
-                Text.assemble(
-                    players(self.game, narrow=options.max_width < Width.MEDIUM),
-                    *(
-                        [("\n" + " vs. ".join(elo), PALETTE["mute"])]
-                        if all(elo) else []
-                    )
-                )
+        card = Table.grid(expand=True)
+        card.add_column()
+        card.add_column(justify="center")
+        card.add_column(justify="right")
+        card.add_row(
+            Text.assemble("♔ ", (names[0], PALETTE["strong"])),
+            Text(
+                SCORES.get(tags["Result"], tags["Result"]),
+                PALETTE["light"] + PALETTE["strong"]
             ),
-            (
-                "result",
-                Text.assemble(
-                    (
-                        SCORES.get(tags["Result"], tags["Result"]),
-                        PALETTE["light"] + PALETTE["strong"]
-                    ),
-                    (f", {count} {'move' if count == 1 else 'moves'}", PALETTE["mute"])
-                )
-            ),
-            ("moves", moves(self.game.numbered(0, None)))
-        ]
+            Text.assemble((names[1], PALETTE["light"]), " ♚")
+        )
 
-        yield gutter(*rows)
+        if all(elo := [tags.get("WhiteElo", ""), tags.get("BlackElo", "")]):
+            card.add_row(
+                Text(elo[0], PALETTE["mute"]),
+                "",
+                Text(elo[1], PALETTE["mute"])
+            )
+
+        yield Panel(
+            card,
+            border_style = PALETTE["rule"],
+            box          = ROUNDED,
+            subtitle     = Text(
+                f"{count} {'move' if count == 1 else 'moves'}",
+                PALETTE["mute"]
+            ),
+            subtitle_align = "right",
+            title          = title,
+            title_align    = "left",
+            width          = min(options.max_width, 70)
+        )
+        yield Text()
+        yield gutter(("moves", moves(self.game.numbered(0, None))))
 
 
 class Position:
@@ -116,21 +131,20 @@ class Position:
             *answer.replies,
             *([answer.ended] if answer.ended.games else [])
         ]
-        shown  = rows[:7] if narrow else rows
-        legend = Text.assemble(
-            "move   games  ",
-            ("■", PALETTE["bright"]),
-            " 1-0 ",
-            ("■", PALETTE["draw"]),
-            " ½ ",
-            ("■", PALETTE["copper"]),
-            " 0-1",
-            style = PALETTE["mute"]
+        shown = rows[:7] if narrow else rows
+        table = sheet()
+        table.add_column("move", style=PALETTE["strong"])
+        table.add_column("games", justify="right", style=PALETTE["light"])
+        table.add_column(
+            Text.assemble(
+                ("■", PALETTE["bright"]),
+                " 1-0 ",
+                ("■", PALETTE["draw"]),
+                " ½ ",
+                ("■", PALETTE["copper"]),
+                " 0-1"
+            )
         )
-        table = Table.grid(padding=(0, 2))
-        table.add_column(style=PALETTE["strong"])
-        table.add_column(justify="right", style=PALETTE["light"])
-        table.add_column()
         table.add_column(style=PALETTE["mute"])
 
         for reply in shown:
@@ -141,7 +155,6 @@ class Position:
             )
 
         replies = Group(
-            legend,
             table,
             *(
                 (Text(f"… {len(rows) - len(shown)} more", PALETTE["mute"]),)
@@ -253,8 +266,11 @@ class Store:
             cut    = len(listed) - 4
             listed = [*listed[:2], None, *listed[-2:]]
 
-        files = Table.grid()
-        files.add_column()
+        files = Table.grid(padding=(0, 2))
+        files.add_column(no_wrap=narrow)
+
+        if not narrow:
+            files.add_column()
 
         for entry in listed:
             if entry is None:
@@ -262,13 +278,15 @@ class Store:
                 continue
 
             name, download = entry
-            files.add_row(
-                Text.assemble(
-                    (name, PALETTE["light"]),
-                    ("\n" if narrow else "  ", ""),
-                    (download.summary if download else "not fetched", PALETTE["mute"])
-                )
+            summary        = Text(
+                download.summary if download else "not fetched",
+                PALETTE["mute"]
             )
+
+            if narrow:
+                files.add_row(Text.assemble((name, PALETTE["light"]), "\n", summary))
+            else:
+                files.add_row(Text(name, PALETTE["light"]), summary)
 
         yield gutter(
             *(
@@ -276,11 +294,15 @@ class Store:
                     ("files", files),
                     (
                         "fetched",
-                        Text.assemble(
-                            figure(fetched),
-                            (" of ", PALETTE["mute"]),
-                            figure(len(held.fetched)),
-                            (" files", PALETTE["mute"])
+                        self.march(
+                            "♙",
+                            "e2",
+                            Text.assemble(
+                                figure(fetched),
+                                (" of ", PALETTE["mute"]),
+                                figure(len(held.fetched)),
+                                (" files", PALETTE["mute"])
+                            )
                         )
                     )
                 ]
@@ -288,36 +310,70 @@ class Store:
             ),
             (
                 "index",
-                Text.assemble(
-                    figure(held.held[0]),
-                    (" games, ", PALETTE["mute"]),
-                    figure(held.held[1]),
-                    (" positions\n", PALETTE["mute"]),
-                    (
-                        "built from the files as fetched"
-                        if current
-                        else "the files changed since it was built",
-                        PALETTE["mute"]
+                self.march(
+                    "♙",
+                    "e4",
+                    *(
+                        (
+                            Text.assemble(
+                                figure(held.held[0]),
+                                (" games", PALETTE["mute"])
+                            ),
+                            Text.assemble(
+                                figure(held.held[1]),
+                                (" positions", PALETTE["mute"])
+                            ),
+                            Text(
+                                "built from the files as fetched"
+                                if current
+                                else "the files changed since it was built",
+                                PALETTE["mute"]
+                            )
+                        )
+                        if held.held
+                        else (
+                            Text.assemble(
+                                ("none built under ", PALETTE["mute"]),
+                                place(held.folder)
+                            ),
+                        )
                     )
-                )
-                if held.held
-                else Text.assemble(
-                    ("none built under ", PALETTE["mute"]),
-                    place(held.folder)
                 )
             ),
             (
                 "next",
-                Text(
-                    "scotch fetch games"
-                    if fetched < len(held.fetched)
-                    else "scotch match game <pgn>"
-                    if current
-                    else "scotch index games",
-                    PALETTE["strong"]
+                self.march(
+                    Text("♕", PALETTE["light"] + PALETTE["strong"]),
+                    "e8",
+                    Text(
+                        "scotch fetch games"
+                        if fetched < len(held.fetched)
+                        else "scotch match game <pgn>"
+                        if current
+                        else "scotch index games",
+                        PALETTE["strong"]
+                    )
                 )
             )
         )
+
+    @staticmethod
+    def march(piece: str | Text, rank: str, *lines: Text) -> Table:
+        """
+        Sets one step of the march a store makes toward its next command:
+        the square, the piece standing on it, and `lines` beside them, a bar
+        drawn beneath the piece where `lines` runs past one.
+        """
+        step = Table.grid(padding=(0, 1))
+        step.add_column(style=PALETTE["mute"])
+        step.add_column(width=1)
+        step.add_column()
+        step.add_row(rank, piece, lines[0])
+
+        for at, line in enumerate(lines[1:], 1):
+            step.add_row("", "│" if at == len(lines) - 1 else "", line)
+
+        return step
 
 
 def game(reference: str):

@@ -84,18 +84,17 @@ def figure(count: int) -> Text:
     return Text(f"{count:,}", PALETTE["strong"])
 
 
-def gutter(*rows: tuple[str, RenderableType], spaced: bool = True) -> Table:
+def gutter(*rows: tuple[str, RenderableType]) -> Table:
     """
     Sets each of `rows` out as a label right-aligned in a nine-cell column
-    in the accent color, beside what it names, a blank line between them
-    where `spaced`.
+    in the accent color, beside what it names, a blank line between them.
     """
     table = Table.grid(padding=(0, 1))
     table.add_column(justify="right", style=PALETTE["accent"], width=9)
     table.add_column(overflow="fold")
 
     for at, (label, body) in enumerate(rows):
-        if at and spaced:
+        if at:
             table.add_row()
 
         table.add_row(label, body)
