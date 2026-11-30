@@ -1,7 +1,7 @@
- sections section     files    read    below floor    repeats   unread   indexed
+ sections section      files   read     below floor    repeats   unread  indexed
           ──────────────────────────────────────────────────────────────────────
-          Players         1       1              –          –        –         1
+          Players          1      1               –          –        –        1
                                                                                 
-          all             1       1              –          –        –         1
+          all              1      1               –          –        –        1
                                                                                 
   indexed 1 games into <index>

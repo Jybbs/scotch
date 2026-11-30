@@ -247,7 +247,7 @@ class Report:
         table.add_column("game", no_wrap=True, style=PALETTE["light"])
 
         if not narrow:
-            table.add_column("players", no_wrap=True, overflow="ellipsis")
+            table.add_column("players", overflow="fold")
 
         if wide:
             table.add_column("event", style=PALETTE["mute"])

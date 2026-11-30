@@ -7,6 +7,7 @@ by its path.
 
 from collections.abc    import Sequence
 from concurrent.futures import ThreadPoolExecutor
+from copy               import copy
 from cyclopts           import App
 from functools          import partial
 from hashlib            import sha256
@@ -15,6 +16,7 @@ from pathlib            import Path
 from polars             import col
 from re                 import fullmatch
 from rich.console       import Console, ConsoleOptions, Group, RenderResult
+from rich.measure       import Measurement
 from rich.progress      import BarColumn, Progress, TextColumn
 from rich.table         import Column, Table
 from rich.text          import Text
@@ -23,7 +25,7 @@ from typing             import NamedTuple
 
 from scotch.cli.settings    import Settings, root
 from scotch.cli.style       import (
-    PALETTE, Width, console, figure, gutter, place, sheet
+    PALETTE, console, figure, gutter, place, sheet
 )
 from scotch.games.schemas   import Origin
 from scotch.index.tables    import Batch, PositionIndex
@@ -92,9 +94,16 @@ class Indexed:
         console : Console,
         options : ConsoleOptions
     ) -> RenderResult:
-        narrow = options.max_width < Width.MEDIUM
-        total  = sum(self.tallies.values(), Tally())
-        left   = [found for note in self.notes if (found := reached(note))]
+        room     = options.max_width - 10
+        total    = sum(self.tallies.values(), Tally())
+        left     = [found for note in self.notes if (found := reached(note))]
+        sections = self.table(total)
+        narrow   = not fits(
+            console    = console,
+            options    = options,
+            renderable = sections,
+            room       = room
+        )
 
         yield gutter(
             (
@@ -106,7 +115,7 @@ class Indexed:
                     )
                 )
                 if narrow
-                else self.table(total)
+                else sections
             ),
             (
                 "indexed",
@@ -128,7 +137,12 @@ class Indexed:
                                     PALETTE["mute"]
                                 )
                             ),
-                            self.leftovers(left, narrow)
+                            self.leftovers(
+                                left,
+                                console = console,
+                                options = options,
+                                room    = room
+                            )
                         )
                     )
                 ]
@@ -137,35 +151,51 @@ class Indexed:
         )
 
     @staticmethod
-    def leftovers(left: Sequence[tuple[str, str, str, str]], narrow: bool) -> Table:
+    def leftovers(
+        left    : Sequence[tuple[str, str, str, str]],
+        *,
+        console : Console,
+        options : ConsoleOptions,
+        room    : int
+    ) -> Table:
         """
-        Lists each game with the move the reader found illegal in it.
+        Lists each game with the move the reader found illegal in it, in
+        columns where they fit in `room` cells and one to a line where not.
         """
-        if narrow:
-            table = Table.grid(expand=True)
-            table.add_column(no_wrap=True, overflow="ellipsis")
-
-            for game, players, number, move in left:
-                table.add_row(Text(game, PALETTE["light"]))
-                table.add_row(Text(f"  {players}"))
-                table.add_row(
-                    Text.assemble(
-                        ("  illegal ", PALETTE["mute"]),
-                        (f"{number} ", PALETTE["mute"]),
-                        (move, PALETTE["stored"] + PALETTE["strong"])
-                    )
-                )
-
-            return table
-
         table = sheet(expand=True)
         table.add_column("game", no_wrap=True, style=PALETTE["light"])
-        table.add_column("players", no_wrap=True, overflow="ellipsis")
-        table.add_column("move", justify="right", style=PALETTE["mute"])
-        table.add_column("illegal", style=PALETTE["stored"] + PALETTE["strong"])
+        table.add_column("players", overflow="fold")
+        table.add_column("move", justify="right", no_wrap=True, style=PALETTE["mute"])
+        table.add_column(
+            "illegal",
+            no_wrap = True,
+            style   = PALETTE["stored"] + PALETTE["strong"]
+        )
 
         for row in left:
             table.add_row(*row)
+
+        if fits(
+            console    = console,
+            options    = options,
+            renderable = table,
+            room       = room
+        ):
+            return table
+
+        table = Table.grid(expand=True)
+        table.add_column(overflow="fold")
+
+        for game, players, number, move in left:
+            table.add_row(Text(game, PALETTE["light"]))
+            table.add_row(Text(f"  {players}"))
+            table.add_row(
+                Text.assemble(
+                    ("  illegal ", PALETTE["mute"]),
+                    (f"{number} ", PALETTE["mute"]),
+                    (move, PALETTE["stored"] + PALETTE["strong"])
+                )
+            )
 
         return table
 
@@ -197,7 +227,8 @@ class Indexed:
         """
         floors = set(self.floors.values())
         table  = sheet(expand=True)
-        table.add_column("section", style=PALETTE["light"])
+        table.collapse_padding = True
+        table.add_column("section", no_wrap=True, style=PALETTE["light"])
 
         for name, style in (
             ("files", PALETTE["mute"]),
@@ -210,7 +241,7 @@ class Indexed:
             ("unread", PALETTE["stored"]),
             ("indexed", PALETTE["strong"])
         ):
-            table.add_column(name, justify="right", style=style)
+            table.add_column(name, justify="right", no_wrap=True, style=style)
 
         for section, tally in self.tallies.items():
             table.add_row(section, *tally.cells)
@@ -255,6 +286,22 @@ def code() -> str:
         digest.update(path.read_bytes())
 
     return digest.hexdigest()
+
+
+def fits(
+    console    : Console,
+    options    : ConsoleOptions,
+    renderable : Table,
+    room       : int
+) -> bool:
+    """
+    Reads whether `renderable` holds every cell of its columns in `room`
+    cells.
+    """
+    flat        = copy(renderable)
+    flat.expand = False
+
+    return Measurement.get(console, options.update_width(10_000), flat).maximum <= room
 
 
 def games():

@@ -27,8 +27,10 @@ class Chessboard:
     """
     A board of eight ranks, each file two cells wide, on squares of two
     colors with the rank numbers to its left and the file letters beneath,
-    each square in `marks` set in the color it names and a dot standing on
-    each empty dark square where color is off.
+    each square in `marks` set in the color it names and a dot standing
+    on each empty dark square where color is off. Each line is set to
+    wrap nowhere, since Rich trims trailing blanks by code points, and the
+    selector after a black pawn adds one a cell does not hold.
     """
 
     def __init__(self, board: Board, marks: dict[int, str] | None = None):
@@ -43,7 +45,7 @@ class Chessboard:
         colored = console.color_system is not None
 
         for rank in range(7, -1, -1):
-            line = Text(f"{rank + 1} ", style=PALETTE["mute"])
+            line = Text(f"{rank + 1} ", no_wrap=True, style=PALETTE["mute"])
 
             for file in range(8):
                 spot  = square(file, rank)
@@ -61,7 +63,7 @@ class Chessboard:
 
             yield line
 
-        yield Text("  a b c d e f g h", style=PALETTE["mute"])
+        yield Text("  a b c d e f g h", no_wrap=True, style=PALETTE["mute"])
 
     def __rich_measure__(
         self,

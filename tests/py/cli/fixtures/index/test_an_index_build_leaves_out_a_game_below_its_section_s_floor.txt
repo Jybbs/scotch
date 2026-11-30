@@ -1,7 +1,7 @@
- sections section     files    read    below 2500    repeats    unread   indexed
+ sections section      files    read    below 2500    repeats   unread   indexed
           ──────────────────────────────────────────────────────────────────────
-          Players         1       2             1          –         –         1
+          Players          1       2             1          –        –         1
                                                                                 
-          all             1       2             1          –         –         1
+          all              1       2             1          –        –         1
                                                                                 
   indexed 1 games into <index>

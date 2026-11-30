@@ -243,10 +243,10 @@ class Position:
         beside its players, the players beneath where the console is narrow.
         """
         games = Table.grid(padding=(0, 2))
-        games.add_column(no_wrap=narrow)
+        games.add_column(overflow="fold")
 
         if not narrow:
-            games.add_column()
+            games.add_column(overflow="fold")
 
         for found in self.answer.games:
             where = Text.assemble(("◷ ", PALETTE["amber"]), reference(found.origin))
@@ -291,10 +291,10 @@ class Store:
             listed = [*listed[:2], None, *listed[-2:]]
 
         files = Table.grid(padding=(0, 2))
-        files.add_column(no_wrap=narrow)
+        files.add_column(overflow="fold")
 
         if not narrow:
-            files.add_column()
+            files.add_column(overflow="fold")
 
         for entry in listed:
             if entry is None:
