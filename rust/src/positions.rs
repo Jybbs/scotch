@@ -29,7 +29,7 @@ use std::{
 };
 
 use integer_encoding::{VarIntReader, VarIntWriter};
-use itertools::{Itertools, izip};
+use itertools::{Either, Itertools, izip};
 use memmap2::Mmap;
 use rayon::{
     iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator},
@@ -238,6 +238,10 @@ pub struct Stored<'a> {
     pub dated: u32,
     /// The place of the game's result among `Outcomes`.
     pub result: u8,
+    /// The key of each position the mainline reaches as 8 little-endian
+    /// bytes, from the one the game starts from, which saves playing the
+    /// mainline again, or `None` to play it.
+    pub keys: Option<&'a [u8]>,
 }
 
 /// An unbroken run of positions a stored game shares with a submitted game.
@@ -1462,17 +1466,25 @@ fn reached(by_slot: &[Stored<'_>]) -> Vec<Row> {
         .par_iter()
         .enumerate()
         .flat_map_iter(|(slot, game)| {
-            Board::started(game.fen, game.variant)
-                .into_iter()
-                .flat_map(move |board| {
+            let slot = u32::try_from(slot).unwrap();
+
+            if let Some(keys) = game.keys {
+                return Either::Left((0u16..).zip(keys.as_chunks::<8>().0).map(
+                    move |(ply, key)| Row {
+                        key: u64::from_le_bytes(*key),
+                        ply,
+                        slot,
+                    },
+                ));
+            }
+
+            Either::Right(Board::started(game.fen, game.variant).into_iter().flat_map(
+                move |board| {
                     (0u16..)
                         .zip(Reader::new(game.moves).keys(board, game.plies))
-                        .map(move |(ply, key)| Row {
-                            key,
-                            ply,
-                            slot: u32::try_from(slot).unwrap(),
-                        })
-                })
+                        .map(move |(ply, key)| Row { key, ply, slot })
+                },
+            ))
         })
         .collect()
 }
@@ -1768,6 +1780,7 @@ mod tests {
                 standing: game.1,
                 dated: game.2,
                 result: game.3,
+                keys: None,
             })
             .collect_vec();
 
@@ -2218,6 +2231,7 @@ mod tests {
             standing: 0,
             dated: 0,
             result: 0,
+            keys: None,
         }])
         .unwrap();
 
@@ -2249,6 +2263,7 @@ mod tests {
             standing: 0,
             dated: 0,
             result: 0,
+            keys: None,
         };
         let positions = Positions::build(&[
             stored(&plain, None, None),
@@ -2287,6 +2302,7 @@ mod tests {
             standing: 0,
             dated: 0,
             result: 3,
+            keys: None,
         }])
         .unwrap();
 

@@ -37,11 +37,13 @@ jobs:
           restore-keys: downloads-
       - name: Fetch the games
         run: mise run data:fetch
-      - name: Hash the files and the floors
+      - name: Write the digests of the files
+        run: jq --sort-keys '.downloads | map_values(.sha256)' .cache/data/downloads/manifest.json > .cache/data/digests.json
+      - name: Hash the digests and the floors
         env:
-          BATCHES: ${{ hashFiles('.cache/data/downloads/manifest.json', 'src/scotch/sources/sources.toml') }}
-          DOWNLOADS: ${{ hashFiles('.cache/data/downloads/manifest.json') }}
-          STORE: ${{ hashFiles('.cache/data/downloads/manifest.json', '.mise/tasks/data/**', 'rust/**', 'src/scotch/games/*.py', 'src/scotch/index/*.py', 'src/scotch/sources/*.py', 'src/scotch/sources/sources.toml', 'src/scotch/cli/index.py', 'src/scotch/cli/publish.py', 'uv.lock') }}
+          BATCHES: ${{ hashFiles('.cache/data/digests.json', 'src/scotch/sources/sources.toml') }}
+          DOWNLOADS: ${{ hashFiles('.cache/data/digests.json') }}
+          STORE: ${{ hashFiles('.cache/data/digests.json', '.mise/tasks/data/**', 'rust/**', 'src/scotch/games/*.py', 'src/scotch/index/*.py', 'src/scotch/sources/*.py', 'src/scotch/sources/sources.toml', 'src/scotch/cli/index.py', 'src/scotch/cli/publish.py', 'uv.lock') }}
         id: files
         run: |
           echo "batches=$BATCHES" >> "$GITHUB_OUTPUT"

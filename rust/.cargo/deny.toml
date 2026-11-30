@@ -5,13 +5,14 @@ yanked       = "deny"
 
 [bans]
 multiple-versions = "deny"
+skip              = [{ crate = "syn@2.0.119", reason = "windows-implement, windows-interface, and zerocopy-derive require syn 2 while thiserror-impl requires syn 3" }]
 wildcards         = "deny"
 
 [graph]
 all-features = true
 
 [licenses]
-allow      = ["Apache-2.0", "MIT", "Unicode-3.0"]
+allow      = ["Apache-2.0", "CC0-1.0", "MIT", "Unicode-3.0"]
 exceptions = [
     { allow = ["Apache-2.0 WITH LLVM-exception"], crate = "target-lexicon" },
     { allow = ["GPL-3.0-or-later"], crate = "shakmaty" }

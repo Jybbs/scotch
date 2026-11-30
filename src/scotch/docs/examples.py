@@ -12,6 +12,8 @@ from pathlib  import Path
 from pydantic import BaseModel, Field, NonNegativeInt
 from typing   import Annotated, Self
 
+from scotch.cli.match     import Report
+from scotch.cli.style     import plain
 from scotch.games.schemas import Frame, Game
 from scotch.index.schemas import Export, Span
 from scotch.index.tables  import PositionIndex
@@ -178,7 +180,7 @@ class Example(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             span      = match.span,
             stored    = Shown.from_game(match.game, self.shown),
             submitted = Shown.from_game(submitted, self.shown),
-            summary   = match.report()
+            summary   = plain(Report(match))
         )
 
     def exported(self, root: Path, index: PositionIndex | None = None) -> Export:

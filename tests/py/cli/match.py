@@ -18,14 +18,16 @@ from io               import BytesIO, StringIO
 from os               import strerror
 from pathlib          import Path
 from pytest           import CaptureFixture, MonkeyPatch, mark, param, raises
+from rich.console     import Console
 from syrupy.assertion import SnapshotAssertion
 from types            import SimpleNamespace
 from zlib             import decompress
 
 from scotch.cli             import app
+from scotch.cli.match       import Report
 from scotch.docs.stops      import Stops
 from scotch.games.schemas   import Game, Origin
-from scotch.index.schemas   import Export
+from scotch.index.schemas   import Export, Match, Span
 from scotch.index.tables    import PositionIndex
 from scotch.sources.schemas import Download, Manifest
 
@@ -98,40 +100,34 @@ def test_standard_input_holding_no_game_exits_naming_it(monkeypatch: MonkeyPatch
 
 
 @mark.parametrize(
-    ("argv", "continuation"),
-    [
-        param((), "Continues 2...Nc6 3. Bb5 1-0", id="to-the-end"),
-        param(("--plies", "1"), "Continues 2...Nc6", id="cut-short")
-    ]
+    "argv",
+    [param((), id="to-the-end"), param(("--plies", "1"), id="cut-short")]
 )
 @mark.usefixtures("indexed")
 def test_plies_cuts_the_continuation_short(
-    argv         : tuple[str, ...],
-    capsys       : CaptureFixture[str],
-    continuation : str,
-    pgn          : Callable[..., Path]
+    argv     : tuple[str, ...],
+    capsys   : CaptureFixture[str],
+    pgn      : Callable[..., Path],
+    snapshot : SnapshotAssertion
 ):
     """
     Asserts that a match prints the stored game's moves through its result,
     and that `--plies` cuts them short.
     """
     assert invoke("match", "game", str(pgn("1. e4 e5 2. Nf3 d6 *")), *argv) == 0
-    assert continuation in capsys.readouterr().out.splitlines()
+    assert capsys.readouterr().out == snapshot
 
 
 @mark.parametrize(
-    ("copies", "counted"),
-    [
-        param(2, "1 other stored game shares a run as long", id="singular"),
-        param(3, "2 other stored games share a run as long", id="plural")
-    ]
+    "copies",
+    [param(2, id="singular"), param(3, id="plural")]
 )
 def test_a_match_counts_the_other_games_sharing_a_run_as_long(
-    capsys  : CaptureFixture[str],
-    copies  : int,
-    counted : str,
-    data    : Path,
-    pgn     : Callable[..., Path]
+    capsys   : CaptureFixture[str],
+    copies   : int,
+    data     : Path,
+    pgn      : Callable[..., Path],
+    snapshot : SnapshotAssertion
 ):
     """
     Asserts that a match names how many other stored games share a run as
@@ -140,7 +136,7 @@ def test_a_match_counts_the_other_games_sharing_a_run_as_long(
     PositionIndex.build([line("e4")] * copies).write(data / "index")
 
     assert invoke("match", "game", str(pgn("1. e4 *"))) == 0
-    assert counted in capsys.readouterr().out.splitlines()
+    assert capsys.readouterr().out == snapshot
 
 
 @mark.parametrize("command", ["game", "games"])
@@ -268,23 +264,23 @@ def test_an_index_holding_another_layout_exits_naming_where_it_was_read(
     ) == f"The index under {relaid} holds another layout"
 
 
-def test_an_index_of_an_earlier_layout_exits_naming_where_it_was_read(
-    data   : Path,
-    pgn    : Callable[..., Path],
-    relaid : Path
-):
+def test_a_null_move_where_the_games_part_marks_no_square():
     """
-    Asserts that a folder holding a games table under another layout and
-    no file of positions exits nonzero as another layout rather than as
-    no index.
+    Asserts that the board of a match whose submitted game parts on a null
+    move marks no square for it.
     """
-    PositionIndex.path(relaid).rename(data / "moved")
+    console = Console(color_system="truecolor", force_terminal=True, width=100)
+    match   = Match(
+        game      = line("e4"),
+        span      = Span(length=1, offset=0, start=0),
+        submitted = line("--", "e5"),
+        ties      = 0
+    )
 
-    assert invoke(
-        "match",
-        "game",
-        str(pgn("1. e4 *"))
-    ) == f"The index under {relaid} holds another layout"
+    with console.capture() as capture:
+        console.print(Report(match))
+
+    assert "48;2;51;120;191" not in capture.get()
 
 
 @mark.usefixtures("indexed")
@@ -331,6 +327,25 @@ def test_json_of_a_lone_hyphen_prints_the_export_alone(
     )
 
 
+def test_an_index_of_an_earlier_layout_exits_naming_where_it_was_read(
+    data   : Path,
+    pgn    : Callable[..., Path],
+    relaid : Path
+):
+    """
+    Asserts that a folder holding a games table under another layout and
+    no file of positions exits nonzero as another layout rather than as
+    no index.
+    """
+    PositionIndex.path(relaid).rename(data / "moved")
+
+    assert invoke(
+        "match",
+        "game",
+        str(pgn("1. e4 *"))
+    ) == f"The index under {relaid} holds another layout"
+
+
 def test_json_writes_the_export_of_the_match(indexed: Game, pgn: Callable[..., Path]):
     """
     Asserts that `--json` writes the export of the match to the file it
@@ -366,30 +381,8 @@ def test_link_prints_after_the_games_top_lists(
 
     printed = capsys.readouterr().out.splitlines()
 
-    assert printed[-2].startswith("Other vs. ?")
+    assert any("Other" in line for line in printed[:-1])
     assert "/viewer#match=" in printed[-1]
-
-
-def test_link_prints_the_address_opening_the_export_last(
-    capsys  : CaptureFixture[str],
-    indexed : Game,
-    pgn     : Callable[..., Path]
-):
-    """
-    Asserts that `--link` prints, after the report, the address of the
-    Viewer holding the export of the match in its fragment.
-    """
-    path   = pgn("1. e4 e5 2. Nf3 d6 *")
-    [game] = Game.read(path)
-
-    assert invoke("match", "game", str(path), "--link") == 0
-
-    printed = capsys.readouterr().out.splitlines()
-
-    assert printed[0].startswith("players/White.zip:1  White, W vs. Black, B")
-    assert Export.model_validate_json(
-        decompress(urlsafe_b64decode(printed[-1].partition("/viewer#match=")[2]))
-    ) == Export.from_match(PositionIndex.build([indexed]).match(game), game)
 
 
 @mark.usefixtures("indexed")
@@ -407,7 +400,9 @@ def test_link_of_a_game_sharing_no_position_opens_the_submitted_game_alone(
 
     printed = capsys.readouterr().out.splitlines()
 
-    assert printed[0] == "No stored game shares a position with this game"
+    assert printed[0].split(maxsplit=1) == [
+        "stored", "no stored game shares a position with this game"
+    ]
     assert "/viewer#match=" in printed[1]
 
 
@@ -469,47 +464,45 @@ def test_games_prints_one_line_for_each_game_of_a_file(
     assert capsys.readouterr().out.replace(path.name, "game.pgn") == snapshot
 
 
-def test_top_lists_the_next_games_each_at_its_longest_run(
-    capsys : CaptureFixture[str],
-    data   : Path,
-    pgn    : Callable[..., Path]
+@mark.usefixtures("indexed")
+def test_games_stacks_each_line_on_a_narrow_console(
+    capsys      : CaptureFixture[str],
+    monkeypatch : MonkeyPatch,
+    pgn         : Callable[..., Path],
+    snapshot    : SnapshotAssertion
 ):
     """
-    Asserts that `--top 2` prints the match, then a line for each of the
-    next two stored games, each once, the longest run first, then the game
-    whose ratings rank highest.
+    Asserts that `scotch match games` on a console 40 columns wide sets the
+    row of dots and the count of positions on lines of their own, and wraps
+    the line beneath at the console's edge.
     """
-    PositionIndex.build(
-        [
-            line(
-                *moves,
-                origin = Origin(address="https://example.com/A.zip", place=place),
-                **tags
-            )
-            for place, (moves, tags) in enumerate(
-                (
-                    (("e4", "c5"), {"White": "Three"}),
-                    (("e4", "e5", "Nf3"), {"White": "One"}),
-                    (("e4", "e5"), {"White": "Unrated"}),
-                    (("e4", "e5"), {"White": "Two", "WhiteElo": "2000"})
-                ),
-                start = 1
-            )
-        ]
-    ).write(data / "index")
+    monkeypatch.setenv("COLUMNS", "40")
+    path = pgn('1. e4 e5 2. Nf3 d6 *\n\n[Event "?"]\n1. e4 e5 2. Qxf7 *\n')
 
-    assert invoke(
-        "match", "game", str(pgn("1. e4 e5 2. Nf3 Nf6 *")), "--top", "2"
-    ) == 0
-    assert [
-        printed
-        for printed in capsys.readouterr().out.splitlines()
-        if printed.startswith("A.zip")
-    ] == [
-        "A.zip:2  One vs. ?, ?, ????.??.??",
-        "A.zip:4  Two vs. ?, ?, ????.??.??, 3 positions",
-        "A.zip:3  Unrated vs. ?, ?, ????.??.??, 3 positions"
-    ]
+    assert invoke("match", "games", str(path)) == 0
+    assert capsys.readouterr().out.replace(path.name, "game.pgn") == snapshot
+
+
+def test_link_prints_the_address_opening_the_export_last(
+    capsys  : CaptureFixture[str],
+    indexed : Game,
+    pgn     : Callable[..., Path]
+):
+    """
+    Asserts that `--link` prints, after the report, the address of the
+    Viewer holding the export of the match in its fragment.
+    """
+    path   = pgn("1. e4 e5 2. Nf3 d6 *")
+    [game] = Game.read(path)
+
+    assert invoke("match", "game", str(path), "--link") == 0
+
+    printed = capsys.readouterr().out.splitlines()
+
+    assert "players/White.zip:1" in printed[0]
+    assert Export.model_validate_json(
+        decompress(urlsafe_b64decode(printed[-1].partition("/viewer#match=")[2]))
+    ) == Export.from_match(PositionIndex.build([indexed]).match(game), game)
 
 
 @mark.parametrize("command", ["game", "games"])
@@ -543,10 +536,46 @@ def test_a_match_warns_where_the_files_changed_since_the_index_was_built(
     monkeypatch.setattr("scotch.cli.settings.stderr", stderr := StringIO())
 
     assert invoke("match", command, str(pgn("1. e4 e5 2. Nf3 d6 *"))) == 0
-    assert "players/White.zip:1  White, W vs. Black, B" in capsys.readouterr().out
+    assert "players/White.zip:1" in capsys.readouterr().out
     assert stderr.getvalue() == (
         f"The files under {data / 'downloads'} have changed since the index was"
         " built from them, so run `scotch index games` to rebuild it\n"
         if warned
         else ""
     )
+
+
+def test_top_lists_the_next_games_each_at_its_longest_run(
+    capsys   : CaptureFixture[str],
+    data     : Path,
+    pgn      : Callable[..., Path],
+    snapshot : SnapshotAssertion
+):
+    """
+    Asserts that `--top 2` prints the match, then a line for each of the
+    next two stored games, each once, the longest run first, then the game
+    whose ratings rank highest.
+    """
+    PositionIndex.build(
+        [
+            line(
+                *moves,
+                origin = Origin(address="https://example.com/A.zip", place=place),
+                **tags
+            )
+            for place, (moves, tags) in enumerate(
+                (
+                    (("e4", "c5"), {"White": "Three"}),
+                    (("e4", "e5", "Nf3"), {"White": "One"}),
+                    (("e4", "e5"), {"White": "Unrated"}),
+                    (("e4", "e5"), {"White": "Two", "WhiteElo": "2000"})
+                ),
+                start = 1
+            )
+        ]
+    ).write(data / "index")
+
+    assert invoke(
+        "match", "game", str(pgn("1. e4 e5 2. Nf3 Nf6 *")), "--top", "2"
+    ) == 0
+    assert capsys.readouterr().out == snapshot

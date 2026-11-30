@@ -1,0 +1,19 @@
+   stored players/White.zip:1                     
+          White, W vs. Black, B                   
+          Event 2000                              
+                                                  
+   shares 4 positions, plies 0–3 and 0–3          
+                                                  
+    parts 8 ♜ ♞ ♝ ♛ ♚ ♝ ♞ ♜                       
+          7 ♟︎ ♟︎ ♟︎ ♟︎ · ♟︎ ♟︎ ♟︎                       
+          6   ·   ·   ·   ·                       
+          5 ·   ·   ♟︎   ·       2...d6   submitted
+          4   ·   · ♙ ·   ·     2...Nc6  stored   
+          3 ·   ·   · ♘ ·                         
+          2 ♙ ♙ ♙ ♙   ♙ ♙ ♙                       
+          1 ♖ ♘ ♗ ♕ ♔ ♗ · ♖                       
+            a b c d e f g h                       
+                                                  
+continues 2...Nc6 3. Bb5 1-0                      
+                                                  
+     ties 0 other stored games share all 4        

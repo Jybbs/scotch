@@ -26,7 +26,7 @@ name        = "🕯️ games"
 [[labels]]
 color       = "5b9bd5"
 description = "The game sources, their fetch and provenance, and the index built from the fetched files"
-name        = "🪺 store"
+name        = "🗄️ store"
 
 [[labels]]
 color       = "6e4527"

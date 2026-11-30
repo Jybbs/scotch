@@ -653,8 +653,8 @@ class Census:
                     downloads,
                     sources[address],
                     self.sources.floor(sources[address])
-                ).summary.splitlines()
-                if line.startswith("Left out game") and ": illegal san" in line
+                ).notes
+                if ": illegal san" in line
             ),
             ""
         )

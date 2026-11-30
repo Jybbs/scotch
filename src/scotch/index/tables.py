@@ -6,7 +6,7 @@ out, and the `Batch` of games each fetched file holds, which `scotch index
 games` merges into one index.
 """
 
-from chess              import Move
+from chess              import Move, STARTING_FEN
 from collections.abc    import Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses        import dataclass, field
@@ -21,14 +21,15 @@ from polars          import (
     UInt8,
     col,
     concat,
+    from_arrow,
     lit,
-    read_parquet,
     read_parquet_schema,
     scan_parquet,
     struct
 )
 from polars.exceptions import ComputeError, SchemaError
 from shutil            import rmtree
+from struct            import pack
 from typing            import Any, Self
 from zlib              import compress
 
@@ -39,12 +40,12 @@ from scotch.index.schemas   import (
     GAMES,
     LEFT,
     Match,
+    REASONS,
     RESULTS,
     ROWS,
     RUNS,
     Reply,
-    Span,
-    counted
+    Span
 )
 from scotch.sources.schemas import Source
 from scotch.sources.writers import replaced
@@ -78,9 +79,10 @@ class PositionIndex:
                         blank line or the result ending its moves.
         """
         fen, moves, fields = None, (), position.split()
+        reached            = STARTING_FEN
 
         if fields and "/" in fields[0]:
-            fen = " ".join(fields)
+            fen = reached = " ".join(fields)
 
             if len(fields) < 4:
                 raise ValueError(
@@ -90,6 +92,7 @@ class PositionIndex:
                 )
         elif line := next(Game.parse(position), None):
             fen, moves = line.tags.get("FEN"), [move.uci() for move in line.moves]
+            reached    = line.at(len(moves)).fen()
             problems   = (
                 *line.problems,
                 *(f"names no move: {word!r}" for word in readers.skipped(position)),
@@ -107,6 +110,7 @@ class PositionIndex:
 
         return Answer(
             ended   = Reply(outcomes=ended, san="end"),
+            fen     = reached,
             games   = self.listed(games),
             replies = [Reply(outcomes=outcomes, san=san) for san, outcomes in replies]
         )
@@ -172,6 +176,29 @@ class PositionIndex:
                 f"{clashes.height} keys are shared by different games"
             )
 
+    @staticmethod
+    def digested(
+        fen     : str | None,
+        moves   : bytes,
+        roster  : Iterable[str],
+        variant : str | None
+    ) -> int:
+        """
+        Hashes the fields `keyed` names, given as their values.
+        """
+        digest = blake2b(digest_size=8)
+
+        for part in (variant, *roster, fen, moves):
+            data = (
+                b"\0"
+                if part is None
+                else part if isinstance(part, bytes) else part.encode()
+            )
+            digest.update(len(data).to_bytes(4, "little"))
+            digest.update(data)
+
+        return int.from_bytes(digest.digest(), "little")
+
     def game(self, number: int) -> Game:
         """
         Reads back the stored game at `number` in the order the index holds
@@ -208,23 +235,12 @@ class PositionIndex:
         `Game.encoded` writes it, each led by its length so no two games
         share the bytes hashed, into 64 bits.
         """
-        digest = blake2b(digest_size=8)
-
-        for part in (
-            game.tags.get("Variant"),
-            *game.roster,
+        return PositionIndex.digested(
             game.tags.get("FEN"),
-            game.encoded
-        ):
-            data = (
-                b"\0"
-                if part is None
-                else part if isinstance(part, bytes) else part.encode()
-            )
-            digest.update(len(data).to_bytes(4, "little"))
-            digest.update(data)
-
-        return int.from_bytes(digest.digest(), "little")
+            game.encoded,
+            game.roster,
+            game.tags.get("Variant")
+        )
 
     def listed(self, numbers: Iterable[int]) -> list[Game]:
         """
@@ -343,7 +359,6 @@ class PositionIndex:
                     column.to_list()
                     for column in frame.select(
                         "moves",
-                        "plies",
                         "fen",
                         "variant",
                         "standing",
@@ -353,7 +368,8 @@ class PositionIndex:
                             range(len(RESULTS)),
                             default      = len(RESULTS) - 1,
                             return_dtype = UInt8
-                        )
+                        ),
+                        "positions"
                     )
                 )
             )
@@ -491,23 +507,24 @@ class PositionIndex:
         return DataFrame(
             [
                 {
-                    "dated"    : game.dated,
-                    "errors"   : game.errors,
-                    "fen"      : game.tags.get("FEN"),
-                    "key"      : PositionIndex.keyed(game),
-                    "moves"    : game.encoded,
-                    "rating"   : game.rating,
-                    "origin"   : game.origin.model_dump() if game.origin else None,
-                    "plies"    : max(len(game.keys) - 1, 0),
-                    "result"   : game.tags["Result"],
-                    "roster"   : game.roster,
-                    "standing" : game.standing,
-                    "tags"     : [
+                    "dated"     : game.dated,
+                    "errors"    : game.errors,
+                    "fen"       : game.tags.get("FEN"),
+                    "key"       : PositionIndex.keyed(game),
+                    "moves"     : game.encoded,
+                    "rating"    : game.rating,
+                    "origin"    : game.origin.model_dump() if game.origin else None,
+                    "plies"     : max(len(game.keys) - 1, 0),
+                    "positions" : pack(f"<{len(game.keys)}Q", *game.keys),
+                    "result"    : game.tags["Result"],
+                    "roster"    : game.roster,
+                    "standing"  : game.standing,
+                    "tags"      : [
                         {"name": name, "value": value}
                         for name, value in game.tags.items()
                         if name != "Result"
                     ],
-                    "variant"  : game.tags.get("Variant")
+                    "variant"   : game.tags.get("Variant")
                 }
                 for game in games
             ],
@@ -576,13 +593,6 @@ class PositionIndex:
             ):
                 written.result()
 
-    def written(self, directory: Path) -> str:
-        """
-        Writes the count of games the index holds beside `directory`, as
-        `scotch index games` prints it once it writes the index there.
-        """
-        return f"Indexed {counted(self.positions.games)} into {directory}"
-
 
 @dataclass(frozen=True, kw_only=True)
 class Batch:
@@ -592,13 +602,15 @@ class Batch:
     under the columns `ROWS` declares, each game rated below the floor
     or read with a problem recorded in `omitted` under the columns `LEFT`
     declares, and the line naming each problem of a game left out for a
-    report as `notes`.
+    report as `notes`. A batch read from its file holds both tables in
+    memory, whereas one `scan` opens holds each as a lazy scan of the file
+    that keeps it.
     """
 
     floor   : int
     notes   : tuple[str, ...]
-    omitted : DataFrame
-    rows    : DataFrame
+    omitted : DataFrame | LazyFrame
+    rows    : DataFrame | LazyFrame
     source  : Source
 
     @property
@@ -606,25 +618,36 @@ class Batch:
         """
         Counts the games the file holds rated below the floor.
         """
+        return self.left("below")
+
+    @property
+    def games(self) -> int:
+        """
+        Counts the games the file holds, those laid out as rows and those
+        left out.
+        """
+        return self.held + self.left(*REASONS.categories)
+
+    @property
+    def held(self) -> int:
+        """
+        Counts the games the file holds that the batch lays out as rows.
+        """
         return (
-            self.omitted.get_column("reason")
-                .eq("below")
-                .sum()
+            self.rows.lazy()
+                .select(col("dated").len())
+                .collect()
+                .item()
         )
 
     @property
-    def summary(self) -> str:
+    def unread(self) -> int:
         """
-        Writes the count of games read from the file beside the count left
-        below its floor where it has one, then one line for each problem of
-        a game left out naming its place in the file and its players.
+        Counts the games the file holds that the reader recorded a problem
+        for or whose `Variant` tag names a variant other than standard
+        chess.
         """
-        count = counted(self.rows.height + self.omitted.height)
-        floor = f", {self.below:,} left below {self.floor}" if self.floor else ""
-
-        return "\n".join(
-            (f"Read {count} from {self.source.address}{floor}", *self.notes)
-        )
+        return self.left("unread", "variant")
 
     @classmethod
     def cached(
@@ -635,25 +658,19 @@ class Batch:
         *,
         directory : Path,
         folder    : Path
-    ) -> Self:
+    ) -> Path:
         """
-        Reads the batch the folder `folder` keeps for the file `source`
-        declares under the SHA-256 `digest` of its bytes and the `floor`,
-        and where it keeps none reads the file fetched under `directory`
-        through `read` and keeps the batch there, in a folder beside the one
-        it names that it moves onto it once whole, so a read cut off partway
-        keeps no batch.
+        Names the folder `folder` keeps the batch of the file `source`
+        declares in, under the SHA-256 `digest` of its bytes and the
+        `floor`. Where it keeps none, reads the file fetched under
+        `directory` through `read` and keeps the batch there, in a folder
+        beside the one it names that it moves onto it once whole, so a read
+        cut off partway keeps no batch.
         """
         kept = cls.kept(digest, floor, folder, source)
 
         if kept.is_dir():
-            return cls(
-                floor   = floor,
-                notes   = tuple(loads((kept / "notes.json").read_bytes())),
-                omitted = read_parquet(kept / "omitted.parquet"),
-                rows    = read_parquet(kept / "rows.parquet"),
-                source  = source
-            )
+            return kept
 
         batch = cls.read(directory, source, floor)
         part  = kept.with_name(f"{kept.name}.part")
@@ -665,7 +682,7 @@ class Batch:
 
         part.replace(kept)
 
-        return batch
+        return kept
 
     @staticmethod
     def kept(digest: str, floor: int, folder: Path, source: Source) -> Path:
@@ -678,6 +695,17 @@ class Batch:
 
         return folder / f"{address}-{digest}-{floor}"
 
+    def left(self, *reasons: str) -> int:
+        """
+        Counts the games the file holds left out for any of `reasons`.
+        """
+        return (
+            self.omitted.lazy()
+                .select(col("reason").is_in(reasons).sum())
+                .collect()
+                .item()
+        )
+
     @classmethod
     def read(cls, directory: Path, source: Source, floor: int = 0) -> Self:
         """
@@ -685,36 +713,65 @@ class Batch:
         `directory`, leaving out each game rated below `floor`, which keeps
         no moves, and each game whose `problems` hold anything.
         """
-        read  = list(source.games(directory, floor))
-        games = [game for game in read if game.rating >= floor]
-        left  = tuple(game for game in games if game.problems)
+        laid  = []
+        first = 1
+
+        for text in source.texts(directory):
+            part   = readers.rows(text, str(source.address), floor, first)
+            first += part.games
+            laid.append(part)
+
+        address = str(source.address)
 
         return cls(
             floor = floor,
             notes = tuple(
-                f"Left out game {game.origin.place:,} of {game.origin.address},"
-                f" {game.players}: {problem}"
-                for game in left
-                for problem in game.problems
+                f"Left out game {place:,} of {address}, {players}: {problem}"
+                for part in laid
+                for place, players, problems in part.notes
+                for problem in problems
             ),
-            omitted = DataFrame(
+            omitted = concat(
                 [
-                    {
-                        "address" : game.origin.address,
-                        "dated"   : game.dated,
-                        "place"   : game.origin.place,
-                        "rating"  : game.rating,
-                        "reason"  : reason
-                    }
-                    for reason, chosen in (
-                        ("below", (game for game in read if game.rating < floor)),
-                        ("unread", (game for game in left if game.standard)),
-                        ("variant", (game for game in left if not game.standard))
+                    DataFrame(schema=LEFT),
+                    *(
+                        DataFrame(
+                            {
+                                "address" : [address] * len(places),
+                                "dated"   : dates,
+                                "place"   : places,
+                                "rating"  : ratings,
+                                "reason"  : [reason] * len(places)
+                            },
+                            schema = LEFT
+                        )
+                        for reason in ("below", "unread", "variant")
+                        for part in laid
+                        for places, dates, ratings in (getattr(part, reason),)
                     )
-                    for game in chosen
-                ],
-                schema = LEFT
+                ]
             ),
-            rows   = PositionIndex.rows(game for game in games if not game.problems),
+            rows = concat(
+                [
+                    DataFrame(schema=ROWS),
+                    *(from_arrow(part.kept).struct.unnest().select(
+                        ROWS.names()
+                    ) for part in laid)
+                ]
+            ),
             source = source
+        )
+
+    @classmethod
+    def scan(cls, floor: int, kept: Path, source: Source) -> Self:
+        """
+        Opens the batch the folder `kept` holds for the file `source`
+        declares, read at `floor`, as a scan of each table.
+        """
+        return cls(
+            floor   = floor,
+            notes   = tuple(loads((kept / "notes.json").read_bytes())),
+            omitted = scan_parquet(kept / "omitted.parquet"),
+            rows    = scan_parquet(kept / "rows.parquet"),
+            source  = source
         )

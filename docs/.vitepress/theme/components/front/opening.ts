@@ -18,12 +18,12 @@ type Stage = 'empty' | 'run' | 'whole'
 
 /**
  * The demo match's command, without the flag the Guide's run adds, beside the
- * report's first three lines, which name the stored game, count the run the two
+ * report's first three printed lines, which name the stored game, count the run the two
  * games share, and set out where they part.
  */
 const MATCH: typing.Typed = {
   command : runs['match-game'].command.replace(/ --top \d+$/u, ''),
-  out     : runs['match-game'].lines.slice(0, 3)
+  out     : runs['match-game'].lines.filter(Boolean).slice(0, 3)
 }
 /**
  * The replay button in the terminal's title bar, hidden while the session
@@ -100,9 +100,9 @@ function prompt(text: (VNode | string | null)[]): VNode {
 function stageOf(typed: typing.Typing): Stage {
   const frame = typed.frames[typed.at.value]!
   const shown = MATCH.out.slice(0, frame.printed)
-  const said  = (word: string): boolean => shown.some(line => line.startsWith(word))
-  if (!typed.playing.value || said('Parts')) return 'whole'
-  return said('Shares') ? 'run' : 'empty'
+  const said  = (word: string): boolean => shown.some(line => line.trimStart().startsWith(word))
+  if (!typed.playing.value || said('parts')) return 'whole'
+  return said('shares') ? 'run' : 'empty'
 }
 
 /**

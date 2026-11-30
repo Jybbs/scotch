@@ -1,0 +1,19 @@
+   stored                                      
+          ? vs. ?                              
+          ?                                    
+                                               
+   shares 2 positions, plies 0–1 and 0–1       
+                                               
+    parts 8 ♜ ♞ ♝ ♛ ♚ ♝ ♞ ♜                    
+          7 ♟︎ ♟︎ ♟︎ ♟︎ ♟︎ ♟︎ ♟︎ ♟︎                    
+          6   ·   ·   ·   ·                    
+          5 ·   ·   ·   ·       ends  submitted
+          4   ·   · ♙ ·   ·     ends  stored   
+          3 ·   ·   ·   ·                      
+          2 ♙ ♙ ♙ ♙   ♙ ♙ ♙                    
+          1 ♖ ♘ ♗ ♕ ♔ ♗ ♘ ♖                    
+            a b c d e f g h                    
+                                               
+continues *                                    
+                                               
+     ties 1 other stored game shares all 2     

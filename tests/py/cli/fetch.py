@@ -5,12 +5,13 @@ settings its requests run under, and the problem it names where it exits
 nonzero.
 """
 
-from collections.abc import Callable
-from common.app      import invoke
-from common.sources  import FULL, fill, serve
-from pathlib         import Path
-from pytest          import CaptureFixture, MonkeyPatch, mark
-from responses       import RequestsMock
+from collections.abc  import Callable
+from common.app       import invoke
+from common.sources   import FULL, fill, serve
+from pathlib          import Path
+from pytest           import CaptureFixture, MonkeyPatch, mark
+from responses        import RequestsMock
+from syrupy.assertion import SnapshotAssertion
 
 from scotch.sources.schemas import Manifest, Source
 
@@ -82,22 +83,21 @@ def test_a_fetch_prints_each_file_and_records_it_beside_them(
     capsys   : CaptureFixture[str],
     data     : Path,
     declared : Callable[..., tuple[Source, ...]],
+    snapshot : SnapshotAssertion,
     web      : RequestsMock
 ):
     """
     Asserts that a fetch downloads each declared file under the `downloads`
-    folder of the data directory, prints one line naming each as fetched,
-    and records each in the manifest beside them in the order declared.
+    folder of the data directory, prints each as fetched with the size it
+    wrote and a total beneath, and records each in the manifest beside them
+    in the order declared.
     """
     serve("https://example.com/players/A.zip", b"a", web=web)
     serve("https://example.com/players/B.zip", b"b", web=web)
     sources = declared("players/A.zip", "players/B.zip")
 
     assert invoke("fetch", "games") == 0
-    assert capsys.readouterr().out == (
-        "Fetched https://example.com/players/A.zip\n"
-        "Fetched https://example.com/players/B.zip\n"
-    )
+    assert capsys.readouterr().out == snapshot
     assert list(Manifest.read(data / "downloads").downloads) == [
         source.address for source in sources
     ]
@@ -123,6 +123,32 @@ def test_a_fetch_where_two_files_fail_exits_naming_the_first_declared(
     assert str(invoke("fetch", "games")).startswith(
         "Could not fetch https://example.com/players/B.zip:"
     )
+
+
+@mark.usefixtures("data")
+def test_a_fetch_wraps_a_long_file_name_on_a_console_30_columns_wide(
+    capsys      : CaptureFixture[str],
+    declared    : Callable[..., tuple[Source, ...]],
+    monkeypatch : MonkeyPatch,
+    snapshot    : SnapshotAssertion,
+    web         : RequestsMock
+):
+    """
+    Asserts that a fetch on a console 30 columns wide wraps a file name
+    longer than the room beside the gutter onto further lines, with no cell
+    cut short.
+    """
+    name = "players/Long-File-Name-Of-2024-01-Games.zip"
+    serve(f"https://example.com/{name}", b"a", web=web)
+    declared(name)
+    monkeypatch.setenv("COLUMNS", "30")
+
+    assert invoke("fetch", "games") == 0
+
+    out = capsys.readouterr().out
+
+    assert "…" not in out
+    assert out == snapshot
 
 
 @mark.usefixtures("data")
@@ -168,10 +194,11 @@ def test_a_fetch_sends_each_request_under_the_timeout_the_settings_name(
     assert [call.request.req_kwargs["timeout"] for call in web.calls] == [5]
 
 
-def test_a_second_fetch_prints_each_file_the_server_reports_unchanged(
+def test_a_second_fetch_counts_the_files_the_server_reports_unchanged(
     capsys   : CaptureFixture[str],
     data     : Path,
     declared : Callable[..., tuple[Source, ...]],
+    snapshot : SnapshotAssertion,
     web      : RequestsMock
 ):
     """
@@ -186,5 +213,5 @@ def test_a_second_fetch_prints_each_file_the_server_reports_unchanged(
 
     assert list(manifest.downloads) == [source.address]
     assert invoke("fetch", "games") == 0
-    assert capsys.readouterr().out == "Unchanged https://example.com/players/A.zip\n"
+    assert capsys.readouterr().out == snapshot
     assert Manifest.read(data / "downloads") == manifest

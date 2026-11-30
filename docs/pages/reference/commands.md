@@ -7,9 +7,9 @@ Each command the help of `scotch` lists takes a section below, save `scotch cite
 
 Downloads each file `sources.toml` declares into the `downloads` folder of the data directory, in a folder named for the host of its address, and records each one in the `manifest.json` beside them. A file the manifest records is fetched again where the server reports it changed since, where the copy on disk no longer holds the bytes recorded, or where the server sent it with no entity tag to ask about.
 
-Sends the requests concurrently, one thread per file up to 32, and records and prints each file in the order declared.
+Sends the requests concurrently, one thread per file up to 32, and records each file in the order declared.
 
-Prints one line per file, naming it as fetched or as unchanged, and exits nonzero naming the file and the error where the server answers with an error status, where a request fails once every retry has, where the connection breaks while the file downloads, which no retry covers, or where the file cannot be written, leaving no partial file behind.
+Prints each file fetched with its section, its title, and its size, then the count of files unchanged and the count fetched of all the files declared beside their size, and exits nonzero naming the file and the error where the server answers with an error status, where a request fails once every retry has, where the connection breaks while the file downloads, which no retry covers, or where the file cannot be written, leaving no partial file behind.
 
 ```text
 scotch fetch games
@@ -28,20 +28,23 @@ scotch fetch games
 ```
 
 ```text
-Fetched https://www.pgnmentor.com/players/Abdusattorov.zip
-Fetched https://www.pgnmentor.com/players/Adams.zip
-Fetched https://www.pgnmentor.com/players/Akobian.zip
-…
-Fetched https://www.pgnmentor.com/openings/Vienna.zip
+  fetched Abdusattorov.zip Players  Nodirbek Abdusattorov 882.3 kB
+          Adams.zip        Players  Michael Adams         814.3 kB
+          Akobian.zip      Players  Varuzhan Akobian      540.7 kB
+          Vienna.zip       Openings Vienna                  5.6 MB
+
+unchanged 1,461 files
+
+   result 4 fetched of 1,465, 7.9 MB
 ```
 <!-- /run-fetch-games -->
 
 <!-- command-index-games -->
 ## `scotch index games`
 
-Reads the games of every file `scotch fetch games` downloaded into the `downloads` folder of the data directory, handing the files one at a time to a pool of processes, and writes the index of them to its `index` folder beside a copy of the manifest the files were read under, writing them beside that folder first and replacing it only once every file is written, so a build cut off partway leaves the earlier index readable. Each file's games are kept under the `batches` folder of the data directory, in a folder named for the code that reads them, so a file whose bytes and floor are unchanged is read back from there rather than parsed again, and a batch no file reads is removed. Files are parsed largest first and merged in the order `sources.toml` declares them, so a game several files repeat is indexed under the first, and a game rated below the floor `sources.toml` sets for its file's section, a game the reader records an error for, or one whose `Variant` tag names a variant other than standard chess is left out.
+Reads the games of every file `scotch fetch games` downloaded into the `downloads` folder of the data directory, handing the files with no batch kept to a pool of threads that read each and return the folder they keep its batch in, and writes the index of them to its `index` folder beside a copy of the manifest the files were read under, writing them beside that folder first and replacing it only once every file is written, so a build cut off partway leaves the earlier index readable. Each file's games are kept under the `batches` folder of the data directory, in a folder named for the code that reads them, so a file whose bytes and floor are unchanged is read from there rather than parsed again, and a batch no file reads is removed. Files are parsed largest first and merged in the order `sources.toml` declares them, so a game several files repeat is indexed under the first, and a game rated below the floor `sources.toml` sets for its file's section, a game the reader records an error for, or one whose `Variant` tag names a variant other than standard chess is left out.
 
-Prints the count of games read from each file beside the count left below its floor where its section sets one, one line for each problem of a game left out naming its file, its place there, and its players, and the count of games indexed. Exits nonzero where no file has been fetched, or naming each fetched file whose copy on disk no longer holds the bytes the manifest records.
+Prints a bar for each section the files fall in while they are read, then for each section and for all of them the count of files, games read, games left below a floor where a section sets one, repeats of a game another file holds, games the reader could not read, and games indexed, the folder the index is written to, and each game left out for an illegal move with its file, its place there, its players, and the move, then each other note the reader kept. Exits nonzero where no file has been fetched, or naming each file to parse whose copy on disk no longer holds the bytes the manifest records.
 
 ```text
 scotch index games
@@ -63,7 +66,21 @@ scotch index games
 
 ```text
 …
-Indexed 1,147,017 games into .cache/data/index
+ sections section    files       read  below 2500  repeats  unread    indexed
+          ───────────────────────────────────────────────────────────────────
+          Players      250    525,802           –   90,754       3    435,045
+          Events       982     87,426           –   55,945       –     31,481
+          Openings     233  4,193,345   3,221,636  291,214       4    680,491
+
+          all        1,465  4,806,573   3,221,636  437,913       7  1,147,017
+
+  indexed 1,147,017 games into .cache/data/index
+
+ left out 1 game whose moves the reader cannot play
+
+          game                        players                  move   illegal
+          ───────────────────────────────────────────────────────────────────
+          players/Gelfand.zip:3,334   Gelfand,B vs. Gareev,T    31.   Qxe1
 ```
 <!-- /run-index-games -->
 
@@ -72,7 +89,7 @@ Indexed 1,147,017 games into .cache/data/index
 
 Finds the stored game sharing the longest unbroken run of positions with one game of a PGN file.
 
-Prints the stored game as `<file>:<n>` beside its players, event, and date, the plies the two games share, the Forsyth–Edwards Notation of the position where they part with the move each played from it, the stored game's moves from there through its result, and the count of other stored games sharing a run as long, or a line saying no stored game shares a position with it. Stored games tied on the run rank by the mean of their players' ratings, highest first, then by the one rating a game carries, then in the order the index holds them.
+Prints the stored game as `<file>:<n>` beside its players, event, and year, the plies the two games share, a board of the position where they part beside the move each played from it, the stored game's moves from there through its result, and the count of other stored games sharing a run as long, or a line saying no stored game shares a position with it. Stored games tied on the run rank by the mean of their players' ratings, highest first, then by the one rating a game carries, then in the order the index holds them.
 
 Reads the index from the `index` folder of the data directory, which is `.cache/data` under the project's root unless the `[tool.scotch]` table of its `pyproject.toml` or the `SCOTCH_DATA` variable moves it, and warns where a fetch since the index was built recorded other bytes for the files than the ones the index was read from.
 
@@ -111,14 +128,30 @@ scotch match game docs/public/games/demo.pgn --top 3
 ```
 
 ```text
-players/Kasparov.zip:193  Kasparov, Gary vs. Sosonko, Gennadi, Tilburg, 1981.??.??
-Shares 43 positions, plies 0 to 42 of the submitted game and plies 0 to 42 of the stored game
-Parts at r1b2k1r/p3q3/1p1N1p1p/2Ppn3/6pP/2QBP1B1/P3KPP1/3R4 w - - 0 22, where the submitted game played 22. c6 and the stored game played 22. Bc2
-Continues 22. Bc2 Ba6+ 23. Ke1 Bc4 24. Nxc4 dxc4 25. Rd6 Re8 26. Bxe5 fxe5 27. Qxc4 Qf7 28. Qe4 g3 29. fxg3 1-0
-0 other stored games share a run as long
-openings/QGDOther34.zip:16393  Renet,O vs. Dizdar,G, ChIP, 2007.07.12, 21 positions
-openings/QGDOther34.zip:19474  Moiseenko,A1 vs. Palac,M, 39th Olympiad Men, 2010.09.23, 20 positions
-openings/QGDOther34.zip:13675  Sargissian,G vs. Dizdar,G, ADCF Masters, 2003.08.23, 20 positions
+   stored players/Kasparov.zip:193  Kasparov, Gary vs. Sosonko, Gennadi  Tilburg 1981
+
+   shares 43 positions, plies 0–42 and 0–42
+
+    parts 8 ♜ · ♝ ·   ♚   ♜
+          7 ♟︎   ·   ♛   ·
+          6   ♟︎   ♘   ♟︎   ♟︎
+          5 ·   ♙ ♟︎ ♞   ·       22. c6   submitted
+          4   ·   ·   · ♟︎ ♙     22. Bc2  stored
+          3 ·   ♕ ♗ ♙   ♗
+          2 ♙ ·   · ♔ ♙ ♙ ·
+          1 ·   · ♖ ·   ·
+            a b c d e f g h
+
+continues 22. Bc2 Ba6+ 23. Ke1 Bc4 24. Nxc4 dxc4 25. Rd6 Re8 26. Bxe5 fxe5 27. Qxc4 Qf7 28. Qe4 g3
+          29. fxg3 1-0
+
+     ties 0 other stored games share all 43
+
+     next game                            players                     event                    run
+          ────────────────────────────────────────────────────────────────────────────────────────
+          openings/QGDOther34.zip:16393   Renet,O vs. Dizdar,G        ChIP 2007                 21
+          openings/QGDOther34.zip:19474   Moiseenko,A1 vs. Palac,M    39th Olympiad Men 2010    20
+          openings/QGDOther34.zip:13675   Sargissian,G vs. Dizdar,G   ADCF Masters 2003         20
 ```
 <!-- /run-match-game -->
 
@@ -127,7 +160,7 @@ openings/QGDOther34.zip:13675  Sargissian,G vs. Dizdar,G, ADCF Masters, 2003.08.
 
 Matches every game of a PGN file against the index of stored games.
 
-Prints one line per game, naming it as `<file>:<n>` beside the stored game closest to it as `scotch match game` ranks them, or saying no stored game shares a position with it. Where reading a game recorded an error, or its `Variant` tag names a variant other than standard chess, its line holds the problem in place of a match, and the rest of the report still prints.
+Prints each game as `<file>:<n>` beside its players, a row of dots standing for the positions it reaches beside how many of them it shares with the stored game closest to it as `scotch match game` ranks them, and that stored game, or a line saying no stored game shares a position with it. Where reading a game recorded an error, or its `Variant` tag names a variant other than standard chess, the line holds the problem in place of a match, and the rest of the report still prints.
 
 Warns where the files changed since the index was built, and exits nonzero naming the problem where the file cannot be read or holds no game, where no index has been built, or where the one built holds another layout.
 
@@ -156,7 +189,11 @@ scotch match games docs/public/games/demo.pgn
 ```
 
 ```text
-demo.pgn:1  players/Kasparov.zip:193  Kasparov, Gary vs. Sosonko, Gennadi, Tilburg, 1981.??.??, 43 positions
+     game demo.pgn:1  ? vs. ?
+
+   shares ·····································································  43 of 108 positions
+
+   stored players/Kasparov.zip:193  Kasparov, Gary vs. Sosonko, Gennadi, parts at move 22
 ```
 <!-- /run-match-games -->
 
@@ -243,25 +280,28 @@ scotch show position 1. d4 Nf6 2. c4 e6 --top 3
 ```
 
 ```text
-124,053 stored games reach this position
-Nc3        56,847  1-0 19,994  1/2-1/2 20,878  0-1 15,971  * 4
-Nf3        55,988  1-0 18,740  1/2-1/2 23,799  0-1 13,443  * 6
-g3         10,890  1-0 3,476  1/2-1/2 4,367  0-1 3,045  * 2
-Bg5           182  1-0 111  1/2-1/2 46  0-1 25  * 0
-Bf4            58  1-0 24  1/2-1/2 16  0-1 18  * 0
-a3             45  1-0 19  1/2-1/2 11  0-1 15  * 0
-e3             23  1-0 5  1/2-1/2 8  0-1 10  * 0
-g4             11  1-0 6  1/2-1/2 4  0-1 1  * 0
-Qc2             4  1-0 1  1/2-1/2 3  0-1 0  * 0
-Bd2             1  1-0 0  1/2-1/2 1  0-1 0  * 0
-b3              1  1-0 0  1/2-1/2 1  0-1 0  * 0
-d5              1  1-0 0  1/2-1/2 1  0-1 0  * 0
-f3              1  1-0 0  1/2-1/2 1  0-1 0  * 0
-end             1  1-0 1  1/2-1/2 0  0-1 0  * 0
-Newest first:
-players/Karjakin.zip:3599  Tomashevsky,E vs. Karjakin,Sergey, Chess Stars 6.0 Blitz, 2026.07.06
-players/Tomashevsky.zip:2073  Tomashevsky,E vs. Sadhwani,Raunak, Chess Stars 6.0 Blitz, 2026.07.06
-players/Tomashevsky.zip:2079  Gunina,V vs. Tomashevsky,E, Chess Stars 6.0 Blitz, 2026.07.06
+ position ┏━━ White to move ━━┓   124,053 games reach it
+          ┃ 8 ♜ ♞ ♝ ♛ ♚ ♝   ♜ ┃
+          ┃ 7 ♟︎ ♟︎ ♟︎ ♟︎ · ♟︎ ♟︎ ♟︎ ┃   move    games   ■ 1-0 ■ ½ ■ 0-1                        %
+          ┃ 6   ·   · ♟︎ ♞   · ┃   ───────────────────────────────────────────────────────────────
+          ┃ 5 ·   ·   ·   ·   ┃   Nc3    56,847   █████████████▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░░░░   35·37·28
+          ┃ 4   · ♙ ♙   ·   · ┃   Nf3    55,988   ████████████▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░░░   33·43·24
+          ┃ 3 ·   ·   ·   ·   ┃   g3     10,890   ████████████▒▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░░░░   32·40·28
+          ┃ 2 ♙ ♙   · ♙ ♙ ♙ ♙ ┃   Bg5       182   ██████████████████████▒▒▒▒▒▒▒▒▒░░░░░   61·25·14
+          ┃ 1 ♖ ♘ ♗ ♕ ♔ ♗ ♘ ♖ ┃   Bf4        58   ███████████████▒▒▒▒▒▒▒▒▒▒░░░░░░░░░░░   41·28·31
+          ┃   a b c d e f g h ┃   a3         45   ███████████████▒▒▒▒▒▒▒▒▒░░░░░░░░░░░░   42·25·33
+          ┗━━━━━━━━━━━━━━━━━━━┛   e3         23   ████████▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░░░░░░░░░░   22·35·43
+                                  g4         11   ····································
+                                  Qc2         4   ····································
+                                  Bd2         1   ····································
+                                  b3          1   ····································
+                                  d5          1   ····································
+                                  f3          1   ····································
+                                  end         1   ····································
+
+   newest ◷ players/Karjakin.zip:3599     Tomashevsky,E vs. Karjakin,Sergey
+          ◷ players/Tomashevsky.zip:2073  Tomashevsky,E vs. Sadhwani,Raunak
+          ◷ players/Tomashevsky.zip:2079  Gunina,V vs. Tomashevsky,E
 ```
 <!-- /run-show-position -->
 
@@ -284,8 +324,10 @@ scotch show store
 
 ```text
 …
-The index holds 1,147,017 games and 98,072,952 positions
-The index was built from the files as fetched
-Next: scotch match game <pgn>
+    index e4 ♙ 1,147,017 games
+               98,072,952 positions
+             │ built from the files as fetched
+
+     next e8 ♕ scotch match game <pgn>
 ```
 <!-- /run-show-store -->

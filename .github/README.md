@@ -25,9 +25,7 @@
 </picture>
 </a>
 
-## 🪺 The Games
-
-The store holds <!-- games -->1,147,017<!-- /games --> games read from the <!-- files -->1,465<!-- /files --> files [PGN Mentor](https://www.pgnmentor.com/files.html) publishes under its Players, Events, and Openings sections, an Openings game kept only where one of its players reaches the rating floor **[Data](https://scotch.fyi/data/)** sets out, each file declared once in `src/scotch/sources/sources.toml`, which **[The Source Files](https://scotch.fyi/data/sources)** lists file by file. A source joins the store as a row added there, then fetched and indexed again, as **[The Store](https://scotch.fyi/guide/store)** shows.
+The store behind it holds <!-- games -->1,147,017<!-- /games --> games read from the <!-- files -->1,465<!-- /files --> files [PGN Mentor](https://www.pgnmentor.com/files.html) publishes under its Players, Events, and Openings sections, an Openings game kept only where one of its players reaches the rating floor **[Data](https://scotch.fyi/data/)** sets out. Each file is declared once in `src/scotch/sources/sources.toml`, which **[The Source Files](https://scotch.fyi/data/sources)** lists file by file, and a source joins the store as a row added there, then fetched and indexed again, as **[The Store](https://scotch.fyi/guide/store)** shows.
 
 ## ⌨️ Install
 
@@ -44,7 +42,7 @@ mise doctor project
 ```
 <!-- /install -->
 
-## 🦉 An Example
+## 🦉 Example
 
 After `mise run data:fetch` and `mise run data:index` build the store, the demo game matches <!-- demo-white -->Kasparov<!-- /demo-white --> and <!-- demo-black -->Sosonko<!-- /demo-black -->'s game from <!-- demo-event -->Tilburg<!-- /demo-event --> <!-- demo-year -->1981<!-- /demo-year -->, and **[The Longest Run](https://scotch.fyi/methods/runs)** steps through a match ply by ply.
 
@@ -54,11 +52,24 @@ scotch match game docs/public/games/demo.pgn
 ```
 
 ```text
-players/Kasparov.zip:193  Kasparov, Gary vs. Sosonko, Gennadi, Tilburg, 1981.??.??
-Shares 43 positions, plies 0 to 42 of the submitted game and plies 0 to 42 of the stored game
-Parts at r1b2k1r/p3q3/1p1N1p1p/2Ppn3/6pP/2QBP1B1/P3KPP1/3R4 w - - 0 22, where the submitted game played 22. c6 and the stored game played 22. Bc2
-Continues 22. Bc2 Ba6+ 23. Ke1 Bc4 24. Nxc4 dxc4 25. Rd6 Re8 26. Bxe5 fxe5 27. Qxc4 Qf7 28. Qe4 g3 29. fxg3 1-0
-0 other stored games share a run as long
+   stored players/Kasparov.zip:193  Kasparov, Gary vs. Sosonko, Gennadi  Tilburg 1981
+
+   shares 43 positions, plies 0–42 and 0–42
+
+    parts 8 ♜ · ♝ ·   ♚   ♜
+          7 ♟︎   ·   ♛   ·
+          6   ♟︎   ♘   ♟︎   ♟︎
+          5 ·   ♙ ♟︎ ♞   ·       22. c6   submitted
+          4   ·   ·   · ♟︎ ♙     22. Bc2  stored
+          3 ·   ♕ ♗ ♙   ♗
+          2 ♙ ·   · ♔ ♙ ♙ ·
+          1 ·   · ♖ ·   ·
+            a b c d e f g h
+
+continues 22. Bc2 Ba6+ 23. Ke1 Bc4 24. Nxc4 dxc4 25. Rd6 Re8 26. Bxe5 fxe5 27. Qxc4 Qf7 28. Qe4 g3
+          29. fxg3 1-0
+
+     ties 0 other stored games share all 43
 ```
 <!-- /example -->
 
@@ -72,9 +83,9 @@ With `--json` and a path, the same command writes the match to a file the **[Vie
 <a href="https://scotch.fyi/methods/"><picture><source media="(prefers-color-scheme: dark)" srcset="../docs/assets/readme/methods-dark.svg"><img src="../docs/assets/readme/methods-light.svg" alt="Methods" width="260"></picture></a>
 </p>
 
-- **[Guide](https://scotch.fyi/guide/)** takes a fresh clone through building the store to reading each line of a match's report, from **[Setting Up](https://scotch.fyi/guide/setup)** to **[Studying a Match](https://scotch.fyi/guide/studying)**
-- **[Viewer](https://scotch.fyi/viewer/)** matches a game pasted or dropped in as PGN right in the browser, against the published store, with no clone at all
-- **[Methods](https://scotch.fyi/methods/)** measures how often two positions share a key by accident and how often the longest run passes over a match a reader would also want
+- **[Reference](https://scotch.fyi/reference/)** looks up what each command takes, each setting changes, and each term means, from **[The Commands](https://scotch.fyi/reference/commands)** to **[Settings](https://scotch.fyi/reference/settings)**
+- **[Data](https://scotch.fyi/data/)** answers where the stored games come from and which are left out, from **[Games Left Out](https://scotch.fyi/data/omitted)** to **[Shared Positions](https://scotch.fyi/data/shared)**
+- **[Develop](https://scotch.fyi/develop/)** takes a contributor through the **[Tasks](https://scotch.fyi/develop/tasks)** that run each check on a clone, and the **[issue tracker](https://github.com/Jybbs/scotch/issues)** holds what is open
 
 ## ©️ License
 

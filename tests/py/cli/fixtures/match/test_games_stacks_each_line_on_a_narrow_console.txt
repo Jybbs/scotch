@@ -1,0 +1,18 @@
+     game game.pgn:1  ?                
+          vs. ?                         
+                                        
+   shares ······························
+          4 of 5 positions shared       
+                                        
+   stored players/White.zip:1  White, W 
+          vs. Black, B, parts at move 2 
+
+     game game.pgn:2  ?                
+          vs. ?                         
+                                        
+   shares ··················×           
+          unreadable after 3 positions  
+                                        
+  problem illegal san: 'Qxf7' in        
+          rnbqkbnr/pppp1ppp/8/4p3/4P3/8/
+          PPPP1PPP/RNBQKBNR w KQkq - 0 2
