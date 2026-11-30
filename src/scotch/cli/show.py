@@ -136,8 +136,9 @@ class Position:
         count  = sum(reply.games for reply in (*answer.replies, answer.ended))
         narrow = options.max_width < Width.MEDIUM
         beside = options.max_width >= GUTTER + BOARD + TABLE
+        fits   = beside or options.max_width - GUTTER >= TABLE
         bar    = max(
-            15,
+            15 if fits else 2,
             min(36, options.max_width - GUTTER - (BOARD if beside else 0) - 28)
         )
         rows = [
@@ -148,16 +149,15 @@ class Position:
         table = sheet()
         table.add_column("move", style=PALETTE["strong"])
         table.add_column("games", justify="right", style=PALETTE["light"])
-        table.add_column(
-            Text.assemble(
-                ("■", PALETTE["bright"]),
-                " 1-0 ",
-                ("■", PALETTE["draw"]),
-                " ½ ",
-                ("■", PALETTE["copper"]),
-                " 0-1"
-            )
+        key = Text.assemble(
+            ("■", PALETTE["bright"]),
+            " 1-0 ",
+            ("■", PALETTE["draw"]),
+            " ½ ",
+            ("■", PALETTE["copper"]),
+            " 0-1"
         )
+        table.add_column(key if fits else "")
         table.add_column("%", style=PALETTE["mute"])
 
         for reply in shown:
@@ -172,6 +172,10 @@ class Position:
             f" {'game reaches' if count == 1 else 'games reach'} it"
         )
         replies = Group(
+            *(
+                (key,)
+                if rows and not fits else ()
+            ),
             *(
                 (table,)
                 if rows else ()
