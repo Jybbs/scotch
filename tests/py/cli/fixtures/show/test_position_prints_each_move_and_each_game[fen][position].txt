@@ -1,4 +1,13 @@
-1 stored game reaches this position
-Nc6             1  1-0 1  1/2-1/2 0  0-1 0  * 0
-Newest first:
-players/White.zip:1  White, W vs. Black, B, Event, 2000.01.02
+ position ┏━━ Black to move ━━┓   1 game reaches it                    
+          ┃ 8 ♜ ♞ ♝ ♛ ♚ ♝ ♞ ♜ ┃                                        
+          ┃ 7 ♟︎ ♟︎ ♟︎ ♟︎ · ♟︎ ♟︎ ♟︎ ┃   move   games   ■ 1-0 ■ ½ ■ 0-1      %
+          ┃ 6   ·   ·   ·   · ┃   ─────────────────────────────────────
+          ┃ 5 ·   ·   ♟︎   ·   ┃   Nc6        1   ··················    
+          ┃ 4   ·   · ♙ ·   · ┃                                        
+          ┃ 3 ·   ·   · ♘ ·   ┃                                        
+          ┃ 2 ♙ ♙ ♙ ♙   ♙ ♙ ♙ ┃                                        
+          ┃ 1 ♖ ♘ ♗ ♕ ♔ ♗ · ♖ ┃                                        
+          ┃   a b c d e f g h ┃                                        
+          ┗━━━━━━━━━━━━━━━━━━━┛                                        
+                                                                       
+   newest ◷ players/White.zip:1  White, W vs. Black, B                 

@@ -4,15 +4,17 @@
 
 use std::{
     io::{self, ErrorKind},
+    mem,
     path::PathBuf,
 };
 
+use arrow_array::{Array, RecordBatch, StructArray, ffi::to_ffi};
 use itertools::{Itertools, izip};
 use pyo3::{
     exceptions::PyValueError,
     prelude::*,
-    pybacked::PyBackedBytes,
-    types::{PyBytes, PyString},
+    pybacked::{PyBackedBytes, PyBackedStr},
+    types::{PyBytes, PyCapsule, PyString, PyTuple},
 };
 
 use crate::{Outcomes, Part, Sharing, Stored, Tally};
@@ -122,6 +124,92 @@ fn standing(white: Option<&str>, black: Option<&str>) -> u16 {
     crate::standing(white, black)
 }
 
+/// The games `rows` reads laid out: each game left out as its place, its
+/// `Date`, and its rating, the problems of each game left out, and the games
+/// read with no problem as one Arrow record batch.
+#[pyclass(frozen, get_all)]
+struct Laid {
+    /// The count of games the text carries.
+    games: u32,
+    /// The places, dates, and ratings of the games rated below the floor.
+    below: (Vec<u32>, Vec<u32>, Vec<u32>),
+    /// The places, dates, and ratings of the standard games with a problem.
+    unread: (Vec<u32>, Vec<u32>, Vec<u32>),
+    /// The places, dates, and ratings of the games of another variant.
+    variant: (Vec<u32>, Vec<u32>, Vec<u32>),
+    /// The place, the players, and the problems of each game with one.
+    notes: Vec<(u32, String, Vec<String>)>,
+    /// The games read with no problem, under the columns of `ROWS`.
+    kept: Py<Arrowed>,
+}
+
+/// A record batch Python reads through the Arrow `PyCapsule` interface.
+#[pyclass(frozen)]
+struct Arrowed(RecordBatch);
+
+#[pymethods]
+impl Arrowed {
+    /// Exports the batch as an Arrow schema capsule and an array capsule,
+    /// each owning its half of the C data interface until a consumer takes it.
+    #[pyo3(signature = (requested_schema=None))]
+    fn __arrow_c_array__<'py>(
+        &self,
+        py: Python<'py>,
+        requested_schema: Option<Bound<'py, PyCapsule>>,
+    ) -> PyResult<Bound<'py, PyTuple>> {
+        let _ = requested_schema;
+        let (array, schema) = to_ffi(&StructArray::from(self.0.clone()).to_data())
+            .map_err(|error| PyValueError::new_err(error.to_string()))?;
+
+        PyTuple::new(
+            py,
+            [
+                PyCapsule::new_with_value(py, schema, c"arrow_schema")?.into_any(),
+                PyCapsule::new_with_value(py, array, c"arrow_array")?.into_any(),
+            ],
+        )
+    }
+}
+
+/// Lays out the games the PGN text `text` carries, reading them in parts
+/// across every thread without the interpreter's lock, numbering the first
+/// `first`, naming their file `address`, and leaving each game rated below
+/// `floor` with no moves read.
+#[pyfunction]
+fn rows(
+    py: Python<'_>,
+    text: PyBackedStr,
+    address: &str,
+    floor: u16,
+    first: u32,
+) -> PyResult<Laid> {
+    let (rows, batch) = py.detach(|| {
+        let mut rows = crate::rows(&text, floor, first);
+        let batch = crate::arrows::batch(mem::take(&mut rows.kept), address);
+
+        (rows, batch)
+    });
+    let lefts = |lefts: Vec<crate::Left>| {
+        lefts
+            .into_iter()
+            .map(|left| (left.place, left.dated, left.rating))
+            .multiunzip()
+    };
+
+    Ok(Laid {
+        games: rows.games,
+        below: lefts(rows.below),
+        unread: lefts(rows.unread),
+        variant: lefts(rows.variant),
+        notes: rows
+            .notes
+            .into_iter()
+            .map(|note| (note.place, note.players, note.problems))
+            .collect(),
+        kept: Py::new(py, Arrowed(batch))?,
+    })
+}
+
 /// Raises `error`, a file under another layout and an input naming nothing as
 /// `ValueError` and any other as the `OSError` `PyO3` maps it to.
 fn raised(error: io::Error) -> PyErr {
@@ -162,20 +250,21 @@ impl Held {
     #[staticmethod]
     fn build(
         moves: Vec<PyBackedBytes>,
-        plies: Vec<u16>,
         fens: Vec<Option<String>>,
         variants: Vec<Option<String>>,
         standings: Vec<u16>,
         dates: Vec<u32>,
         results: Vec<u8>,
+        keys: Vec<PyBackedBytes>,
     ) -> PyResult<Self> {
         let stored = izip!(
-            &moves, &plies, &fens, &variants, &standings, &dates, &results
+            &moves, &fens, &variants, &standings, &dates, &results, &keys
         )
         .map(
-            |(moves, &plies, fen, variant, &standing, &dated, &result)| Stored {
+            |(moves, fen, variant, &standing, &dated, &result, keys)| Stored {
+                keys: Some(keys),
                 moves,
-                plies,
+                plies: u16::try_from((keys.len() / 8).saturating_sub(1)).unwrap_or(u16::MAX),
                 fen: fen.as_deref(),
                 variant: variant.as_deref(),
                 standing,
@@ -313,7 +402,7 @@ impl Held {
 #[pymodule]
 mod readers {
     #[pymodule_export]
-    use super::{Held, encoded, keys, rating, read, scored, skipped, standing, trails};
+    use super::{Held, encoded, keys, rating, read, rows, scored, skipped, standing, trails};
 
     /// The highest rating `rating` reads a tag as.
     #[pymodule_export]

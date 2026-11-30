@@ -4,14 +4,15 @@ Builds the index of stored games from the fetched files.
 
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
 │ games  Reads the games of every file scotch fetch games downloaded into the  │
-│        downloads folder of the data directory, handing the files one at a    │
-│        time to a pool of processes, and writes the index of them to its      │
-│        index folder beside a copy of the manifest the files were read under, │
+│        downloads folder of the data directory, handing the files with no     │
+│        batch kept to a pool of threads that read each and return the folder  │
+│        they keep its batch in, and writes the index of them to its index     │
+│        folder beside a copy of the manifest the files were read under,       │
 │        writing them beside that folder first and replacing it only once      │
 │        every file is written, so a build cut off partway leaves the earlier  │
 │        index readable. Each file's games are kept under the batches folder   │
 │        of the data directory, in a folder named for the code that reads      │
-│        them, so a file whose bytes and floor are unchanged is read back from │
+│        them, so a file whose bytes and floor are unchanged is read from      │
 │        there rather than parsed again, and a batch no file reads is removed. │
 │        Files are parsed largest first and merged in the order sources.toml   │
 │        declares them, so a game several files repeat is indexed under the    │

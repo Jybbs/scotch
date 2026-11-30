@@ -3,13 +3,13 @@ Usage: scotch match game [OPTIONS] PGN
 Finds the stored game sharing the longest unbroken run of positions with one    
 game of a PGN file.                                                             
 
-Prints the stored game as <file>:<n> beside its players, event, and date, the   
-plies the two games share, the Forsyth–Edwards Notation of the position where   
-they part with the move each played from it, the stored game's moves from there 
-through its result, and the count of other stored games sharing a run as long,  
-or a line saying no stored game shares a position with it. Stored games tied on 
-the run rank by the mean of their players' ratings, highest first, then by the  
-one rating a game carries, then in the order the index holds them.              
+Prints the stored game as <file>:<n> beside its players, event, and year, the   
+plies the two games share, a board of the position where they part beside the   
+move each played from it, the stored game's moves from there through its result,
+and the count of other stored games sharing a run as long, or a line saying no  
+stored game shares a position with it. Stored games tied on the run rank by the 
+mean of their players' ratings, highest first, then by the one rating a game    
+carries, then in the order the index holds them.                                
 
 Reads the index from the index folder of the data directory, which is           
 .cache/data under the project's root unless the [tool.scotch] table of its      

@@ -1,14 +1,16 @@
 """
 Pins which objects `gha:retire` deletes from the store's bucket, keeping the
 manifest, the store file it names, and the three newest earlier store files,
-and the commands it sends the AWS CLI.
+and the one delete call it sends the AWS CLI, which fails the step on any
+key the response lists under `Errors`.
 
 Each case loads the script in the test process and answers each command it
 runs through pytest-subprocess, so no case reaches R2.
 """
 
 from collections.abc import Callable
-from pytest          import mark, param
+from json            import dumps
+from pytest          import mark, param, raises
 from pytest_subprocess.fake_process import FakeProcess
 from types import ModuleType
 
@@ -48,6 +50,33 @@ def test_a_bucket_holding_no_more_than_three_earlier_stores_deletes_nothing(
     assert len(fp.calls) == 1
 
 
+def test_a_key_the_response_lists_under_errors_fails_the_step_naming_it(
+    fp      : FakeProcess,
+    objects : Callable[..., None],
+    task    : ModuleType
+):
+    """
+    Asserts that a delete whose response lists a key under `Errors` exits
+    naming the key and the code and message R2 gave it.
+    """
+    objects(
+        ("0000000000000001", "2026-11-01T12:00:00+00:00"),
+        ("0000000000000002", "2026-11-02T12:00:00+00:00"),
+        ("0000000000000003", "2026-11-03T12:00:00+00:00"),
+        ("0000000000000004", "2026-11-04T12:00:00+00:00"),
+        ("0000000000000005", "2026-11-05T12:00:00+00:00")
+    )
+    fp.register(
+        ["aws", "s3api", "delete-objects", fp.any()],
+        stdout = dumps(
+            [{"Code": "AccessDenied", "Key": "0000000000000001", "Message": "No"}]
+        )
+    )
+
+    with raises(SystemExit, match="0000000000000001: AccessDenied No"):
+        task.Bucket.from_aws("scotch-store").retire("0000000000000005")
+
+
 def test_the_three_newest_earlier_stores_stay_beside_the_current_one(
     fp      : FakeProcess,
     objects : Callable[..., None],
@@ -70,7 +99,7 @@ def test_the_three_newest_earlier_stores_stay_beside_the_current_one(
         ("0000000000000000", "2026-10-01T12:00:00+00:00"),
         ("manifest.json", "2026-10-01T12:00:00+00:00")
     )
-    fp.register(["aws", "s3api", "delete-object", fp.any()], occurrences=3)
+    fp.register(["aws", "s3api", "delete-objects", fp.any()], stdout="null")
 
     task.Bucket.from_aws("scotch-store").retire("0000000000000000")
 
@@ -81,15 +110,16 @@ def test_the_three_newest_earlier_stores_stay_beside_the_current_one(
             "json", "--query", "Contents[].{key: Key, modified: LastModified}"
         ],
         [
-            "aws", "s3api", "delete-object", "--bucket",
-            "scotch-store", "--key", "0000000000000003"
-        ],
-        [
-            "aws", "s3api", "delete-object", "--bucket",
-            "scotch-store", "--key", "0000000000000002"
-        ],
-        [
-            "aws", "s3api", "delete-object", "--bucket",
-            "scotch-store", "--key", "0000000000000001"
+            "aws", "s3api", "delete-objects", "--bucket", "scotch-store", "--delete",
+            dumps(
+                {
+                    "Objects": [
+                        {"Key": "0000000000000003"},
+                        {"Key": "0000000000000002"},
+                        {"Key": "0000000000000001"}
+                    ]
+                }
+            ),
+            "--output", "json", "--query", "Errors"
         ]
     ]

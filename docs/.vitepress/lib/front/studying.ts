@@ -54,7 +54,7 @@ export interface Run {
  * Studying a Match sets out the runs.
  */
 const SHOWN = {
-  'plies'         : { answer: 3, columns: false },
+  'plies'         : { answer: -3, columns: false },
   'match-game'    : { answer: -3, columns: false },
   'match-games'   : { answer: 0, columns: false },
   'show-game'     : { answer: -1, columns: false },

@@ -4,6 +4,8 @@
 //! and for its site through `wasm-bindgen`, and holds the positions of the
 //! stored games a game is matched against.
 
+#[cfg(feature = "python")]
+mod arrows;
 mod boards;
 mod codes;
 mod fens;
@@ -12,16 +14,18 @@ mod lines;
 mod positions;
 #[cfg(feature = "python")]
 mod python;
+mod rows;
 mod sans;
 mod tags;
 mod tokens;
 #[cfg(feature = "wasm")]
 mod wasm;
 
-pub use games::{Game, read, read_at, trails};
+pub use games::{Game, read, read_at, read_encoded, trails};
 pub use positions::{
     CEILING, Outcomes, Part, Positions, Run, SECTIONS, Sharing, Stored, Tally, rating, standing,
 };
+pub use rows::{Kept, Left, Note, Rows, dated, rows};
 
 use std::io;
 

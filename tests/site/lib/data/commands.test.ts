@@ -75,7 +75,7 @@ describe('readingsOf', () => {
       aim      : { file: 'index/games.parquet' },
       readings : [
         ['File', 'games.parquet'], ['Written by', 'index games'], ['Read by', '5', 'commands'],
-        ['Folder', '459.9 MB']
+        ['Folder', '459.1 MB']
       ],
       tab      : 'all'
     },

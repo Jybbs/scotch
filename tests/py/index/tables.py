@@ -39,7 +39,7 @@ def test_a_batch_kept_reads_back_as_the_file_it_was_read_from_reads(tmp_path: Pa
     """
     Asserts that the batch of a file read the first time, and the batch read
     back from the folder that keeps it, hold the same rows, the same games
-    left out, and the same summary, and that the second read opens no file.
+    left out, and the same notes, and that the second read opens no file.
     """
     source = land(
         tmp_path,
@@ -51,16 +51,24 @@ def test_a_batch_kept_reads_back_as_the_file_it_was_read_from_reads(tmp_path: Pa
         )
     )
     kept  = tmp_path / "batches"
-    first = Batch.cached("a" * 64, 0, source, directory=tmp_path, folder=kept)
+    first = Batch.read(tmp_path, source)
+    Batch.cached("a" * 64, 0, source, directory=tmp_path, folder=kept)
     source.path(tmp_path).unlink()
-    second = Batch.cached("a" * 64, 0, source, directory=tmp_path, folder=kept)
+    second = Batch.scan(
+        0,
+        Batch.cached("a" * 64, 0, source, directory=tmp_path, folder=kept),
+        source
+    )
 
     assert (
-        second.rows.equals(first.rows),
-        second.omitted.equals(first.omitted),
-        second.summary,
+        second.rows.collect().equals(first.rows),
+        second.omitted.collect().equals(first.omitted),
+        second.notes,
         sorted(path.name for path in kept.iterdir())
-    ) == (True, True, first.summary, [Batch.kept("a" * 64, 0, kept, source).name])
+    ) == (
+        True, True, first.notes,
+        [Batch.kept("a" * 64, 0, kept, source).name]
+    )
 
 
 def test_a_batch_leaves_out_each_game_with_a_problem(tmp_path: Path):
@@ -104,8 +112,16 @@ def test_a_batch_of_the_same_bytes_at_another_address_is_kept_beside_the_first(
     first  = land(tmp_path, "First.pgn", body=body)
     second = land(tmp_path, "Second.pgn", body=body)
     kept   = tmp_path / "batches"
-    one    = Batch.cached("c" * 64, 0, first, directory=tmp_path, folder=kept)
-    two    = Batch.cached("c" * 64, 0, second, directory=tmp_path, folder=kept)
+    one    = Batch.scan(
+        0,
+        Batch.cached("c" * 64, 0, first, directory=tmp_path, folder=kept),
+        first
+    )
+    two = Batch.scan(
+        0,
+        Batch.cached("c" * 64, 0, second, directory=tmp_path, folder=kept),
+        second
+    )
 
     assert (len(list(kept.iterdir())), one.notes != two.notes) == (2, True)
     assert "Second.pgn" in two.notes[0]
@@ -118,10 +134,22 @@ def test_a_batch_read_at_another_floor_is_kept_beside_the_first(tmp_path: Path):
     """
     source = land(tmp_path, "Floor.pgn", body=b'[WhiteElo "1500"]\n\n1. e4 *\n')
     kept   = tmp_path / "batches"
-    low    = Batch.cached("b" * 64, 0, source, directory=tmp_path, folder=kept)
-    high   = Batch.cached("b" * 64, 2000, source, directory=tmp_path, folder=kept)
+    low    = Batch.scan(
+        0,
+        Batch.cached("b" * 64, 0, source, directory=tmp_path, folder=kept),
+        source
+    )
+    high = Batch.scan(
+        2000,
+        Batch.cached("b" * 64, 2000, source, directory=tmp_path, folder=kept),
+        source
+    )
 
-    assert (low.rows.height, high.rows.height, high.below) == (1, 0, 1)
+    assert (
+        low.rows.collect().height,
+        high.rows.collect().height,
+        high.below
+    ) == (1, 0, 1)
     assert sorted(path.name for path in kept.iterdir()) == sorted(
         Batch.kept("b" * 64, floor, kept, source).name for floor in (0, 2000)
     )
@@ -169,38 +197,23 @@ def test_a_game_sharing_no_position_matches_nothing(index: PositionIndex):
 
 
 @mark.parametrize(
-    ("floor", "kept", "summary"),
+    ("floor", "kept", "below"),
     [
-        param(
-            0,
-            [1, 2, 3],
-            "Read 3 games from https://example.com/R.pgn",
-            id = "no-floor"
-        ),
-        param(
-            2500,
-            [2, 3],
-            "Read 3 games from https://example.com/R.pgn, 1 left below 2500",
-            id = "floor"
-        ),
-        param(
-            2501,
-            [3],
-            "Read 3 games from https://example.com/R.pgn, 2 left below 2501",
-            id = "floor-past-a-rating"
-        )
+        param(0, [1, 2, 3], 0, id="no-floor"),
+        param(2500, [2, 3], 1, id="floor"),
+        param(2501, [3], 2, id="floor-past-a-rating")
     ]
 )
 def test_a_batch_counts_each_game_rated_below_its_floor(
+    below    : int,
     floor    : int,
     kept     : list[int],
-    summary  : str,
     tmp_path : Path
 ):
     """
     Asserts that a batch keeps each game rated at its floor or above and
-    counts the rest on its summary line, a game at the floor kept and one a
-    point below it counted.
+    counts the rest as below it, a game at the floor kept and one a point
+    below it counted, beside the three games the file holds.
     """
     source = land(
         tmp_path,
@@ -226,7 +239,7 @@ def test_a_batch_counts_each_game_rated_below_its_floor(
              .struct.field("place")
              .to_list()
     ) == kept
-    assert batch.summary == summary
+    assert (batch.below, batch.games, batch.held) == (below, 3, len(kept))
 
 
 def test_a_game_that_leaves_a_stored_game_and_returns_matches_the_longer_run(
@@ -1071,6 +1084,7 @@ def test_an_answer_for_a_position_no_game_reaches_holds_nothing(index: PositionI
     """
     assert index.answer("1. h4 h5", top=1) == Answer(
         ended   = Reply(outcomes=(0, 0, 0, 0), san="end"),
+        fen     = line("h4", "h5").at(2).fen(),
         games   = (),
         replies = ()
     )
@@ -1127,13 +1141,19 @@ def test_an_answer_counts_the_moves_played_from_a_position(position: str):
         line("d4", Date="2020.01.01")
     ]
 
-    assert PositionIndex.build(games).answer(position, top=3) == Answer(
+    answer = PositionIndex.build(games).answer(position, top=3)
+
+    assert answer == Answer(
         ended   = Reply(outcomes=(0, 0, 0, 1), san="end"),
+        fen     = answer.fen,
         games   = [games[3], games[1], games[2]],
         replies = [
             Reply(outcomes=(1, 0, 1, 0), san="Nc6"),
             Reply(outcomes=(0, 1, 0, 0), san="Nf6")
         ]
+    )
+    assert answer.fen.startswith(
+        "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq -"
     )
 
 

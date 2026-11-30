@@ -7,12 +7,13 @@ where the server reports it changed since, where the copy on disk no longer
 holds the bytes recorded, or where the server sent it with no entity tag to ask 
 about.                                                                          
 
-Sends the requests concurrently, one thread per file up to 32, and records and  
-prints each file in the order declared.                                         
+Sends the requests concurrently, one thread per file up to 32, and records each 
+file in the order declared.                                                     
 
-Prints one line per file, naming it as fetched or as unchanged, and exits       
-nonzero naming the file and the error where the server answers with an error    
-status, where a request fails once every retry has, where the connection breaks 
-while the file downloads, which no retry covers, or where the file cannot be    
-written, leaving no partial file behind.
+Prints each file fetched with its section, its title, and its size, then the    
+count of files unchanged and the count fetched of all the files declared beside 
+their size, and exits nonzero naming the file and the error where the server    
+answers with an error status, where a request fails once every retry has, where 
+the connection breaks while the file downloads, which no retry covers, or where 
+the file cannot be written, leaving no partial file behind.
 

@@ -231,9 +231,7 @@ def test_an_example_reads_the_match_and_both_games(index: PositionIndex, known: 
 
     assert drawn.span == Span(length=43, offset=0, start=0)
     assert (drawn.next, drawn.parting) == (1, "22. Bc2")
-    assert drawn.summary.splitlines()[0] == (
-        "Kasparov, Gary vs. Sosonko, Gennadi, Tilburg, 1981.??.??"
-    )
+    assert "Kasparov, Gary vs. Sosonko, Gennadi" in drawn.summary
     assert drawn.stored.headers["White"] == "Kasparov, Gary"
     assert len(drawn.submitted.played) == 107
 

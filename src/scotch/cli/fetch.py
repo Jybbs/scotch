@@ -6,10 +6,97 @@ registers it as the group the app imports by its path.
 
 from concurrent.futures import ThreadPoolExecutor
 from cyclopts           import App
+from rich.console       import Console, ConsoleOptions, RenderResult
+from rich.filesize      import decimal
+from rich.style         import Style
+from rich.table         import Table
+from rich.text          import Text
 
 from scotch.cli.settings     import Settings
+from scotch.cli.style        import GUTTER, PALETTE, console, counted, figure, gutter
 from scotch.sources.fetchers import Fetcher
 from scotch.sources.schemas  import Download, Manifest, Source, Sources
+
+
+class Fetched:
+    """
+    What `scotch fetch games` prints once it has run: each file it fetched
+    beside its section, its title, and its size, dropping the title and then
+    the section where the console is too narrow for them, the count of files
+    it found unchanged, and the count it fetched of all the files declared
+    beside their size.
+    """
+
+    def __init__(self, fetched: tuple[tuple[Source, Download], ...], unchanged: int):
+        self.fetched   = fetched
+        self.unchanged = unchanged
+
+    def __rich_console__(
+        self,
+        console : Console,
+        options : ConsoleOptions
+    ) -> RenderResult:
+        names   = [source.file.rpartition("/")[2] for source, _ in self.fetched]
+        sizes   = [decimal(download.size_bytes) for _, download in self.fetched]
+        columns = [
+            [source.section for source, _ in self.fetched],
+            [source.title for source, _ in self.fetched]
+        ]
+        # The gutter, then the file, the size, and one cell between each pair
+        # of columns.
+        needed = GUTTER + max(map(len, names), default=0) + max(
+            map(len, sizes),
+            default = 0
+        ) + 1
+        shown = []
+
+        for column in columns:
+            needed += max(map(len, column), default=0) + 1
+
+            if needed > options.max_width:
+                break
+
+            shown.append(column)
+
+        table = Table.grid(padding=(0, 1))
+        table.add_column(overflow="fold")
+
+        for _ in shown:
+            table.add_column(no_wrap=True)
+
+        table.add_column(justify="right")
+
+        for name, size, *cells in zip(names, sizes, *shown):
+            table.add_row(
+                Text(name, PALETTE["light"]),
+                *(Text(cell, style) for cell, style in zip(
+                    cells,
+                    (Style(color=PALETTE["accent"].color), PALETTE["mute"])
+                )),
+                Text(size, PALETTE["stored"])
+            )
+
+        yield gutter(
+            *[("fetched", table)] if self.fetched else [],
+            (
+                "unchanged",
+                counted(self.unchanged, "file")
+            ),
+            (
+                "result",
+                Text.assemble(
+                    figure(len(self.fetched)),
+                    (" fetched of ", PALETTE["mute"]),
+                    figure(len(self.fetched) + self.unchanged),
+                    (
+                        ", " + decimal(
+                            sum(download.size_bytes for _, download in self.fetched)
+                        ),
+                        PALETTE["stored"]
+                    )
+                )
+            )
+        )
 
 
 def games():
@@ -22,13 +109,15 @@ def games():
     where the server sent it with no entity tag to ask about.
 
     Sends the requests concurrently, one thread per file up to 32, and
-    records and prints each file in the order declared.
+    records each file in the order declared.
 
-    Prints one line per file, naming it as fetched or as unchanged, and
-    exits nonzero naming the file and the error where the server answers
-    with an error status, where a request fails once every retry has, where
-    the connection breaks while the file downloads, which no retry covers,
-    or where the file cannot be written, leaving no partial file behind.
+    Prints each file fetched with its section, its title, and its size,
+    then the count of files unchanged and the count fetched of all the files
+    declared beside their size, and exits nonzero naming the file and the
+    error where the server answers with an error status, where a request
+    fails once every retry has, where the connection breaks while the file
+    downloads, which no retry covers, or where the file cannot be written,
+    leaving no partial file behind.
     """
     settings = Settings()
     fetcher  = Fetcher(
@@ -51,7 +140,9 @@ def games():
         except OSError as error:
             return error
 
-    failure = None
+    failure   = None
+    fetched   = []
+    unchanged = 0
 
     with ThreadPoolExecutor(max_workers=max(1, min(len(sources), 32))) as pool:
         for source, download in zip(sources, pool.map(fetch, sources)):
@@ -59,12 +150,17 @@ def games():
                 failure = failure or f"Could not fetch {source.address}: {download}"
                 continue
 
-            known    = recorded.get(source.address)
+            if download is recorded.get(source.address):
+                unchanged += 1
+            else:
+                fetched.append((source, download))
+
             manifest = manifest.recording(source.address, download)
-            print(f"{'Unchanged' if download is known else 'Fetched'} {source.address}")
 
     if manifest.downloads != recorded:
         manifest.write(settings.downloads)
+
+    console().print(Fetched(tuple(fetched), unchanged))
 
     if failure:
         raise SystemExit(failure)
