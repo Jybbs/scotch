@@ -11,12 +11,12 @@ from rich.text    import Text
 
 from scotch.cli.style import PALETTE
 
-DARK  = "#9c6a58"
-LIGHT = "#557f5d"
+DARK  = "#617b78"
+LIGHT = "#81707f"
 """
-The two square colors, which differ in hue alone, each at the relative
-luminance whose contrast against a white piece and against a black piece is
-at least 4.5 to 1, so a piece of either side shows on either square.
+The two square colors, a muted teal and a muted mauve, each holding 4.5 to
+1 against a white piece and against a black piece, so a piece of either
+side shows on either square.
 """
 
 WHITE_PIECE = Style(color="#ffffff")

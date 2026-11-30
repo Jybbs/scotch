@@ -25,8 +25,8 @@ from scotch.cli.style     import (
 from scotch.games.schemas import Game
 from scotch.index.schemas import Export, Match
 
-STORED_SQUARE    = "#917113"
-SUBMITTED_SQUARE = "#4a79a8"
+STORED_SQUARE    = "#857506"
+SUBMITTED_SQUARE = "#3378bf"
 
 
 class Pairing:
