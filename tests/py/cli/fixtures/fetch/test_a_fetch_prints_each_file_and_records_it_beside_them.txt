@@ -1,0 +1,4 @@
+  fetched !  A.zip          Players players/A.zip  1 byte
+          !  B.zip          Players players/B.zip  1 byte
+unchanged =  0 files                                     
+   result +- 2 fetched of 2                       2 bytes
