@@ -1,5 +1,8 @@
 players/A.pgn  1,234 bytes, fetched <date>
-players/B C.pgn  not fetched
-The index holds 2 games and 5 positions
-The index was built from the files as fetched
-Next: scotch fetch games
+players/B C.pgn  not fetched                  
+
+e2  ♙  fetch  1 of 2 files                   
+e4  ♙  index  2 games                        
+              5 positions                    
+    │         built from the files as fetched
+e8  ♕  next   scotch fetch games             

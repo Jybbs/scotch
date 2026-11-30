@@ -119,7 +119,7 @@ def test_position_with_no_argument_reports_the_starting_position(
     position every game starts from.
     """
     assert invoke("show", "position") == 0
-    assert capsys.readouterr().out.startswith("1 stored game reaches this position\n")
+    assert "1 game reaches it" in capsys.readouterr().out.splitlines()[0]
 
 
 @mark.parametrize(
@@ -202,9 +202,10 @@ def test_position_reads_what_a_line_of_moves_holds_beside_its_moves(
     argument, with an option after the last field still read as the option.
     """
     assert invoke("show", "position", *position) == 0
-    assert capsys.readouterr().out.startswith(
-        "1 stored game reaches this position\nNc6 "
-    )
+    printed = capsys.readouterr().out
+
+    assert "1 game reaches it" in printed.splitlines()[0]
+    assert "Nc6" in printed
 
 
 @mark.usefixtures("indexed")
@@ -363,10 +364,10 @@ def test_store_prints_each_source_the_index_and_whether_it_is_current(
 @mark.parametrize(
     ("fetched", "built", "body", "last"),
     [
-        param(False, False, b"a", "Next: scotch fetch games", id="nothing-fetched"),
-        param(True, False, b"a", "Next: scotch index games", id="no-index"),
-        param(True, True, b"b", "Next: scotch index games", id="files-changed"),
-        param(True, True, b"a", "Next: scotch match game <pgn>", id="ready")
+        param(False, False, b"a", "scotch fetch games", id="nothing-fetched"),
+        param(True, False, b"a", "scotch index games", id="no-index"),
+        param(True, True, b"b", "scotch index games", id="files-changed"),
+        param(True, True, b"a", "scotch match game <pgn>", id="ready")
     ]
 )
 def test_store_names_the_command_to_run_next(
@@ -379,9 +380,10 @@ def test_store_names_the_command_to_run_next(
     last     : str
 ):
     """
-    Asserts that `scotch show store` ends on the fetch where a declared file
-    is missing from the manifest, on the build where no index has been built
-    or a later fetch recorded other bytes, and otherwise on a match.
+    Asserts that `scotch show store` names the fetch as the command to
+    run next where a declared file is missing from the manifest, the build
+    where no index has been built or a later fetch recorded other bytes, and
+    otherwise a match.
     """
     [source] = declared("players/A.pgn")
 
@@ -405,7 +407,7 @@ def test_store_names_the_command_to_run_next(
         )
 
     assert invoke("show", "store") == 0
-    assert capsys.readouterr().out.splitlines()[-1] == last
+    assert capsys.readouterr().out.splitlines()[-1].rstrip().endswith(last)
 
 
 def test_store_reads_an_index_under_another_layout_as_none_built(
@@ -430,10 +432,10 @@ def test_store_reads_an_index_under_another_layout_as_none_built(
     PositionIndex.path(data / "index").write_bytes(b"")
 
     assert invoke("show", "store") == 0
-    assert capsys.readouterr().out.splitlines()[-2:] == [
-        f"No index in this layout has been built under {data / 'index'}",
-        "Next: scotch index games"
-    ]
+    printed = capsys.readouterr().out
+
+    assert "none built under" in printed
+    assert printed.splitlines()[-1].rstrip().endswith("scotch index games")
 
 
 @mark.parametrize(
@@ -489,6 +491,6 @@ def test_top_caps_the_games_position_lists(capsys: CaptureFixture[str], data: Pa
 
     printed = capsys.readouterr().out
 
-    assert "2 stored games reach this position" in printed
+    assert "2 games reach it" in printed
     assert "Newer" in printed
     assert "Older" not in printed
