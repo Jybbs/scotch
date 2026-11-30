@@ -269,14 +269,6 @@ class Match(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     """
 
     @property
-    def before(self) -> str:
-        """
-        Writes the last position the two games share in Forsyth–Edwards
-        Notation (FEN), as the submitted game reached it.
-        """
-        return self.submitted.at(self.span.submitted[-1]).fen()
-
-    @property
     def parting(self) -> str | None:
         """
         Writes the move the stored game played from the last position the

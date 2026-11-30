@@ -125,6 +125,31 @@ def test_a_fetch_where_two_files_fail_exits_naming_the_first_declared(
     )
 
 
+def test_a_fetch_wraps_a_long_file_name_on_a_console_30_columns_wide(
+    capsys      : CaptureFixture[str],
+    declared    : Callable[..., tuple[Source, ...]],
+    monkeypatch : MonkeyPatch,
+    snapshot    : SnapshotAssertion,
+    web         : RequestsMock
+):
+    """
+    Asserts that a fetch on a console 30 columns wide wraps a file name
+    longer than the room beside the gutter onto further lines, with no cell
+    cut short.
+    """
+    name = "players/Long-File-Name-Of-2024-01-Games.zip"
+    serve(f"https://example.com/{name}", b"a", web=web)
+    declared(name)
+    monkeypatch.setenv("COLUMNS", "30")
+
+    assert invoke("fetch", "games") == 0
+
+    out = capsys.readouterr().out
+
+    assert "…" not in out
+    assert out == snapshot
+
+
 @mark.usefixtures("data")
 def test_a_fetch_retries_each_request_the_times_the_settings_name(
     declared    : Callable[..., tuple[Source, ...]],
@@ -168,7 +193,7 @@ def test_a_fetch_sends_each_request_under_the_timeout_the_settings_name(
     assert [call.request.req_kwargs["timeout"] for call in web.calls] == [5]
 
 
-def test_a_second_fetch_prints_each_file_the_server_reports_unchanged(
+def test_a_second_fetch_counts_the_files_the_server_reports_unchanged(
     capsys   : CaptureFixture[str],
     data     : Path,
     declared : Callable[..., tuple[Source, ...]],

@@ -58,12 +58,12 @@ continues 22. Bc2 Ba6+ 23. Ke1 Bc4 24. Nxc4 dxc4 25. Rd6 Re8 26. Bxe5 fxe5 27. Q
 
      ties 0 other stored games share all 43
 
-     next game                     players                                  event                run
+     next game                     players                                 event                 run
           ──────────────────────────────────────────────────────────────────────────────────────────
-          players/Kasparov.zip:2   Pachman, Ludek vs. Cobo Arteaga, Eldis   Capablanca mem         1
-                                                                            1965
-          players/Kasparov.zip:3   Pachman, Ludek vs. Cobo Arteaga, Eldis   Capablanca mem         1
-                                                                            1963
+          players/Kasparov.zip:2   Pachman, Ludek vs. Cobo Arteaga,        Capablanca mem 1965     1
+                                   Eldis
+          players/Kasparov.zip:3   Pachman, Ludek vs. Cobo Arteaga,        Capablanca mem 1963     1
+                                   Eldis
 ```
 <!-- /run-match-game -->
 

@@ -20,7 +20,7 @@ each section and for all of them the count of files, games read, games left
 below a floor where a section sets one, repeats of a game another file holds,   
 games the reader could not read, and games indexed, the folder the index is     
 written to, and each game left out for an illegal move with its file, its place 
-there, its players, and the move. Exits nonzero where no file has been fetched, 
-or naming each file to parse whose copy on disk no longer holds the bytes the   
-manifest records.
+there, its players, and the move, then each other note the reader kept. Exits   
+nonzero where no file has been fetched, or naming each file to parse whose copy 
+on disk no longer holds the bytes the manifest records.
 

@@ -12,7 +12,8 @@ from pytest           import CaptureFixture, MonkeyPatch, raises
 from re               import DOTALL, escape, sub
 from syrupy.assertion import SnapshotAssertion
 
-from scotch.cli.index       import code
+from scotch.cli.index       import Indexed, Tally, code
+from scotch.cli.style       import plain
 from scotch.index.tables    import PositionIndex
 from scotch.sources.schemas import Manifest, Source, Sources
 
@@ -23,7 +24,7 @@ def named(printed: str) -> str:
     across lines at its width, as `<index>`.
     """
     return sub(
-        r"games into .*?index *\n(?= *\n|\Z)",
+        r"games? into .*?index *\n(?= *\n|\Z)",
         "games into <index>\n",
         printed,
         flags = DOTALL
@@ -298,6 +299,32 @@ def test_an_index_build_leaves_out_a_game_below_its_section_s_floor(
 
     assert invoke("index", "games") == 0
     assert named(capsys.readouterr().out) == snapshot
+
+
+def test_an_index_build_prints_each_note_that_names_no_illegal_move():
+    """
+    Asserts that a build prints each note of a game left out for another
+    reason, a variant the reader does not play, beside the games left out
+    for an illegal move.
+    """
+    printed = plain(
+        Indexed(
+            directory = Path("index"),
+            floors    = {"Players": 2500},
+            notes     = ["Left out game 4 of https://example.com/A.zip: variant"],
+            tallies   = {
+                "Players": Tally(
+                    files   = 1,
+                    indexed = 1,
+                    read    = 2,
+                    unread  = 1
+                )
+            }
+        )
+    )
+
+    assert "other" in printed
+    assert "Left out game 4 of https://example.com/A.zip: variant" in printed
 
 
 def test_an_index_build_reports_each_file_and_each_game_left_out(

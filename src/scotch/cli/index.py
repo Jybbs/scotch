@@ -25,7 +25,7 @@ from typing             import NamedTuple
 
 from scotch.cli.settings    import Settings, root
 from scotch.cli.style       import (
-    PALETTE, console, figure, gutter, place, sheet
+    PALETTE, console, counted, gutter, place, sheet
 )
 from scotch.games.schemas   import Origin
 from scotch.index.tables    import Batch, PositionIndex
@@ -73,8 +73,8 @@ class Indexed:
     What `scotch index games` prints once it has built the index: a row of
     counts for each section the files fall in and one for all of them, where
     the index went, then each game left out for an illegal move beside that
-    move. A console too narrow for the columns gets each section as a short
-    list.
+    move and each other note the reader kept. A console too narrow for the
+    columns gets each section as a short list.
     """
 
     def __init__(
@@ -97,6 +97,7 @@ class Indexed:
         room     = options.max_width - 10
         total    = sum(self.tallies.values(), Tally())
         left     = [found for note in self.notes if (found := reached(note))]
+        other    = [note for note in self.notes if not reached(note)]
         sections = self.table(total)
         narrow   = not fits(
             console    = console,
@@ -120,8 +121,8 @@ class Indexed:
             (
                 "indexed",
                 Text.assemble(
-                    figure(total.indexed),
-                    (" games into ", PALETTE["mute"]),
+                    counted(total.indexed, "game"),
+                    (" into ", PALETTE["mute"]),
                     place(self.directory)
                 )
             ),
@@ -131,9 +132,9 @@ class Indexed:
                         "left out",
                         Group(
                             Text.assemble(
-                                figure(len(left)),
+                                counted(len(left), "game"),
                                 (
-                                    " games whose moves the reader cannot play\n",
+                                    " whose moves the reader cannot play\n",
                                     PALETTE["mute"]
                                 )
                             ),
@@ -147,6 +148,10 @@ class Indexed:
                     )
                 ]
                 if left else []
+            ),
+            *(
+                [("other", Group(*(Text(note, PALETTE["alert"]) for note in other)))]
+                if other else []
             )
         )
 
@@ -327,11 +332,11 @@ def games():
     then for each section and for all of them the count of files, games
     read, games left below a floor where a section sets one, repeats of
     a game another file holds, games the reader could not read, and games
-    indexed, the folder the index is written to, and each game left out
-    for an illegal move with its file, its place there, its players, and
-    the move. Exits nonzero where no file has been fetched, or naming each
-    file to parse whose copy on disk no longer holds the bytes the manifest
-    records.
+    indexed, the folder the index is written to, and each game left out for
+    an illegal move with its file, its place there, its players, and the
+    move, then each other note the reader kept. Exits nonzero where no file
+    has been fetched, or naming each file to parse whose copy on disk no
+    longer holds the bytes the manifest records.
     """
     settings = Settings()
     manifest = Manifest.read(settings.downloads)

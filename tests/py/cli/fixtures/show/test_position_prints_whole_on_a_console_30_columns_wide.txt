@@ -1,0 +1,21 @@
+ position ┏━ Black to move ━━┓
+          ┃8 ♜ ♞ ♝ ♛ ♚ ♝ ♞ ♜ ┃
+          ┃7 ♟︎ ♟︎ ♟︎ ♟︎ · ♟︎ ♟︎ ♟︎ ┃
+          ┃6   ·   ·   ·   · ┃
+          ┃5 ·   ·   ♟︎   ·   ┃
+          ┃4   ·   · ♙ ·   · ┃
+          ┃3 ·   ·   · ♘ ·   ┃
+          ┃2 ♙ ♙ ♙ ♙   ♙ ♙ ♙ ┃
+          ┃1 ♖ ♘ ♗ ♕ ♔ ♗ · ♖ ┃
+          ┃  a b c d e f g h ┃
+          ┗━━━━━━━━━━━━━━━━━━┛
+          1 game reaches it   
+          ■ 1-0 ■ ½ ■ 0-1     
+          move   games        
+          ────────────────────
+          Nc6        1   ·····
+                              
+   newest ◷                   
+          players/White.zip:1 
+            White, W vs.      
+          Black, B            

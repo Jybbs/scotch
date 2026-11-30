@@ -27,6 +27,11 @@ from scotch.index.schemas import Export, Match
 
 STORED_SQUARE    = "#857506"
 SUBMITTED_SQUARE = "#3378bf"
+"""
+The colors of the squares the submitted game and the stored game move to from
+the position where they part, whose contrast against a white piece and a
+black piece is at least 4.5 to 1.
+"""
 
 
 class Pairing:
@@ -125,13 +130,6 @@ class Pairing:
         return len(self.submitted.moves) + 1
 
 
-"""
-The colors of the squares the submitted game and the stored game move to from
-the position where they part, whose contrast against a white piece and a
-black piece is at least 4.5 to 1.
-"""
-
-
 class Report:
     """
     What `scotch match game` prints for a match: the stored game, the
@@ -172,6 +170,7 @@ class Report:
                     (match.game, span.stored[-1], STORED_SQUARE)
                 )
                 for move in game.moves[ply : ply + 1]
+                if move
             }
         )
         parts = Table.grid(padding=(0, 4))
@@ -244,7 +243,7 @@ class Report:
         its run holds.
         """
         table = sheet()
-        table.add_column("game", no_wrap=True, style=PALETTE["light"])
+        table.add_column("game", overflow="fold", style=PALETTE["light"])
 
         if not narrow:
             table.add_column("players", overflow="fold")
@@ -369,13 +368,13 @@ def game(
     one game of a PGN file.
 
     Prints the stored game as `<file>:<n>` beside its players, event, and
-    date, the plies the two games share, the Forsyth–Edwards Notation of the
-    position where they part with the move each played from it, the stored
-    game's moves from there through its result, and the count of other
-    stored games sharing a run as long, or a line saying no stored game
-    shares a position with it. Stored games tied on the run rank by the mean
-    of their players' ratings, highest first, then by the one rating a game
-    carries, then in the order the index holds them.
+    year, the plies the two games share, a board of the position where they
+    part beside the move each played from it, the stored game's moves from
+    there through its result, and the count of other stored games sharing a
+    run as long, or a line saying no stored game shares a position with it.
+    Stored games tied on the run rank by the mean of their players' ratings,
+    highest first, then by the one rating a game carries, then in the order
+    the index holds them.
 
     Reads the index from the `index` folder of the data directory, which is
     `.cache/data` under the project's root unless the `[tool.scotch]` table

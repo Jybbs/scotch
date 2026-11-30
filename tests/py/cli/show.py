@@ -13,6 +13,7 @@ from common.games     import line
 from io               import StringIO
 from pathlib          import Path
 from pytest           import CaptureFixture, MonkeyPatch, mark, param
+from rich.cells       import cell_len
 from syrupy.assertion import SnapshotAssertion
 
 from scotch.games.schemas   import Game
@@ -90,6 +91,27 @@ def test_position_prints_each_move_and_each_game(
     """
     assert invoke("show", "position", position) == 0
     assert capsys.readouterr().out == snapshot(name="position")
+
+
+@mark.usefixtures("indexed")
+def test_position_prints_whole_on_a_console_30_columns_wide(
+    capsys      : CaptureFixture[str],
+    monkeypatch : MonkeyPatch,
+    snapshot    : SnapshotAssertion
+):
+    """
+    Asserts that `scotch show position` on a console 30 columns wide draws
+    the framed board and the replies whole, with no line past the console
+    and no cell cut short.
+    """
+    monkeypatch.setenv("COLUMNS", "30")
+    assert invoke("show", "position", "1. e4 e5 2. Nf3") == 0
+
+    out = capsys.readouterr().out
+
+    assert max(map(cell_len, out.splitlines())) <= 30
+    assert "…" not in out
+    assert out == snapshot
 
 
 @mark.usefixtures("indexed")

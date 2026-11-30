@@ -13,6 +13,19 @@ from scotch.cli.boards import Chessboard
 from scotch.cli.style  import gutter
 
 
+def test_a_board_with_no_color_set_marks_each_empty_dark_square_with_a_dot():
+    """
+    Asserts that a board on a console whose `no_color` is set, which keeps
+    its color system, writes a dot on each empty dark square.
+    """
+    console = Console(color_system="truecolor", force_terminal=True, no_color=True)
+
+    with console.capture() as capture:
+        console.print(Chessboard(Board()))
+
+    assert "·" in capture.get()
+
+
 def test_every_rank_of_a_board_with_black_pawns_holds_the_same_cells():
     """
     Asserts that each of the eight ranks of a position holding black

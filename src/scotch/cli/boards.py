@@ -9,7 +9,7 @@ from rich.measure import Measurement
 from rich.style   import Style
 from rich.text    import Text
 
-from scotch.cli.style import PALETTE
+from scotch.cli.style import PALETTE, colored
 
 DARK  = "#617b78"
 LIGHT = "#81707f"
@@ -42,7 +42,7 @@ class Chessboard:
         console : Console,
         options : ConsoleOptions
     ) -> RenderResult:
-        colored = console.color_system is not None
+        tinted = colored(console)
 
         for rank in range(7, -1, -1):
             line = Text(f"{rank + 1} ", no_wrap=True, style=PALETTE["mute"])
@@ -51,10 +51,9 @@ class Chessboard:
                 spot  = square(file, rank)
                 dark  = (file + rank) % 2 == 0
                 piece = self.board.piece_at(spot)
-                cell  = glyph(piece) if piece else " " if colored or not dark else "·"
 
                 line.append(
-                    f"{cell} ",
+                    f"{glyph(piece) if piece else ' ' if tinted or not dark else '·'} ",
                     style = Style(
                         bgcolor = self.marks.get(spot, DARK if dark else LIGHT),
                         bold    = spot in self.marks

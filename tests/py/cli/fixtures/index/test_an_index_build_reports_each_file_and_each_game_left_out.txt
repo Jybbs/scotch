@@ -6,7 +6,7 @@
                                                                                 
   indexed 2 games into <index>
                                                                                 
- left out 1 games whose moves the reader cannot play                            
+ left out 1 game whose moves the reader cannot play                             
                                                                                 
           game                          players              move   illegal     
           ──────────────────────────────────────────────────────────────────────

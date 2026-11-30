@@ -93,8 +93,7 @@ def test_the_played_move_is_the_submitted_games_next_move(
     """
     Asserts that the move the submitted game played where the two part is
     the one it played from the last position the two share, and `None` where
-    the submitted game ends there, and that the position before both is
-    written in FEN.
+    the submitted game ends there.
     """
     match = Match(
         game      = line("e4", "e5", "Nf3", "Nc6"),
@@ -104,7 +103,6 @@ def test_the_played_move_is_the_submitted_games_next_move(
     )
 
     assert match.played == played
-    assert match.before == match.submitted.at(length - 1).fen()
 
 
 @mark.parametrize(

@@ -21,8 +21,8 @@ from typing            import Annotated
 from scotch.cli.boards   import Chessboard
 from scotch.cli.settings import Settings
 from scotch.cli.style       import (
-    GUTTER, PALETTE, Width, console, event, figure, gutter, moves, place, players,
-    reference, sheet
+    GUTTER, PALETTE, Width, colored, console, counted, event, figure, gutter, moves,
+    place, players, reference, sheet
 )
 from scotch.games.schemas   import Game
 from scotch.index.schemas   import Answer, Holding, Reply
@@ -34,10 +34,22 @@ SCORES = {"0-1": "0–1", "1-0": "1–0", "1/2-1/2": "½–½"}
 Each result as the card writes it, with an en dash.
 """
 
-BOARD = 24
+FRAME = 21
 """
-The columns the framed board takes beside the replies, its 21 and the 3
-between them.
+The columns the framed board takes, its 18 cells, its border, and the cell
+of padding before them, which the frame gives up where fewer are left.
+"""
+
+BOARD = FRAME + 3
+"""
+The columns the framed board takes beside the replies, with the 3 between
+them.
+"""
+
+PERCENT = 30
+"""
+The columns the replies need for the shares beside each bar, below which the
+bar takes the width and the shares are left out.
 """
 
 TABLE = 43
@@ -131,17 +143,16 @@ class Position:
         console : Console,
         options : ConsoleOptions
     ) -> RenderResult:
-        answer = self.answer
-        board  = Board(answer.fen)
-        count  = sum(reply.games for reply in (*answer.replies, answer.ended))
-        narrow = options.max_width < Width.MEDIUM
-        beside = options.max_width >= GUTTER + BOARD + TABLE
-        fits   = beside or options.max_width - GUTTER >= TABLE
-        bar    = max(
-            15 if fits else 2,
-            min(36, options.max_width - GUTTER - (BOARD if beside else 0) - 28)
-        )
-        rows = [
+        answer  = self.answer
+        board   = Board(answer.fen)
+        count   = sum(reply.games for reply in (*answer.replies, answer.ended))
+        narrow  = options.max_width < Width.MEDIUM
+        beside  = options.max_width >= GUTTER + BOARD + TABLE
+        fits    = beside or options.max_width - GUTTER >= TABLE
+        room    = options.max_width - GUTTER - (BOARD if beside else 0)
+        percent = room >= PERCENT
+        bar     = max(15 if fits else 2, min(36, room - 28)) if percent else room - 15
+        rows    = [
             *answer.replies,
             *([answer.ended] if answer.ended.games else [])
         ]
@@ -158,13 +169,16 @@ class Position:
             " 0-1"
         )
         table.add_column(key if fits else "")
-        table.add_column("%", style=PALETTE["mute"])
+
+        if percent:
+            table.add_column("%", style=PALETTE["mute"])
 
         for reply in shown:
+            cells = self.bar("███" if colored(console) else "█▒░", reply, bar)
             table.add_row(
                 reply.san,
                 f"{reply.games:,}",
-                *self.bar("███" if console.color_system else "█▒░", reply, bar)
+                *cells if percent else cells[:1]
             )
 
         reaches = Text.assemble(
@@ -190,7 +204,7 @@ class Position:
             border_style = PALETTE["light"],
             box          = HEAVY,
             expand       = False,
-            padding      = (0, 0, 0, 1),
+            padding      = (0, 0, 0, int(options.max_width - GUTTER >= FRAME)),
             title        = Text(
                 f"{'White' if board.turn == WHITE else 'Black'} to move",
                 PALETTE["mute"]
@@ -243,7 +257,7 @@ class Position:
         beside its players, the players beneath where the console is narrow.
         """
         games = Table.grid(padding=(0, 2))
-        games.add_column(overflow="fold")
+        games.add_column(no_wrap=not narrow, overflow="fold")
 
         if not narrow:
             games.add_column(overflow="fold")
@@ -291,7 +305,7 @@ class Store:
             listed = [*listed[:2], None, *listed[-2:]]
 
         files = Table.grid(padding=(0, 2))
-        files.add_column(overflow="fold")
+        files.add_column(no_wrap=not narrow, overflow="fold")
 
         if not narrow:
             files.add_column(overflow="fold")
@@ -325,7 +339,10 @@ class Store:
                                 figure(fetched),
                                 (" of ", PALETTE["mute"]),
                                 figure(len(held.fetched)),
-                                (" files", PALETTE["mute"])
+                                (
+                                    f" file{'' if len(held.fetched) == 1 else 's'}",
+                                    PALETTE["mute"]
+                                )
                             )
                         )
                     )
@@ -339,14 +356,8 @@ class Store:
                     "e4",
                     *(
                         (
-                            Text.assemble(
-                                figure(held.held[0]),
-                                (" games", PALETTE["mute"])
-                            ),
-                            Text.assemble(
-                                figure(held.held[1]),
-                                (" positions", PALETTE["mute"])
-                            ),
+                            counted(held.held[0], "game"),
+                            counted(held.held[1], "position"),
                             Text(
                                 "built from the files as fetched"
                                 if current

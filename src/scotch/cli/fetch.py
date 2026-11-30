@@ -13,7 +13,7 @@ from rich.table         import Table
 from rich.text          import Text
 
 from scotch.cli.settings     import Settings
-from scotch.cli.style        import GUTTER, PALETTE, console, figure, gutter
+from scotch.cli.style        import GUTTER, PALETTE, console, counted, figure, gutter
 from scotch.sources.fetchers import Fetcher
 from scotch.sources.schemas  import Download, Manifest, Source, Sources
 
@@ -59,7 +59,7 @@ class Fetched:
             shown.append(column)
 
         table = Table.grid(padding=(0, 1))
-        table.add_column(no_wrap=True)
+        table.add_column(overflow="fold")
 
         for _ in shown:
             table.add_column(no_wrap=True)
@@ -80,7 +80,7 @@ class Fetched:
             *[("fetched", table)] if self.fetched else [],
             (
                 "unchanged",
-                Text.assemble(figure(self.unchanged), (" files", PALETTE["mute"]))
+                counted(self.unchanged, "file")
             ),
             (
                 "result",

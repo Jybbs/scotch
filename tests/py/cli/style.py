@@ -5,11 +5,12 @@ terminal background, and against a white and a black piece for the squares,
 so the output reads on every terminal between them.
 """
 
-from pytest import mark, param
+from pytest       import mark, param
+from rich.console import Console
 
 from scotch.cli.boards import DARK, LIGHT
 from scotch.cli.match  import STORED_SQUARE, SUBMITTED_SQUARE
-from scotch.cli.style  import PALETTE
+from scotch.cli.style  import PALETTE, colored, counted, plain
 
 BLACK = "#000000"
 WHITE = "#ffffff"
@@ -67,3 +68,33 @@ def test_each_square_holds_a_piece_of_either_side(piece: str, square: str):
     each square the board draws.
     """
     assert contrast(piece, square) >= 4.5
+
+
+@mark.parametrize(
+    ("count", "written"),
+    [
+        param(0, "0 games", id="none"),
+        param(1, "1 game", id="one"),
+        param(1234, "1,234 games", id="many")
+    ]
+)
+def test_a_count_takes_the_plural_of_its_noun_unless_it_is_one(
+    count   : int,
+    written : str
+):
+    """
+    Asserts that `counted` writes the count with its thousands separated
+    beside its noun, which takes an s unless the count is 1.
+    """
+    assert plain(counted(count, "game")) == written
+
+
+def test_a_console_with_no_color_set_writes_no_color():
+    """
+    Asserts that `colored` reads a console turned to `no_color` as writing
+    no color, though it keeps its color system.
+    """
+    kept = Console(color_system="truecolor", force_terminal=True, no_color=True)
+
+    assert not colored(kept)
+    assert colored(Console(color_system="truecolor", force_terminal=True))

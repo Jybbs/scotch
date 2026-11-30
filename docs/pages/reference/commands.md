@@ -44,7 +44,7 @@ unchanged 1,461 files
 
 Reads the games of every file `scotch fetch games` downloaded into the `downloads` folder of the data directory, handing the files with no batch kept to a pool of threads that read each and return the folder they keep its batch in, and writes the index of them to its `index` folder beside a copy of the manifest the files were read under, writing them beside that folder first and replacing it only once every file is written, so a build cut off partway leaves the earlier index readable. Each file's games are kept under the `batches` folder of the data directory, in a folder named for the code that reads them, so a file whose bytes and floor are unchanged is read from there rather than parsed again, and a batch no file reads is removed. Files are parsed largest first and merged in the order `sources.toml` declares them, so a game several files repeat is indexed under the first, and a game rated below the floor `sources.toml` sets for its file's section, a game the reader records an error for, or one whose `Variant` tag names a variant other than standard chess is left out.
 
-Prints a bar for each section the files fall in while they are read, then for each section and for all of them the count of files, games read, games left below a floor where a section sets one, repeats of a game another file holds, games the reader could not read, and games indexed, the folder the index is written to, and each game left out for an illegal move with its file, its place there, its players, and the move. Exits nonzero where no file has been fetched, or naming each file to parse whose copy on disk no longer holds the bytes the manifest records.
+Prints a bar for each section the files fall in while they are read, then for each section and for all of them the count of files, games read, games left below a floor where a section sets one, repeats of a game another file holds, games the reader could not read, and games indexed, the folder the index is written to, and each game left out for an illegal move with its file, its place there, its players, and the move, then each other note the reader kept. Exits nonzero where no file has been fetched, or naming each file to parse whose copy on disk no longer holds the bytes the manifest records.
 
 ```text
 scotch index games
@@ -76,7 +76,7 @@ scotch index games
 
   indexed 1,147,017 games into .cache/data/index
 
- left out 1 games whose moves the reader cannot play
+ left out 1 game whose moves the reader cannot play
 
           game                        players                  move   illegal
           ───────────────────────────────────────────────────────────────────
@@ -89,7 +89,7 @@ scotch index games
 
 Finds the stored game sharing the longest unbroken run of positions with one game of a PGN file.
 
-Prints the stored game as `<file>:<n>` beside its players, event, and date, the plies the two games share, the Forsyth–Edwards Notation of the position where they part with the move each played from it, the stored game's moves from there through its result, and the count of other stored games sharing a run as long, or a line saying no stored game shares a position with it. Stored games tied on the run rank by the mean of their players' ratings, highest first, then by the one rating a game carries, then in the order the index holds them.
+Prints the stored game as `<file>:<n>` beside its players, event, and year, the plies the two games share, a board of the position where they part beside the move each played from it, the stored game's moves from there through its result, and the count of other stored games sharing a run as long, or a line saying no stored game shares a position with it. Stored games tied on the run rank by the mean of their players' ratings, highest first, then by the one rating a game carries, then in the order the index holds them.
 
 Reads the index from the `index` folder of the data directory, which is `.cache/data` under the project's root unless the `[tool.scotch]` table of its `pyproject.toml` or the `SCOTCH_DATA` variable moves it, and warns where a fetch since the index was built recorded other bytes for the files than the ones the index was read from.
 

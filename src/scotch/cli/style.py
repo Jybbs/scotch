@@ -1,10 +1,11 @@
 """
 Holds what every command prints its output through: `PALETTE`, the styles
-the output takes, `Width`, the widths a layout is set out for, `console`,
-which reads the terminal's color support, `reference`, which writes where
-a game was read from, `gutter`, the right-aligned labels the reports open
-their parts on, `event`, `figure`, `place`, and `players`, which write the
-events, counts, paths, and players every report names, `sheet`, the headed
+the output takes, `Width`, the widths a layout is set out for, `colored`,
+which reads whether a console writes color, `console`, which reads the
+terminal's color support, `reference`, which writes where a game was read
+from, `gutter`, the right-aligned labels the reports open their parts
+on, `counted`, `event`, `figure`, `place`, and `players`, which write the
+counts, events, paths, and players every report names, `sheet`, the headed
 table the reports list rows in, and `plain`, which writes a renderable as
 the text a pipe receives.
 """
@@ -57,6 +58,14 @@ class Width(IntEnum):
     WIDE   = 100
 
 
+def colored(console: Console) -> bool:
+    """
+    Reads whether `console` writes color, which `NO_COLOR` turns off while
+    it keeps the color system.
+    """
+    return console.color_system is not None and not console.no_color
+
+
 def console() -> Console:
     """
     Opens a console on standard output, which reads the terminal's width
@@ -64,6 +73,17 @@ def console() -> Console:
     writes no escape code where standard output is not a terminal.
     """
     return Console(highlight=False)
+
+
+def counted(count: int, noun: str) -> Text:
+    """
+    Writes `count` bold beside `noun`, dimmed, with an s added where `count`
+    is not 1.
+    """
+    return Text.assemble(
+        figure(count),
+        (f" {noun}{'' if count == 1 else 's'}", PALETTE["mute"])
+    )
 
 
 def event(game: Game) -> Text:
