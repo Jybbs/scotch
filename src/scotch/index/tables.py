@@ -747,7 +747,9 @@ class Batch:
             rows = concat(
                 [
                     DataFrame(schema=ROWS),
-                    *(from_arrow(part.kept).struct.unnest().select(ROWS.names()) for part in laid)
+                    *(from_arrow(part.kept).struct.unnest().select(
+                        ROWS.names()
+                    ) for part in laid)
                 ]
             ),
             source = source
