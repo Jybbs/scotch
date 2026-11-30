@@ -66,21 +66,21 @@ scotch index games
 
 ```text
 …
- sections section    files        read   below 2500   repeats   unread     indexed
-          ────────────────────────────────────────────────────────────────────────
-          Players      250     525,802            –    90,754        3     435,045
-          Events       982      87,426            –    55,945        –      31,481
-          Openings     233   4,193,345    3,221,636   291,214        4     680,491
+ sections section    files       read  below 2500  repeats  unread    indexed
+          ───────────────────────────────────────────────────────────────────
+          Players      250    525,802           –   90,754       3    435,045
+          Events       982     87,426           –   55,945       –     31,481
+          Openings     233  4,193,345   3,221,636  291,214       4    680,491
 
-          all        1,465   4,806,573    3,221,636   437,913        7   1,147,017
+          all        1,465  4,806,573   3,221,636  437,913       7  1,147,017
 
   indexed 1,147,017 games into .cache/data/index
 
  left out 1 games whose moves the reader cannot play
 
-          game                           players                    move   illegal
-          ────────────────────────────────────────────────────────────────────────
-          players/Gelfand.zip:3,334      Gelfand,B vs. Gareev,T      31.   Qxe1
+          game                        players                  move   illegal
+          ───────────────────────────────────────────────────────────────────
+          players/Gelfand.zip:3,334   Gelfand,B vs. Gareev,T    31.   Qxe1
 ```
 <!-- /run-index-games -->
 
