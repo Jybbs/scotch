@@ -28,13 +28,13 @@ from scotch.games            import readers
 from scotch.games.schemas    import Game, Origin
 from scotch.identity.schemas import Identity
 from scotch.index.tables     import PositionIndex
-from scotch.sources.schemas  import Sources
+from scotch.sources.schemas  import Download, Manifest, Sources
 
 RUNS = (
-    "index-games", "match-game", "match-games",
+    "fetch-games", "index-games", "match-game", "match-games",
     "show-game", "show-position", "show-store"
 )
-STUDIED = ("plies", *RUNS[1:])
+STUDIED = ("plies", *RUNS[2:])
 
 
 def marked(*names: str) -> str:
@@ -140,6 +140,17 @@ def test_an_index_adds_the_files_written_from_it(
     (settings.downloads / "players").mkdir(parents=True)
     (settings.downloads / "players/Kasparov.zip").write_bytes(bytes(1_500))
 
+    declared = Sources.read().sources
+    manifest = Manifest.read(settings.downloads)
+
+    for source in (*declared[:3], declared[-1]):
+        manifest = manifest.recording(
+            source.address,
+            Download(etag=None, sha256="0" * 64, size_bytes=2_000)
+        )
+
+    manifest.write(settings.downloads)
+
     outputs = Outputs.measured(index, tracked(root), readme, root, settings)
 
     assert [(type(output), str(output.path)) for output in outputs] == [
@@ -215,6 +226,10 @@ def test_an_index_adds_the_files_written_from_it(
                 in text["reference/commands.md"]
             )
 
+    assert f"unchanged {len(declared) - 4:,} files\n" in text["reference/commands.md"]
+    assert f"result 4 fetched of {len(declared):,}, 8.0 kB\n" in text[
+        "reference/commands.md"
+    ]
     assert " games into .cache/data/index\n" in text["reference/commands.md"]
     assert '\n[White "Kasparov, Gary"]\n' in text["reference/commands.md"]
     assert "index e4 ♙ 3 games\n" in text["reference/commands.md"]
@@ -231,7 +246,7 @@ def test_an_index_adds_the_files_written_from_it(
         )[0].splitlines()[1:]
     ] == [str(number) for number in range(1, len(Outputs.glosses) + 1)]
 
-    for run in RUNS[1:]:
+    for run in RUNS[2:]:
         with subtests.test(studied=run):
             assert text["reference/commands.md"].split(f"<!-- run-{run} -->")[1].split(
                 f"<!-- /run-{run} -->"
@@ -244,7 +259,7 @@ def test_an_index_adds_the_files_written_from_it(
     assert "\n".join(
         text[page] for page in ("guide/matching.md", "guide/studying.md")
     ) == snapshot
-    assert "<!-- downloads-size -->1.5 kB<!-- /downloads-size -->" in text[
+    assert "<!-- downloads-size -->2.5 kB<!-- /downloads-size -->" in text[
         "guide/setup.md"
     ]
     assert "<!-- index-size -->0 bytes<!-- /index-size -->" in text["guide/setup.md"]
@@ -431,8 +446,7 @@ def test_every_declared_output_renders_and_then_holds_its_rendering(
                     f"command-{verb}-{noun}"
                     for verb, noun in commands(app)
                     if verb != "cite"
-                ),
-                "run-fetch-games"
+                )
             ),
 
             "reference/settings.md" : marked("settings", "order", "origin"),
@@ -478,7 +492,6 @@ def test_every_declared_output_renders_and_then_holds_its_rendering(
             )
 
     assert "```text\n[^zobrist1970]: Zobrist, Albert L. 1970." in citing
-    assert pages.count("Fetched https://www.pgnmentor.com/") == 4
     assert loads(
         (root / "docs/public/matches/alone.json").read_text()
     )["stored"] is None
@@ -533,8 +546,8 @@ def test_shipped_declares_the_files_written_from_declarations(
     - The table of sources, then the row of sources the store page copies
     - The Reference section's settings with their read order and root,
       tasks, identity tables, terms, data files, and match file
-    - The section of each command the help lists, then the example runs of
-      the commands whose output no index sets
+    - The section of each command the help lists, then the example run of
+      the command whose output no index sets
     - The demo game's match file read with no index
     - The figures and the footnotes of each Markdown file
     """
@@ -575,7 +588,6 @@ def test_shipped_declares_the_files_written_from_declarations(
             list(commands(app))
         ) - 1),
         (Region, "docs/pages/develop/citing.md"),
-        (Region, "docs/pages/reference/commands.md"),
         (Document, "docs/public/matches/alone.json"),
         (Figures, "docs/pages/page.md"),
         (Footnotes, "docs/pages/page.md")

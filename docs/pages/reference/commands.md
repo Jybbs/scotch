@@ -28,11 +28,14 @@ scotch fetch games
 ```
 
 ```text
-Fetched https://www.pgnmentor.com/players/Abdusattorov.zip
-Fetched https://www.pgnmentor.com/players/Adams.zip
-Fetched https://www.pgnmentor.com/players/Akobian.zip
-…
-Fetched https://www.pgnmentor.com/openings/Vienna.zip
+  fetched Abdusattorov.zip Players  Nodirbek Abdusattorov 882.3 kB
+          Adams.zip        Players  Michael Adams         814.3 kB
+          Akobian.zip      Players  Varuzhan Akobian      540.7 kB
+          Vienna.zip       Openings Vienna                  5.6 MB
+
+unchanged 1,461 files
+
+   result 4 fetched of 1,465, 7.9 MB
 ```
 <!-- /run-fetch-games -->
 
@@ -277,28 +280,28 @@ scotch show position 1. d4 Nf6 2. c4 e6 --top 3
 ```
 
 ```text
-  reaches 124,053 games reach it, White to move
+ position ┏━━ White to move ━━┓   124,053 games reach it
+          ┃ 8 ♜ ♞ ♝ ♛ ♚ ♝   ♜ ┃
+          ┃ 7 ♟︎ ♟︎ ♟︎ ♟︎ · ♟︎ ♟︎ ♟︎ ┃   move    games   ■ 1-0 ■ ½ ■ 0-1                        %
+          ┃ 6   ·   · ♟︎ ♞   · ┃   ───────────────────────────────────────────────────────────────
+          ┃ 5 ·   ·   ·   ·   ┃   Nc3    56,847   █████████████▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░░░░   35·37·28
+          ┃ 4   · ♙ ♙   ·   · ┃   Nf3    55,988   ████████████▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░░░   33·43·24
+          ┃ 3 ·   ·   ·   ·   ┃   g3     10,890   ████████████▒▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░░░░   32·40·28
+          ┃ 2 ♙ ♙   · ♙ ♙ ♙ ♙ ┃   Bg5       182   ██████████████████████▒▒▒▒▒▒▒▒▒░░░░░   61·25·14
+          ┃ 1 ♖ ♘ ♗ ♕ ♔ ♗ ♘ ♖ ┃   Bf4        58   ███████████████▒▒▒▒▒▒▒▒▒▒░░░░░░░░░░░   41·28·31
+          ┃   a b c d e f g h ┃   a3         45   ███████████████▒▒▒▒▒▒▒▒▒░░░░░░░░░░░░   42·25·33
+          ┗━━━━━━━━━━━━━━━━━━━┛   e3         23   ████████▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░░░░░░░░░░   22·35·43
+                                  g4         11   ····································
+                                  Qc2         4   ····································
+                                  Bd2         1   ····································
+                                  b3          1   ····································
+                                  d5          1   ····································
+                                  f3          1   ····································
+                                  end         1   ····································
 
-    moves 8 ♜ ♞ ♝ ♛ ♚ ♝   ♜    move    games   ■ 1-0 ■ ½ ■ 0-1
-          7 ♟︎ ♟︎ ♟︎ ♟︎ · ♟︎ ♟︎ ♟︎    ───────────────────────────────────────────────────────────────
-          6   ·   · ♟︎ ♞   ·    Nc3    56,847   █████████████▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░░░░   35·37·28
-          5 ·   ·   ·   ·      Nf3    55,988   ████████████▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░░░   33·43·24
-          4   · ♙ ♙   ·   ·    g3     10,890   ████████████▒▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░░░░   32·40·28
-          3 ·   ·   ·   ·      Bg5       182   ██████████████████████▒▒▒▒▒▒▒▒▒░░░░░   61·25·14
-          2 ♙ ♙   · ♙ ♙ ♙ ♙    Bf4        58   ███████████████▒▒▒▒▒▒▒▒▒▒░░░░░░░░░░░   41·28·31
-          1 ♖ ♘ ♗ ♕ ♔ ♗ ♘ ♖    a3         45   ███████████████▒▒▒▒▒▒▒▒▒░░░░░░░░░░░░   42·25·33
-            a b c d e f g h    e3         23   ████████▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░░░░░░░░░░   22·35·43
-                               g4         11   ····································
-                               Qc2         4   ····································
-                               Bd2         1   ····································
-                               b3          1   ····································
-                               d5          1   ····································
-                               f3          1   ····································
-                               end         1   ····································
-
-   newest players/Karjakin.zip:3599     Tomashevsky,E vs. Karjakin,Sergey
-          players/Tomashevsky.zip:2073  Tomashevsky,E vs. Sadhwani,Raunak
-          players/Tomashevsky.zip:2079  Gunina,V vs. Tomashevsky,E
+   newest ◷ players/Karjakin.zip:3599     Tomashevsky,E vs. Karjakin,Sergey
+          ◷ players/Tomashevsky.zip:2073  Tomashevsky,E vs. Sadhwani,Raunak
+          ◷ players/Tomashevsky.zip:2079  Gunina,V vs. Tomashevsky,E
 ```
 <!-- /run-show-position -->
 

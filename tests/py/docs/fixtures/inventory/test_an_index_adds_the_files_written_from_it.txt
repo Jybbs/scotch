@@ -108,19 +108,19 @@ scotch show position 1. d4 Nf6 2. c4 e6 --top 3
 ```
 
 ```text
-  reaches 1 game reaches it, White to move
+ position ┏━━ White to move ━━┓   1 game reaches it
+          ┃ 8 ♜ ♞ ♝ ♛ ♚ ♝   ♜ ┃
+          ┃ 7 ♟︎ ♟︎ ♟︎ ♟︎ · ♟︎ ♟︎ ♟︎ ┃   move   games   ■ 1-0 ■ ½ ■ 0-1                        %
+          ┃ 6   ·   · ♟︎ ♞   · ┃   ───────────────────────────────────────────────────────
+          ┃ 5 ·   ·   ·   ·   ┃   Nf3        1   ····································
+          ┃ 4   · ♙ ♙   ·   · ┃
+          ┃ 3 ·   ·   ·   ·   ┃
+          ┃ 2 ♙ ♙   · ♙ ♙ ♙ ♙ ┃
+          ┃ 1 ♖ ♘ ♗ ♕ ♔ ♗ ♘ ♖ ┃
+          ┃   a b c d e f g h ┃
+          ┗━━━━━━━━━━━━━━━━━━━┛
 
-    moves 8 ♜ ♞ ♝ ♛ ♚ ♝   ♜    move   games   ■ 1-0 ■ ½ ■ 0-1
-          7 ♟︎ ♟︎ ♟︎ ♟︎ · ♟︎ ♟︎ ♟︎    ──────────────────────────────────────────────────────
-          6   ·   · ♟︎ ♞   ·    Nf3        1   ····································
-          5 ·   ·   ·   ·
-          4   · ♙ ♙   ·   ·
-          3 ·   ·   ·   ·
-          2 ♙ ♙   · ♙ ♙ ♙ ♙
-          1 ♖ ♘ ♗ ♕ ♔ ♗ ♘ ♖
-            a b c d e f g h
-
-   newest players/Kasparov.zip:1  Kasparov, Gary vs. Sosonko, Gennadi
+   newest ◷ players/Kasparov.zip:1  Kasparov, Gary vs. Sosonko, Gennadi
 ```
 <!-- /run-show-position -->
 

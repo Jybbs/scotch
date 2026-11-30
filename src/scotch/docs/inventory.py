@@ -14,6 +14,7 @@ from subprocess      import run
 from typing          import ClassVar, Self
 
 from scotch.citations.schemas import References
+from scotch.cli.fetch         import Fetched
 from scotch.cli.index         import Indexed, Tally
 from scotch.cli.match         import Pairing, Report
 from scotch.cli.settings      import Settings
@@ -35,7 +36,7 @@ from scotch.games.schemas     import Game
 from scotch.identity.schemas  import Identity
 from scotch.index.schemas     import Holding, REASONS
 from scotch.index.tables      import PositionIndex
-from scotch.sources.schemas   import Sources
+from scotch.sources.schemas   import Manifest, Sources
 
 
 class Outputs(RootModel[list[Output]]):
@@ -129,6 +130,8 @@ class Outputs(RootModel[list[Output]]):
                 "link"           : f"{len(demo().link):,}"
             }
         )
+        listed    = Sources.read().sources
+        downloads = Manifest.read(settings.downloads).downloads
         submitted = cache(lambda: Outputs.demo.game(root))
         found     = cache(lambda: index.matches(submitted(), top=Outputs.top + 1))
         runs      = {
@@ -274,6 +277,23 @@ class Outputs(RootModel[list[Output]]):
                 name   = "order",
                 path   = Path("docs/pages/data/tags.md"),
                 render = lambda: f"{census.tie.order}\n\n{census.tags.rated}"
+            ),
+            Region(
+                name   = "run-fetch-games",
+                path   = Outputs.commands,
+                render = lambda: ran(
+                    "scotch fetch games",
+                    plain(
+                        Fetched(
+                            shown := tuple(
+                                (source, downloads[source.address])
+                                for source in [*listed[:3], listed[-1]]
+                                if source.address in downloads
+                            ),
+                            len(listed) - len(shown)
+                        )
+                    )
+                )
             ),
             Region(
                 name   = "run-index-games",
@@ -543,19 +563,6 @@ class Outputs(RootModel[list[Output]]):
                     render = lambda: ran(
                         "scotch cite source zobrist1970",
                         references().cite("zobrist1970")
-                    )
-                ),
-                Region(
-                    name   = "run-fetch-games",
-                    path   = cls.commands,
-                    render = lambda: ran(
-                        "scotch fetch games",
-                        *(
-                            f"Fetched {source.address}"
-                            for source in sources.sources[:3]
-                        ),
-                        "…",
-                        f"Fetched {sources.sources[-1].address}"
                     )
                 ),
                 Document(
