@@ -16,6 +16,7 @@ jobs:
       matrix:
         tools:
           - aqua:WebAssembly/binaryen bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
+          - bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
           - bun cargo-deny gh jq mr-boxington python rust uv
           - bun cargo-deny jq mr-boxington python rust uv
           - gh

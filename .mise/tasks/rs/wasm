@@ -9,11 +9,11 @@
 #MISE ]
 #MISE sources     = ["Cargo.lock", "Cargo.toml", "src/**/*.rs"]
 
+out=../docs/.vitepress/lib/games/crate
+
 cargo build --features wasm --locked --release --target wasm32-unknown-unknown
 wasm-bindgen \
-  --out-dir ../docs/.vitepress/lib/games/crate \
+  --out-dir "$out" \
   --target web \
   target/wasm32-unknown-unknown/release/scotch.wasm
-wasm-opt -O \
-  --output ../docs/.vitepress/lib/games/crate/scotch_bg.wasm \
-  ../docs/.vitepress/lib/games/crate/scotch_bg.wasm
+wasm-opt -O --output "$out/scotch_bg.wasm" "$out/scotch_bg.wasm"
