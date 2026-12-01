@@ -129,6 +129,13 @@ REMARKS = st.text(
 )
 
 
+def one_in(odds: int) -> st.SearchStrategy[bool]:
+    """
+    Draws `True` once in `odds` draws.
+    """
+    return st.integers(1, odds).map(lambda roll: roll == 1)
+
+
 @st.composite
 def games(draw: st.DrawFn) -> str:
     """
@@ -143,9 +150,9 @@ def games(draw: st.DrawFn) -> str:
     board  = Board()
     words  = []
 
-    for number in range(draw(st.integers(0, 40))):
+    for _ in range(draw(st.integers(0, 40))):
         legal = list(board.legal_moves)
-        null  = not board.is_check() and draw(st.integers(0, 9)) == 0
+        null  = not board.is_check() and draw(one_in(10))
 
         if not legal and not null:
             break
@@ -162,21 +169,21 @@ def games(draw: st.DrawFn) -> str:
             dots = "." if board.turn else "..."
             word = f"{board.fullmove_number}{dots}{draw(space)}{word}"
 
-        if draw(st.integers(0, 4)) == 0:
+        if draw(one_in(5)):
             word += draw(st.sampled_from(GLYPHS))
 
         words.append(word)
 
-        if alternatives and draw(st.integers(0, 5)) == 0:
+        if alternatives and draw(one_in(6)):
             words.append(f"({board.san(draw(st.sampled_from(alternatives)))})")
 
-        if draw(st.integers(0, 5)) == 0:
+        if draw(one_in(6)):
             words.append(f"{{{draw(REMARKS)}}}")
 
-        if draw(st.integers(0, 9)) == 0:
+        if draw(one_in(10)):
             words.append(f"; {draw(REMARKS)}")
 
-        if draw(st.integers(0, 9)) == 0:
+        if draw(one_in(10)):
             words.append(draw(st.sampled_from(STRAYS)))
 
         board.push(Move.null() if null else move)
