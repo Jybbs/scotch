@@ -1,3 +1,4 @@
+import { LISTED }     from '../data/files.ts'
 import { counted }    from '../data/numbers.ts'
 import { STORE }      from '../data/store.ts'
 import type { Front } from './example.ts'
@@ -60,7 +61,7 @@ export function commandsOf(front: Front): Command[] {
   return [
     {
       ...printedOf('fetch-clone'),
-      figure : counted(STORE.files.length),
+      figure : counted(LISTED.length),
       unit   : 'files',
       verb   : 'Fetch'
     },

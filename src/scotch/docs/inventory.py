@@ -728,7 +728,9 @@ class Run(NamedTuple):
         )
         lines = list[list[Segment]]()
 
-        for line in Segment.split_lines(page.render(self.shown)):
+        for line in Segment.split_lines(
+            page.render(self.shown, page.options.update_width(self.width))
+        ):
             while line and not line[-1].text.strip() and not (
                 line[-1].style and line[-1].style.bgcolor
             ):

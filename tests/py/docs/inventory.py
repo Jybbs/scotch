@@ -22,7 +22,7 @@ from scotch.cli              import app
 from scotch.cli.settings     import Settings
 from scotch.docs.census      import Census
 from scotch.docs.commands    import Commands, commands
-from scotch.docs.inventory   import Outputs, Run, tint, tracked
+from scotch.docs.inventory   import Outputs, Run, terminal, tint, tracked
 from scotch.docs.outputs     import Document, Figures, Footnotes, Region
 from scotch.docs.project     import Project
 from scotch.docs.tallies     import Tally
@@ -492,6 +492,19 @@ def test_an_index_adds_the_files_written_from_it(
         )
     )
 
+    assert [
+        runs[name]["columns"]
+        for name in ("match-demo", "match-demo-medium", "match-demo-narrow")
+    ] == [100, 72, 38]
+
+    palette = loads((root / "docs/.vitepress/lib/rendered/palette.json").read_text())
+
+    assert palette["strong"] == {"bold": True, "color": None}
+
+    for name in ("match-demo", "match-demo-medium", "match-demo-narrow"):
+        with subtests.test(columns=name):
+            assert len(runs[name]["spans"]) == len(runs[name]["lines"])
+
     for name in ("fetch-games", "index-games", "show-game", "show-store"):
         with subtests.test(painted=name):
             assert [
@@ -689,6 +702,20 @@ def test_shipped_declares_the_files_written_from_declarations(
         (Figures, "docs/pages/page.md"),
         (Footnotes, "docs/pages/page.md")
     ]
+
+
+def test_the_readme_example_is_a_picture_of_the_run_in_each_scheme_and_tier():
+    """
+    Asserts that the README's example shows a still to a reader asking for
+    less motion and the animation to any other, in each scheme and width
+    tier, described by the command and its output.
+    """
+    shown = terminal("scotch match game a.pgn", "  stored <a>\nnext")
+
+    assert shown.count("(prefers-reduced-motion: reduce)") == 6
+    assert shown.count('.png"') == 6
+    assert shown.count('.gif"') == 6
+    assert 'alt="$ scotch match game a.pgn&#10;  stored &lt;a&gt;&#10;next"' in shown
 
 
 def test_tracked_lists_each_markdown_file_gitignore_leaves_in_with_no_repository(

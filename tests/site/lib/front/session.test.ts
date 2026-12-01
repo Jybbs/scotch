@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { LISTED }              from '../../../../docs/.vitepress/lib/data/files.ts'
 import { counted }             from '../../../../docs/.vitepress/lib/data/numbers.ts'
-import { STORE }               from '../../../../docs/.vitepress/lib/data/store.ts'
 import { frontOf }             from '../../../../docs/.vitepress/lib/front/example.ts'
 import { beatsOf, commandsOf } from '../../../../docs/.vitepress/lib/front/session.ts'
 
@@ -36,8 +36,9 @@ describe('commandsOf', () => {
 
   it("prints each command's own lines from the CLI, the fetch's result ahead of the index's table", () => {
     const text = (at: number): string[] => commands[at]!.out.map(line => line.text)
-    expect(commands[0]).toMatchObject({ figure: counted(STORE.files.length) })
-    expect(text(0).at(-1)).toMatch(/^ +result [\d,]+ fetched of /u)
+    const files = counted(LISTED.length)
+    expect(commands[0]).toMatchObject({ figure: files })
+    expect(text(0).at(-1)).toMatch(new RegExp(`^ +result ${files} fetched of ${files}, `, 'u'))
     expect(text(1).at(-1)).toMatch(/^ +indexed [\d,]+ games into /u)
     expect(text(1).some(line => line.trimStart().startsWith('sections'))).toBe(true)
   })
