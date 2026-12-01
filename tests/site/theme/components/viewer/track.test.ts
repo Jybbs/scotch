@@ -171,9 +171,9 @@ describe('Track redrawing and leaving', () => {
     const canvas                       = wrapper.find('canvas').element as HTMLCanvasElement
     painted.load()
     resize(600)
-    const right = canvas.getContext('2d')!.getImageData(canvas.width / 2, 0, canvas.width / 2, canvas.height).data
-    const alpha = right.filter((_, at) => at % 4 === 3)
-    expect([canvas.width, alpha.some(Boolean)]).toEqual([track.trackWidth(loaded) * 2, true])
+    const corner = canvas.getContext('2d')!.getImageData(canvas.width / 2, canvas.height / 2, canvas.width / 2, canvas.height / 2).data
+    const alpha  = corner.filter((_, at) => at % 4 === 3)
+    expect([canvas.width, canvas.height, alpha.some(Boolean)]).toEqual([track.trackWidth(loaded) * 2, track.TRACK_HEIGHT * 2, true])
   })
 
   it('draws nothing where the canvas gives no context', () => {

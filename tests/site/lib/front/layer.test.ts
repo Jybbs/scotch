@@ -129,9 +129,11 @@ describe('MarkLayer', () => {
 
   it('draws no piece until one pours in', () => {
     const { canvas } = canvasOf(800, 600)
+    const context    = canvas.getContext('2d')!
     const layer      = new MarkLayer(canvas, glyphs, mosaic)
     layer.paint(false, 2)
-    canvas.getContext('2d')!.fillRect(0, 0, canvas.width, canvas.height)
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.setTransform(1, 0, 0, 1, canvas.width / 2, 0)
     layer.paint(false, 2)
     expect([canvas.width, canvas.height, drawnPixels(canvas)]).toEqual([1600, 1200, 0])
   })
