@@ -3,5 +3,23 @@
 #MISE depends     = ["rs:wasm", "site:install"]
 #MISE description = "Build the site and a card per page into `docs/.vitepress/dist`, failing on a link between pages that leads nowhere, and passing any further arguments to VitePress"
 #MISE dir         = "docs"
+#MISE outputs     = [
+#MISE   ".vitepress/dist",
+#MISE   "!.vitepress/dist/**"
+#MISE ]
+#MISE sources     = [
+#MISE   "../.mise/config.toml",
+#MISE   "../pyproject.toml",
+#MISE   "../src/scotch/sources/sources.toml",
+#MISE   ".vitepress/**",
+#MISE   "assets/*.svg",
+#MISE   "bun.lock",
+#MISE   "bunfig.toml",
+#MISE   "package.json",
+#MISE   "pages/**",
+#MISE   "public/**",
+#MISE   "!.vitepress/.temp/**",
+#MISE   "!.vitepress/dist/**"
+#MISE ]
 
 node_modules/.bin/vitepress build "$@"

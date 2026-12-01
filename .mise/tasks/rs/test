@@ -1,5 +1,10 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE description = "Run the crate's tests, passing any further arguments to `cargo test`"
 #MISE dir         = "rust"
+#MISE sources     = [
+#MISE   "**",
+#MISE   "../.mise/config.toml",
+#MISE   "!@gitignore"
+#MISE ]
 
 cargo test --locked "$@"

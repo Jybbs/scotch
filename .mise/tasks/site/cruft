@@ -3,6 +3,16 @@
 #MISE depends     = ["rs:wasm", "site:install"]
 #MISE description = "Report an unused file, export, or dependency in the site and its suite, and an import cycle, passing any further arguments to knip"
 #MISE dir         = "docs"
+#MISE sources     = [
+#MISE   "**",
+#MISE   "../.mise/config.toml",
+#MISE   "../pyproject.toml",
+#MISE   "../src/scotch/sources/sources.toml",
+#MISE   "../tests/site/**",
+#MISE   "!.vitepress/.temp/**",
+#MISE   "!.vitepress/dist/**",
+#MISE   "!node_modules/**"
+#MISE ]
 
 node_modules/.bin/knip "$@"
 node_modules/.bin/knip --cycles "$@"

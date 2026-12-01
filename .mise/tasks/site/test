@@ -2,5 +2,16 @@
 #MISE depends     = ["rs:wasm", "site:install"]
 #MISE description = "Run the site's suite, passing any further arguments to Vitest"
 #MISE dir         = "docs"
+#MISE sources     = [
+#MISE   "**",
+#MISE   "../.github/README.md",
+#MISE   "../.mise/config.toml",
+#MISE   "../pyproject.toml",
+#MISE   "../src/scotch/sources/sources.toml",
+#MISE   "../tests/site/**",
+#MISE   "!.vitepress/.temp/**",
+#MISE   "!.vitepress/dist/**",
+#MISE   "!node_modules/**"
+#MISE ]
 
 node_modules/.bin/vitest run --config .vitepress/config/vitest.config.ts "$@"
