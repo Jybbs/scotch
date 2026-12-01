@@ -18,12 +18,17 @@ python-chess reads and keys, the store's own reader before the crate:
 - The key of a position whose en passant capture no legal move plays, which
   leaves out what `zobrist_hash` reads, so two positions FIDE's Laws of Chess
   count as the same share a key
+- Each game generated from legal moves, comments, variations, glyphs, and
+  words naming no move, which reads alike through the crate and
+  python-chess's reader once a null move played from check, the one
+  exception the crate's documentation lists there, stays out
 """
 
-from chess          import Board
+from chess          import Board, Move
 from chess.pgn      import Game as PgnGame, GameBuilder, SKIP, SkipType, read_game
 from chess.polyglot import zobrist_hash
 from functools      import partial
+from hypothesis     import given, strategies as st
 from io             import StringIO
 from pathlib        import Path
 from pytest         import Subtests, mark, param
@@ -32,6 +37,15 @@ from unicodedata    import category
 
 from scotch.games.readers import STANDARD, keys, read, scored, trails
 from scotch.games.schemas import Game
+
+ENDINGS = ["\n", "\r", "\r\n"]
+GLYPHS  = ["!", "!!", "!?", "?", "?!", "??", "$1", "$14", "$255"]
+RESULTS = ["*", "1-0", "0-1", "1/2-1/2"]
+STRAYS  = ["hello", "Qh9", "e9", "world", "Z", "!!!"]
+TAGS    = [
+    "Annotator", "Black", "Date", "Event", "Opening",
+    "Result", "Round", "Site", "White"
+]
 
 
 class Mainline(GameBuilder):
@@ -84,6 +98,114 @@ def legally(board: Board) -> int:
         board.ep_square = None
 
     return zobrist_hash(board)
+
+
+def mainlines(text: str) -> list[list]:
+    """
+    Reads `text` through python-chess's reader under `Mainline`, each game
+    as its tags, its moves in UCI, its keys, and its errors, in the form the
+    crate's `read` returns them.
+    """
+    handle = StringIO(text, newline=None)
+
+    return [
+        [
+            list(game.headers.items()),
+            [move.uci() for move in game.mainline_moves()],
+            hashed(game),
+            list(map(str, game.errors))
+        ]
+        for game in iter(partial(read_game, handle, Visitor=Mainline), None)
+    ]
+
+
+ENTRIES = st.text(
+    st.characters(blacklist_categories=["Cc", "Cs"], blacklist_characters='"\\]'),
+    max_size = 12
+)
+REMARKS = st.text(
+    st.characters(blacklist_categories=["Cc", "Cs"], blacklist_characters="{}"),
+    max_size = 20
+)
+
+
+@st.composite
+def games(draw: st.DrawFn) -> str:
+    """
+    Draws the text of one game, tags and movetext, whose moves are legal,
+    each written in SAN or UCI under a number or none, among comments,
+    variations, annotation glyphs, and words naming no move, with every line
+    ending Python's universal newlines read, at least one tag pair, no blank
+    line in the movetext, and no null move played from check.
+    """
+    ending = st.sampled_from(ENDINGS)
+    space  = st.sampled_from([" ", "  ", "\t", *ENDINGS])
+    board  = Board()
+    words  = []
+
+    for number in range(draw(st.integers(0, 40))):
+        legal = list(board.legal_moves)
+        null  = not board.is_check() and draw(st.integers(0, 9)) == 0
+
+        if not legal and not null:
+            break
+
+        if null:
+            word         = draw(st.sampled_from(["--", "Z0", "0000"]))
+            alternatives = legal
+        else:
+            move         = draw(st.sampled_from(legal))
+            word         = draw(st.sampled_from([board.san(move), move.uci()]))
+            alternatives = [other for other in legal if other != move]
+
+        if board.turn or draw(st.booleans()):
+            dots = "." if board.turn else "..."
+            word = f"{board.fullmove_number}{dots}{draw(space)}{word}"
+
+        if draw(st.integers(0, 4)) == 0:
+            word += draw(st.sampled_from(GLYPHS))
+
+        words.append(word)
+
+        if alternatives and draw(st.integers(0, 5)) == 0:
+            words.append(f"({board.san(draw(st.sampled_from(alternatives)))})")
+
+        if draw(st.integers(0, 5)) == 0:
+            words.append(f"{{{draw(REMARKS)}}}")
+
+        if draw(st.integers(0, 9)) == 0:
+            words.append(f"; {draw(REMARKS)}")
+
+        if draw(st.integers(0, 9)) == 0:
+            words.append(draw(st.sampled_from(STRAYS)))
+
+        board.push(Move.null() if null else move)
+
+    names = draw(
+        st.lists(st.sampled_from(TAGS), min_size=1, unique=True, max_size=len(TAGS))
+    )
+    tags = [f'[{name} "{draw(ENTRIES)}"]' for name in names]
+    words.append(draw(st.sampled_from(RESULTS)))
+    head = "".join(f"{tag}{draw(ending)}" for tag in tags)
+    body = "".join(
+        f"{word}{draw(ending if word.startswith(';') else space)}" for word in words
+    )
+
+    return f"{head}{draw(ending)}{body}{draw(ending)}"
+
+
+@given(games())
+def test_a_generated_game_reads_through_the_crate_as_python_chess_reads_it(text: str):
+    """
+    Asserts that a game generated from legal moves in SAN and in UCI, with
+    and without move numbers, among comments, variations, annotation glyphs,
+    and words naming no move, under each line ending Python's universal
+    newlines read, reads through the crate with the tags, the moves in UCI,
+    the keys, and the errors python-chess's reader gives it, leaving out
+    only a null move played from check, which the crate's documentation
+    lists as an exception.
+    """
+    assert list(map(list, read(text))) == mainlines(text)
 
 
 def test_a_known_game_reads_and_keys_as_python_chess_reads_and_keys_it(replayed: Game):
@@ -335,17 +457,7 @@ def test_each_quirk_of_the_reader_reads_as_python_chess_reads_it(text: str):
     blank line, and every spelling of a move python-chess accepts split and
     read alike.
     """
-    handle = StringIO(text, newline=None)
-
-    assert list(map(list, read(text))) == [
-        [
-            list(game.headers.items()),
-            [move.uci() for move in game.mainline_moves()],
-            hashed(game),
-            list(map(str, game.errors))
-        ]
-        for game in iter(partial(read_game, handle, Visitor=Mainline), None)
-    ]
+    assert list(map(list, read(text))) == mainlines(text)
 
 
 @mark.parametrize(
