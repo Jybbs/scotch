@@ -33,7 +33,9 @@ const isolated = [
   'tests/site/lib/methods/stepping.test.ts',
   'tests/site/lib/motion/control.test.ts',
   // Each file calls `enableAutoUnmount` through `clearAfterEach`, which `@vue/test-utils` allows once per module registry, so a shared worker fails the second file to call it
-  'tests/site/theme/components/viewer/tool/**/*.test.ts'
+  'tests/site/theme/components/viewer/tool/address.test.ts',
+  'tests/site/theme/components/viewer/tool/focus.test.ts',
+  'tests/site/theme/components/viewer/tool/rendered.test.ts'
 ]
 
 export default defineConfig({
