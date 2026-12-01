@@ -138,7 +138,7 @@ export function columnsOf(text: string): number {
  */
 export function wrapped(command: string, columns: number): string[] {
   const room = columns - 2
-  return command.match(new RegExp(`.{1,${room}}(?=\\s|$)\\s*|.{1,${room}}`, 'g')) ?? ['']
+  return command.match(new RegExp(`.{1,${room}}(?=\\s|$)\\s*|.{1,${room}}`, 'gu')) ?? ['']
 }
 
 /**

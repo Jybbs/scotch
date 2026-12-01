@@ -63,7 +63,7 @@ const ROLES: Readonly<Record<string, string>> = {
  * apart.
  */
 export function tabular({ text }: Line): boolean {
-  return /\S {3,}\S|─{3}/.test(text)
+  return /\S {3,}\S|─{3}/u.test(text)
 }
 
 /**
@@ -85,7 +85,7 @@ export function printed(line: Line): VNode {
  * each slash instead of inside a name.
  */
 function breakable(text: string): (VNode | string)[] {
-  return text.split(/(?<=\/)/).flatMap((piece, at) => at ? [h('wbr'), piece] : [piece])
+  return text.split(/(?<=\/)/u).flatMap((piece, at) => at ? [h('wbr'), piece] : [piece])
 }
 
 /**
