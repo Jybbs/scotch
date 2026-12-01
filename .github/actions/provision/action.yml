@@ -2,7 +2,7 @@ description: Checks out the repository and installs the tools a job runs through
 inputs:
   cache:
     default: 'false'
-    description: Whether to restore the compiler cache every job that sets it shares
+    description: Whether to restore the compiler cache, which every job that sets this input shares
   ref:
     default: ''
     description: The commit the job checks out, an empty value checking out the one the event names
