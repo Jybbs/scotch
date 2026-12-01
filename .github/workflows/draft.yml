@@ -15,7 +15,7 @@ jobs:
       - name: Install the tools
         uses: $/.github/actions/provision
         with:
-          tools: gh
+          tools: gh python uv
       - name: Create or refresh the draft release
         id: cut
         env:
