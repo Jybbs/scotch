@@ -1,4 +1,4 @@
-#!/usr/bin/env -S uv run --exact --locked --no-dev --no-install-project
+#!/usr/bin/env -S uv run --no-sync
 # MISE description = "Create or refresh the draft release of the version on `main`"
 """
 Holds one draft release for the `[project].version` that `pyproject.toml`
@@ -10,8 +10,9 @@ they hold every such pull request whatever happens to commit IDs. The script
 writes the path it took to the job's outputs, which the gate's summary
 reads.
 
-The shebang runs this script in the environment `uv.lock` locks, which
-carries the `pyyaml` that reads the categories, and calls the `gh` that
+The shebang runs this script in the project environment without syncing
+it, which the job fills from `uv.lock` beforehand and which carries the
+`pyyaml` that reads the categories, and calls the `gh` that
 `.mise/config.toml` pins.
 """
 

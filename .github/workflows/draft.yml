@@ -16,6 +16,8 @@ jobs:
         uses: $/.github/actions/provision
         with:
           tools: gh python uv
+      - name: Install the locked packages
+        run: uv sync --locked --no-dev --no-install-project
       - name: Create or refresh the draft release
         id: cut
         env:
