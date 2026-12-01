@@ -73,6 +73,7 @@ Every task the repository declares sits below beside its alias and its descripti
 |---|---|---|
 | `rs:check` |  | Report every rewrite rustfmt would make to the crate and every lint Clippy finds in it under each feature, passing any further arguments to Clippy |
 | `rs:format` |  | Rewrite the crate in the form rustfmt sets, passing any further arguments to `cargo fmt` |
+| `rs:mutants` |  | Report the crate's mutants no test catches, grouped by file, passing any further arguments to `cargo mutants` |
 | `rs:test` |  | Run the crate's tests, passing any further arguments to `cargo test` |
 | `rs:wasm` |  | Build the crate to WebAssembly and write its wasm-bindgen module into `docs/.vitepress/lib/games/crate` for the site |
 
