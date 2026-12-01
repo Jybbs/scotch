@@ -86,7 +86,7 @@ export const GROUNDS = {
  * the suggestion taken, the command entered, each part printed, and the
  * finished run before the loop starts over.
  */
-export const HOLDS = {
+const HOLDS = {
   accepted : 600,
   entered  : 350,
   finished : 3500,
