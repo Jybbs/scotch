@@ -2,7 +2,7 @@ import { type VNode, defineComponent, h } from 'vue'
 
 import * as typing     from '../../../lib/front/typing.ts'
 import { ENTRY }       from '../../../lib/markdown/front.ts'
-import runs            from '../../../lib/rendered/runs.json' with { type: 'json' }
+import { printedOf }   from '../../../lib/front/printed.ts'
 import { Loaded }      from '../../../lib/viewer/loaded.ts'
 import methods         from '../../../../pages/methods/index.md?raw'
 import demo            from '../../../../public/matches/demo.json' with { type: 'json' }
@@ -18,13 +18,10 @@ type Stage = 'empty' | 'run' | 'whole'
 
 /**
  * The demo match's command, without the flag the Guide's run adds, beside the
- * report's first three printed lines, which name the stored game, count the run the two
- * games share, and set out where they part.
+ * lines the CLI prints for it: the stored game, the run the two games share,
+ * the board where they part, the moves that follow, and the count of ties.
  */
-const MATCH: typing.Typed = {
-  command : runs['match-game'].command.replace(/ --top \d+$/u, ''),
-  out     : runs['match-game'].lines.filter(Boolean).slice(0, 3)
-}
+const MATCH = printedOf('match-demo')
 /**
  * The replay button in the terminal's title bar, hidden while the session
  * plays.
@@ -62,14 +59,6 @@ const STAGED = [
 const loaded = new Loaded(demo as Match)
 
 /**
- * Sets a printed line with a break opportunity after each `/`, so a path or a
- * FEN wraps between its parts rather than inside one.
- */
-function breakable(line: string): (VNode | string)[] {
-  return line.split(/(?<=\/)/u).flatMap((part, at) => at ? [h('wbr'), part] : [part])
-}
-
-/**
  * Draws the lines the terminal shows at `frame`: the command typed so far
  * behind its prompt, the lines printed so far, and the cursor after the
  * command while it types or at a fresh prompt once the session is done.
@@ -78,9 +67,7 @@ function linesAt(done: boolean, frame: typing.Frame): VNode[] {
   const cursor = terminal.cursor()
   return [
     prompt([MATCH.command.slice(0, frame.typed), frame.printed ? null : cursor]),
-    ...MATCH.out
-      .slice(0, frame.printed)
-      .map(line => h('div', { 'class': terminal.OUT, 'data-out': '' }, breakable(line))),
+    ...MATCH.out.slice(0, frame.printed).map(line => terminal.printed(line)),
     ...done ? [prompt([cursor])] : []
   ]
 }
@@ -99,7 +86,7 @@ function prompt(text: (VNode | string | null)[]): VNode {
  */
 function stageOf(typed: typing.Typing): Stage {
   const frame = typed.frames[typed.at.value]!
-  const shown = MATCH.out.slice(0, frame.printed)
+  const shown = MATCH.out.slice(0, frame.printed).map(line => line.text)
   const said  = (word: string): boolean => shown.some(line => line.trimStart().startsWith(word))
   if (!typed.playing.value || said('parts')) return 'whole'
   return said('shares') ? 'run' : 'empty'
@@ -107,7 +94,7 @@ function stageOf(typed: typing.Typing): Stage {
 
 /**
  * The front page's opening: the sentence saying what a match is, a terminal
- * typing the demo match's command and printing its report's first lines over
+ * typing the demo match's command and printing its whole report over
  * a copy of the whole session holding its height, a press of its corner
  * control replaying it, and the demo match's rails beneath, filling in as the
  * report names the run and the parting.
@@ -138,7 +125,7 @@ export const Opening = defineComponent({
             : null
         ], false, 'justify-between'),
         h('pre', {
-          'aria-label' : [MATCH.command, ...MATCH.out].join('. '),
+          'aria-label' : [MATCH.command, ...MATCH.out.map(line => line.text).filter(Boolean)].join('. '),
           'class'      : [terminal.PRINTED, 'grid content-start wrap-break-word'],
           'role'       : 'img'
         }, [

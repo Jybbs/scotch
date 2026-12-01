@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { LISTED }              from '../../../../docs/.vitepress/lib/data/files.ts'
 import { counted }             from '../../../../docs/.vitepress/lib/data/numbers.ts'
-import { STORE }               from '../../../../docs/.vitepress/lib/data/store.ts'
 import { frontOf }             from '../../../../docs/.vitepress/lib/front/example.ts'
 import { beatsOf, commandsOf } from '../../../../docs/.vitepress/lib/front/session.ts'
 
@@ -34,20 +34,23 @@ describe('commandsOf', () => {
       .toEqual(['scotch fetch games', 'scotch index games', 'scotch match game docs/public/games/front.pgn'])
   })
 
-  it("prints the last files the fetch writes and the store's own counts", () => {
-    expect(commands[0]).toMatchObject({
-      figure : counted(STORE.files.length),
-      out    : STORE.files.slice(-2).map(({ address }) => `Fetched ${address}`)
-    })
-    expect(commands[1]!.out).toEqual([`Indexed ${counted(STORE.games)} games into .cache/data/index`])
+  it("prints each command's own lines from the CLI, the fetch's result ahead of the index's table", () => {
+    const text = (at: number): string[] => commands[at]!.out.map(line => line.text)
+    const files = counted(LISTED.length)
+    expect(commands[0]).toMatchObject({ figure: files })
+    expect(text(0).at(-1)).toMatch(new RegExp(`^ +result ${files} fetched of ${files}, `, 'u'))
+    expect(text(1).at(-1)).toMatch(/^ +indexed [\d,]+ games into /u)
+    expect(text(1).some(line => line.trimStart().startsWith('sections'))).toBe(true)
   })
 
   it('stops the match report on the run the two games share, ahead of the parting', () => {
-    expect(commands[2]).toMatchObject({
-      figure : '6',
-      out    : ['Shares 6 positions, plies 7 to 12 of the submitted game '
-              + 'and plies 7 to 12 of the stored game']
-    })
-    expect(commands[2]!.out.join(' ')).not.toContain('Qc2')
+    const text = commands[2]!.out.map(line => line.text)
+    expect(commands[2]).toMatchObject({ figure: '6' })
+    expect(text.at(-1)).toMatch(/^ +shares 6 positions, plies 7–12 and 7–12$/u)
+    expect(text.join(' ')).not.toContain('parts')
+  })
+
+  it('sets each line of a labeled report in under its label', () => {
+    expect(new Set(commands[0]!.out.map(line => line.hang))).toEqual(new Set([10]))
   })
 })

@@ -1,6 +1,6 @@
 import satori from 'satori'
 
-import { FACES }     from '../cards/faces.ts'
+import { BOLD, FACES } from '../cards/faces.ts'
 import type { Face } from '../identity/tokens.ts'
 
 /**
@@ -14,6 +14,7 @@ export interface Setting {
   size     : number
   width    : number
   align?   : 'center' | 'flex-end' | 'flex-start'
+  bold?    : boolean
   caps?    : boolean
   spacing? : number
 }
@@ -42,7 +43,7 @@ export class Outliner {
   }
 
   async #outline(text: string, setting: Setting): Promise<string> {
-    const { align = 'flex-start', caps = false, color, face, height, size, spacing = 0, width } = setting
+    const { align = 'flex-start', bold = false, caps = false, color, face, height, size, spacing = 0, width } = setting
     const svg = await satori({
       type  : 'div',
       props : {
@@ -54,7 +55,7 @@ export class Outliner {
           fontFamily     : face,
           fontSize       : size,
           fontStyle      : FACES[face].style,
-          fontWeight     : FACES[face].weight,
+          fontWeight     : bold ? BOLD : FACES[face].weight,
           height         : height,
           justifyContent : align,
           letterSpacing  : spacing,

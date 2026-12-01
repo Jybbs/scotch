@@ -14,9 +14,10 @@ type Packed = number
 /**
  * One frame as the GIF stores it: the rectangle of pixels that changed since
  * the frame before, each an index into the palette, the index `CLEAR` leaving
- * the pixel beneath as it was.
+ * the pixel beneath as it was, and how long it shows in milliseconds.
  */
 interface Patch {
+  delay   : number
   height  : number
   indices : Uint8Array
   left    : number
@@ -153,9 +154,10 @@ export class Encoder {
   }
 
   /**
-   * Adds a frame as RGB bytes at the GIF's size.
+   * Adds a frame as RGB bytes at the GIF's size, shown for `delay`
+   * milliseconds, a multiple of ten, or for the encoder's own delay.
    */
-  add(pixels: Uint8Array): void {
+  add(pixels: Uint8Array, delay = this.#delay): void {
     const indices = new Uint8Array(this.#width * this.#height)
     let [left, top, right, bottom] = [this.#width, this.#height, -1, -1]
     for (let at = 0; at < indices.length; at++) {
@@ -166,7 +168,7 @@ export class Encoder {
       ;[right, bottom] = [Math.max(right, x), Math.max(bottom, y)]
     }
     if (right < 0) {
-      this.#patches.push({ height: 1, indices: Uint8Array.of(CLEAR), left: 0, top: 0, width: 1 })
+      this.#patches.push({ delay, height: 1, indices: Uint8Array.of(CLEAR), left: 0, top: 0, width: 1 })
       return
     }
     const [width, height] = [right - left + 1, bottom - top + 1]
@@ -178,7 +180,7 @@ export class Encoder {
         this.#shown[at] = indices[at]!
       }
     }
-    this.#patches.push({ height, indices: patch, left, top, width })
+    this.#patches.push({ delay, height, indices: patch, left, top, width })
   }
 
   /**
@@ -191,11 +193,11 @@ export class Encoder {
     const encoder = GIFEncoder({ auto: false })
     const palette = Array.from({ length: 256 }, (_, at) => channelsOf(this.#palette[at] ?? 0))
     encoder.writeHeader()
-    for (const [at, { height, indices, left, top, width }] of this.#patches.entries()) {
+    for (const [at, { delay, height, indices, left, top, width }] of this.#patches.entries()) {
       const first = at === 0
       const start = encoder.bytesView().length
       encoder.writeFrame(indices, width, height, {
-        delay            : this.#delay,
+        delay,
         dispose          : KEEP,
         first,
         palette          : first ? palette : undefined,
