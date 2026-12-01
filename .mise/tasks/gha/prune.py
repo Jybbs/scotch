@@ -42,8 +42,10 @@ class Entry:
     hash of the tool subset and then the hash of the mise config and
     lockfile, and for a Cargo cache ends on the runner's system and
     architecture, the hash of the Rust toolchain and environment, and then
-    the hash of the crate's manifest and lockfile, and for a download or
-    batch cache opens on `batches-`, `deployed-`, `downloads-`, `store-`, or `uv-`.
+    the hash of the crate's manifest and lockfile, and for an `mbx` cache
+    holds `-mbx-` between the runner's platform and the toolchain and
+    commit, and for a download or batch cache opens on `batches-`,
+    `deployed-`, `downloads-`, `store-`, or `uv-`.
     """
 
     ref: str
@@ -66,6 +68,8 @@ class Entry:
         - For a Cargo cache, the key `Swatinem/rust-cache` writes up to its
           two trailing hashes, whichever toolchain or crate lockfile an
           older key was saved under
+        - For an `mbx` cache, the key `jdx/mr-boxington-action` writes up
+          to its trailing commit, whichever commit an older key names
         - For a deploy, download, batch, site, store, total, or uv cache,
           its first field, since each save holds all the work an earlier
           one held and every key after the first field names the inputs it
@@ -78,6 +82,9 @@ class Entry:
 
         if self.key.startswith("v0-rust-"):
             return self.ref, "-".join(fields[:-2])
+
+        if "-mbx-" in self.key:
+            return self.ref, "-".join(fields[:-1])
 
         return self.ref, fields[-2]
 
@@ -112,7 +119,8 @@ class Store:
         """
         Lists the repository's entries `jdx/mise-action` and
         `Swatinem/rust-cache` saved, whose keys open on the `mise-v1-` and
-        `v0-rust-` prefixes they write, and the ones `♟️ Deploy` saved under
+        `v0-rust-` prefixes they write, the ones `jdx/mr-boxington-action`
+        saved, with `-mbx-` in the key, and the ones `♟️ Deploy` saved under
         `DATA`, through `gh cache list`, whose `--jq` filter renames each
         field to the one `Entry` declares.
         """
@@ -131,6 +139,7 @@ class Store:
                 Entry(**entry)
                 for entry in loads(listing.stdout)
                 if entry["key"].startswith(("mise-v1-", "v0-rust-", *DATA))
+                or "-mbx-" in entry["key"]
             )
         )
 

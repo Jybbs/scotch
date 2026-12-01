@@ -101,9 +101,21 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
         ),
         (
             21, "total-dddd", "refs/heads/main", "2026-10-02T12:00:00Z"
+        ),
+        (
+            22, "Linux-X64-mbx-v1-rustc1-commit1",
+            "refs/heads/main", "2026-09-30T12:00:00Z"
+        ),
+        (
+            23, "Linux-X64-mbx-v1-rustc1-commit2",
+            "refs/heads/main", "2026-10-02T12:00:00Z"
+        ),
+        (
+            24, "Linux-X64-mbx-v1-rustc2-commit1",
+            "refs/heads/main", "2026-10-01T12:00:00Z"
         )
     )
-    fp.register(["gh", "cache", "delete", fp.any()], occurrences=9)
+    fp.register(["gh", "cache", "delete", fp.any()], occurrences=10)
 
     task.Store.from_gh().prune()
 
@@ -120,7 +132,8 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
         ["gh", "cache", "delete", "14"],
         ["gh", "cache", "delete", "16"],
         ["gh", "cache", "delete", "18"],
-        ["gh", "cache", "delete", "20"]
+        ["gh", "cache", "delete", "20"],
+        ["gh", "cache", "delete", "22"]
     ]
 
 
