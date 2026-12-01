@@ -67,9 +67,7 @@ function linesAt(done: boolean, frame: typing.Frame): VNode[] {
   const cursor = terminal.cursor()
   return [
     prompt([MATCH.command.slice(0, frame.typed), frame.printed ? null : cursor]),
-    ...MATCH.out
-      .slice(0, frame.printed)
-      .map(line => terminal.printed(line)),
+    ...MATCH.out.slice(0, frame.printed).map(line => terminal.printed(line)),
     ...done ? [prompt([cursor])] : []
   ]
 }
@@ -96,7 +94,7 @@ function stageOf(typed: typing.Typing): Stage {
 
 /**
  * The front page's opening: the sentence saying what a match is, a terminal
- * typing the demo match's command and printing its report's first lines over
+ * typing the demo match's command and printing its whole report over
  * a copy of the whole session holding its height, a press of its corner
  * control replaying it, and the demo match's rails beneath, filling in as the
  * report names the run and the parting.

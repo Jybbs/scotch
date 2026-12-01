@@ -22,7 +22,7 @@ from scotch.cli              import app
 from scotch.cli.settings     import Settings
 from scotch.docs.census      import Census
 from scotch.docs.commands    import Commands, commands
-from scotch.docs.inventory   import Outputs, Run, tracked
+from scotch.docs.inventory   import Outputs, Run, tint, tracked
 from scotch.docs.outputs     import Document, Figures, Footnotes, Region
 from scotch.docs.project     import Project
 from scotch.docs.tallies     import Tally
@@ -107,6 +107,37 @@ def test_a_run_writes_its_lines_as_the_styled_runs_a_terminal_colors():
         [[""]],
         [["1. e4"]]
     ]
+
+
+@mark.parametrize(
+    ("style", "tinted"),
+    [
+        param(None, {}, id="no-style"),
+        param(Style(), {}, id="unset"),
+        param(
+            Style(color="#777573"),
+            {"role": "mute"},
+            id = "shared-color-takes-the-first-role"
+        ),
+        param(
+            Style(bold=True, color="#3678b8"),
+            {"bold": True, "role": "submitted"},
+            id = "bold-role"
+        ),
+        param(Style(color="#123456"), {"color": "#123456"}, id="color-no-role-holds"),
+        param(Style(bgcolor="#617b78"), {"background": "#617b78"}, id="background")
+    ]
+)
+def test_a_style_names_the_palette_role_of_its_color_and_any_other_as_its_hex(
+    style  : Style | None,
+    tinted : dict[str, bool | str]
+):
+    """
+    Asserts that a style reads as the role `PALETTE` names its color by, the
+    first of the roles sharing one, and as its hex where no role holds it,
+    leaving out each field it leaves unset.
+    """
+    assert tint(style) == tinted
 
 
 @mark.parametrize(

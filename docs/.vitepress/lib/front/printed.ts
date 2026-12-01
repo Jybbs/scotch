@@ -25,7 +25,7 @@ export interface Line {
 /**
  * One run of a printed line, beside the style the CLI wrote it in.
  */
-export interface Run {
+interface Run {
   style? : Style
   text   : string
 }
@@ -43,11 +43,10 @@ export interface Printed {
  * `until` accepts, or all of them.
  */
 export function printedOf(name: keyof typeof runs, until?: (line: string) => boolean): Printed {
-  const { command, lines, spans, styles } = runs[name]
-  const hang = 'hang' in runs[name] ? runs[name].hang as number : 0
-  const out  = lines.map((text, at): Line => ({
-    hang : hang,
-    text : text,
+  const { command, hang, lines, spans, styles } = runs[name]
+  const out = lines.map((text, at): Line => ({
+    hang,
+    text,
     runs : spans[at]!.map(([part, index]) => ({
       text  : part as string,
       style : index === undefined ? undefined : styles[index as number] as Style
