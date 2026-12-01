@@ -31,6 +31,13 @@ message  = "Invalid value \"<pgn>\" for PGN. \"<pgn>\" does not exist."
 when     = "The file does not exist, which Cyclopts reports before the command runs"
 
 [[stops]]
+clears   = "Name a file, not a folder"
+commands = ["match games"]
+external = true
+message  = "Invalid value \"<pgn>\" for PGN. Only file is allowed, but \"<pgn>\" is a directory."
+when     = "The path names a folder, which Cyclopts reports before the command runs"
+
+[[stops]]
 check    = "Opens"
 clears   = "Name a file that exists and that the user running the command can read"
 commands = ["match game", "match games"]
