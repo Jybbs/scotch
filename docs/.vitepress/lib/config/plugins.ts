@@ -1,9 +1,9 @@
-import tailwindcss                                         from '@tailwindcss/vite'
-import { generateFontFace, getMetricsForFamily, readMetrics }  from 'fontaine'
-import { readFileSync }                                        from 'node:fs'
-import { createRequire }                                       from 'node:module'
-import { pathToFileURL }                                       from 'node:url'
-import type { Plugin }                                         from 'vite'
+import tailwindcss                                            from '@tailwindcss/vite'
+import { generateFontFace, getMetricsForFamily, readMetrics } from 'fontaine'
+import { readFileSync }                                       from 'node:fs'
+import { createRequire }                                      from 'node:module'
+import { pathToFileURL }                                      from 'node:url'
+import type { Plugin }                                        from 'vite'
 
 import { fallbackName, identityPlugin } from '../identity/sheet.ts'
 import { IDENTITY }                     from '../identity/tokens.ts'
@@ -55,14 +55,16 @@ const SYSTEM_METRICS: Record<string, Metrics> = {
  */
 export async function fallbackSheet(metaUrl: string, identity = IDENTITY): Promise<string> {
   const require = createRequire(metaUrl)
-  const rules   = await Promise.all(Object.entries(identity.faces).map(async ([face, { family, fallbacks, package: name }]) => {
+  const rules   = await Promise.all(Object.entries(identity.faces).map(async ([face, entry]) => {
+    const { family, fallbacks, package: name } = entry
     const font = await firstMetrics(fallbacks)
     if (!font) return []
     return Promise.all(SHEETS[face as keyof typeof SHEETS].map(async sheet => {
-      const latin = [...readFileSync(require.resolve(`${name}/${sheet}`), 'utf8').matchAll(/@font-face\s*\{([^}]*)\}/gu)]
+      const css     = readFileSync(require.resolve(`${name}/${sheet}`), 'utf8')
+      const latin   = [...css.matchAll(/@font-face\s*\{([^}]*)\}/gu)]
         .map(([, block = '']) => block)
         .find(block => /-latin-(?!ext-)/u.test(block))
-      const file  = latin?.match(/url\(\.\/(files\/[^)]*\.woff2)\)/u)?.[1]
+      const file    = latin?.match(/url\(\.\/(files\/[^)]*\.woff2)\)/u)?.[1]
       const metrics = file && await readMetrics(pathToFileURL(require.resolve(`${name}/${file}`)))
       if (!latin || !metrics) return ''
       return generateFontFace(metrics, {
