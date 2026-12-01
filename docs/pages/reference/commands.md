@@ -177,6 +177,7 @@ It exits nonzero on each message below.
 | **Message** | **When** | **Clears It** |
 |---|---|---|
 | `Invalid value "<pgn>" for PGN. "<pgn>" does not exist.` | The file does not exist, which Cyclopts reports before the command runs | Name a file that exists |
+| `Invalid value "<pgn>" for PGN. Only file is allowed, but "<pgn>" is a directory.` | The path names a folder, which Cyclopts reports before the command runs | Name a file, not a folder |
 | `Cannot read <pgn>: <reason>` | The file cannot be opened, with the reason the system gives | Name a file that exists and that the user running the command can read |
 | `Found no game in <pgn>` | The file holds no game | Pass the file holding the game, a text whose movetext follows its tag pairs |
 | `No index has been built under <index>` | The data directory holds no index | Run `scotch index games` |

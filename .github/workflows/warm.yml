@@ -19,6 +19,7 @@ jobs:
           - bun cargo-deny gh jq mr-boxington python rust uv
           - bun cargo-deny jq mr-boxington python rust uv
           - gh
+          - gh python uv
           - jq mr-boxington python rust uv
           - mr-boxington python rust
           - python uv
