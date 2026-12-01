@@ -3,6 +3,7 @@
 #MISE dir         = "rust"
 
 output=../.cache/mutants
+mkdir -p "$output"
 
 code=0
 cargo mutants \
@@ -13,7 +14,7 @@ cargo mutants \
   --output "$output" \
   "$@" || code=$?
 
-((code == 0 || code == 2 || code == 3)) || exit "$code"
+((code == 2 || code == 3)) || exit "$code"
 
 sort -s -t: -k1,1 "$output/mutants.out/missed.txt" |
   awk -F: '
