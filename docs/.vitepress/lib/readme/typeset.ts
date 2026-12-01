@@ -3,7 +3,7 @@ import type { Outliner }     from './outline.ts'
 import { rect }              from './parts.ts'
 import type { Scheme }       from './preview.ts'
 import {
-  GLYPHS, GRID, GROUNDS, ROLES, type Beat, type Printed, type Session, columnsOf, partsOf
+  GLYPHS, GRID, GROUNDS, ROLES, type Beat, type Printed, type Session, columnsOf, partsOf, wrapped
 } from './terminal.ts'
 
 /**
@@ -73,17 +73,6 @@ async function lineOf(line: Printed, row: number, text: string, outliner: Outlin
 }
 
 /**
- * Wraps the command a shell prints after its `$ ` prompt at the session's
- * columns.
- */
-function wrapped(command: string, columns: number): string[] {
-  const first = command.slice(0, columns - 2)
-  const rest  = command.slice(columns - 2)
-  return [first, ...Array.from({ length: Math.ceil(rest.length / columns) }, (_, at) =>
-    rest.slice(at * columns, (at + 1) * columns))]
-}
-
-/**
  * Draws the prompt and the command typed after it, wrapped at the session's
  * columns, the shell's suggestion for the rest drawn in gray after it.
  */
@@ -94,7 +83,7 @@ function promptOf(session: Session, beat: Beat, colors: { quiet: string, text: s
   const body: Promise<string>[] = []
   let at = 0
   for (const [row, chunk] of rows.entries()) {
-    const head = row === 0 ? 2 : 0
+    const head = 2
     const done = shown.slice(at, at + chunk.length)
     const rest = beat.suggested ? chunk.slice(done.length) : ''
     if (row === 0) body.push(textOf('$', { bold: false, color: text }, outliner, { column: 0, row }))
@@ -103,6 +92,19 @@ function promptOf(session: Session, beat: Beat, colors: { quiet: string, text: s
     at += chunk.length
   }
   return body
+}
+
+/**
+ * Finds the cell after the `typed` characters of a command wrapped into `rows`,
+ * a character at the end of a row opening the next.
+ */
+function typingAt(rows: string[], typed: number): { column: number, row: number } {
+  let before = 0
+  for (const [row, chunk] of rows.entries()) {
+    if (typed < before + chunk.length || row === rows.length - 1) return { column: 2 + typed - before, row }
+    before += chunk.length
+  }
+  return { column: 2, row: 0 }
 }
 
 /**
@@ -131,7 +133,7 @@ export async function drawBeat(
     if (session.parts[row]! < beat.parts) body.push(lineOf(line, used + row, text, outliner))
   })
   if (finished) body.push(textOf('$', { bold: false, color: text }, outliner, { column: 0, row: last }))
-  const typing = { column: (beat.typed + 2) % session.columns, row: Math.floor((beat.typed + 2) / session.columns) }
+  const typing = typingAt(wrapped(session.command, session.columns), beat.typed)
   const cursor = finished ? { column: 2, row: last } : beat.parts > 0 ? undefined : typing
   const bar    = cursor && rect({
     fill   : text,

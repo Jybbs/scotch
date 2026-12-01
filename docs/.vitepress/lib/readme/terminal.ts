@@ -132,6 +132,16 @@ export function columnsOf(text: string): number {
 }
 
 /**
+ * Wraps the command a shell prints after its `$ ` prompt at the session's
+ * columns, breaking after a space where one fits, each row hanging beneath the
+ * first row's command, two columns in from the prompt.
+ */
+export function wrapped(command: string, columns: number): string[] {
+  const room = columns - 2
+  return command.match(new RegExp(`.{1,${room}}(?=\\s|$)\\s*|.{1,${room}}`, 'g')) ?? ['']
+}
+
+/**
  * Reads the session a tier shows, each line tagged with the part of the report
  * it prints with, a blank line printing with the part after it.
  */
@@ -150,7 +160,7 @@ export function sessionOf(tier: Tier): Session {
     if (text.trim() && !lines[at - 1]?.trim()) part++
     return text.trim() ? part : part + 1
   })
-  const rows = Math.ceil((command.length + 2) / columns) + lines.length + 1
+  const rows = wrapped(command, columns).length + lines.length + 1
   return {
     columns,
     command,

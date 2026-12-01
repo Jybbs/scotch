@@ -31,6 +31,12 @@ const DIM = 'text-[color-mix(in_oklab,var(--sc-ground)_70%,var(--sc-dark))]'
 export const OUT = `pl-[2ch] ${DIM}`
 
 /**
+ * The prompt's color, the series' violet lightened until it reads at 4.5:1 on
+ * the lighter screen the front page draws in the light scheme.
+ */
+const PROMPT = 'text-[color-mix(in_oklab,var(--sc-series-4)_80%,var(--sc-ground))]'
+
+/**
  * The class each color the CLI names by role draws in on the terminal's dark
  * screen, in the site's own tokens, a role missing here drawing in the
  * screen's own color. The stored and submitted games take the dark scheme's
@@ -52,26 +58,45 @@ const ROLES: Readonly<Record<string, string>> = {
 }
 
 /**
+ * Tells a line whose columns are aligned by runs of spaces, or a rule drawn
+ * beneath them, which a screen too narrow for it scrolls instead of wrapping
+ * apart.
+ */
+export function tabular({ text }: Line): boolean {
+  return /\S {3,}\S|─{3}/.test(text)
+}
+
+/**
  * Draws a line the CLI printed in the colors it wrote it in, set in from the
  * prompt, a wrapped line hanging beneath its label's column.
  */
-export function printed({ hang, runs }: Line): VNode {
+export function printed(line: Line): VNode {
+  const { hang, runs } = line
   return h('div', {
     'class'    : 'pl-[2ch]',
     'data-out' : '',
+    'data-tab' : tabular(line) ? '' : undefined,
     'style'    : hang ? { paddingLeft: `${hang + 2}ch`, textIndent: `-${hang}ch` } : undefined
-  }, runs.length > 0 ? runs.map(each => run(each)) : ' ')
+  }, runs.length > 0 ? runs.flatMap(each => run(each)) : ' ')
+}
+
+/**
+ * Breaks a text into the pieces a line may wrap between, a path breaking after
+ * each slash instead of inside a name.
+ */
+function breakable(text: string): (VNode | string)[] {
+  return text.split(/(?<=\/)/).flatMap((piece, at) => at ? [h('wbr'), piece] : [piece])
 }
 
 /**
  * Draws one run of a printed line.
  */
-function run({ style, text }: Line['runs'][number]): VNode | string {
-  if (!style) return text
-  return h('span', {
+function run({ style, text }: Line['runs'][number]): (VNode | string)[] {
+  if (!style) return breakable(text)
+  return [h('span', {
     class : [style.bold ? 'font-bold' : '', style.role ? ROLES[style.role] : ''],
     style : colored(style)
-  }, text)
+  }, breakable(text))]
 }
 
 /**
@@ -86,7 +111,7 @@ function colored({ background, color }: Style): Record<string, string> | undefin
  * Draws the prompt a command is typed behind, in bold where `bold` is set.
  */
 export function prompt(text: string, bold = false): VNode {
-  return h('span', { class: bold ? 'font-bold text-series-4' : 'text-series-4' }, text)
+  return h('span', { class: bold ? `font-bold ${PROMPT}` : PROMPT }, text)
 }
 
 /**
