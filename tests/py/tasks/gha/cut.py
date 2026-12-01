@@ -52,7 +52,7 @@ def searched(fp: FakeProcess, from_root: None, monkeypatch: MonkeyPatch) -> Call
             returncode = 0 if published else 1,
             stderr     = "" if published else "gh: Not Found (HTTP 404)",
             stdout     =
-                f"{published}\n" if published else '{"message":"Not Found","status":"404"}'
+                f"{published}\n" if published else '{"message":"Not Found"}'
         )
         for number, items in enumerate(pages, 1):
             fp.register(
