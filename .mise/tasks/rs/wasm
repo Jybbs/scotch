@@ -14,3 +14,6 @@ wasm-bindgen \
   --out-dir ../docs/.vitepress/lib/games/crate \
   --target web \
   target/wasm32-unknown-unknown/release/scotch.wasm
+wasm-opt -O \
+  --output ../docs/.vitepress/lib/games/crate/scotch_bg.wasm \
+  ../docs/.vitepress/lib/games/crate/scotch_bg.wasm

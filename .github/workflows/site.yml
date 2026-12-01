@@ -11,7 +11,7 @@ jobs:
         uses: $/.github/actions/provision
         with:
           cache: 'true'
-          tools: bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
+          tools: aqua:WebAssembly/binaryen bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
       - name: Build the site
         run: mise run --report-file "$RUNNER_TEMP/report.json" site:press
       - name: Attach the task report
@@ -38,7 +38,7 @@ jobs:
       - name: Install the tools
         uses: $/.github/actions/provision
         with:
-          tools: bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
+          tools: aqua:WebAssembly/binaryen bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
       - name: Download the site
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -97,7 +97,7 @@ jobs:
           - name: ☂️ Coverage
             cache: 'true'
             task: site:coverage
-            tools: bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
+            tools: aqua:WebAssembly/binaryen bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
           - name: 📋 Audit
             cache: 'true'
             task: repo:audit
@@ -105,14 +105,14 @@ jobs:
           - name: ✂️ Knip
             cache: 'true'
             task: site:cruft
-            tools: bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
+            tools: aqua:WebAssembly/binaryen bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
           - name: ⚓ Oxlint
             task: site:lint
-            tools: bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
+            tools: aqua:WebAssembly/binaryen bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
           - name: 🧷 Types
             cache: 'true'
             task: site:typecheck
-            tools: bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
+            tools: aqua:WebAssembly/binaryen bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
     timeout-minutes: 15
   scoresheet:
     if: ${{ always() && !github.event.pull_request.draft }}
