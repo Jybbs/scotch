@@ -2,10 +2,14 @@
 import { mount }                    from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
-import { Opening }      from '../../../../../docs/.vitepress/theme/components/front/opening.ts'
-import { test }         from '../../../common/clock.ts'
-import { reduceMotion } from '../../../common/motion.ts'
-import { onScreen }     from '../../../common/unfold.ts'
+import { contrast, mix } from '../../../../../docs/.vitepress/lib/identity/colors.ts'
+import * as roles        from '../../../../../docs/.vitepress/lib/identity/roles.ts'
+import { hexOf }         from '../../../../../docs/.vitepress/lib/identity/tokens.ts'
+import { Opening }       from '../../../../../docs/.vitepress/theme/components/front/opening.ts'
+import { SCREEN }        from '../../../../../docs/.vitepress/theme/components/front/terminal.ts'
+import { test }          from '../../../common/clock.ts'
+import { reduceMotion }  from '../../../common/motion.ts'
+import { onScreen }      from '../../../common/unfold.ts'
 
 vi.mock('@vueuse/core', async original => ({
   ...await original<typeof import('@vueuse/core')>(),
@@ -68,5 +72,15 @@ describe('Opening', () => {
     expect(printed.some(line => line.find('.text-submitted').exists())).toBe(true)
     expect(printed.find(line => line.text().startsWith('parts'))!.attributes('style'))
       .toContain('text-indent: -10ch')
+  })
+
+  it('dims a muted run at 4.5:1 or more on the front page’s screen in the light scheme', () => {
+    reduceMotion()
+    const dimmed = mount(Opening).find('pre > div:last-child').findAll('[data-out] span')
+      .flatMap(span => span.classes()).find(name => name.startsWith('text-[color-mix('))!
+    const share  = Number(/_(\d+)%/u.exec(dimmed)![1])
+    const veil   = Number(/var\(--sc-dark\)_(\d+)%,transparent/u.exec(SCREEN.join(' '))![1])
+    const screen = mix(hexOf('dark'), veil, roles.resolve(roles.ROLES.page.light), 'srgb')
+    expect(contrast(mix(hexOf('ground'), share, hexOf('dark')), screen)).toBeGreaterThanOrEqual(4.5)
   })
 })
