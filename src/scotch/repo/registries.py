@@ -348,7 +348,7 @@ class Actions(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 class Changelog(ConfigFile):
     """
     The release-notes categories `.github/release.yml` declares, which
-    GitHub's generated notes sort each merged pull request into.
+    `gha:cut` sorts each merged pull request into for the draft's notes.
     """
 
     parser = partial(load, Loader=SafeLoader)
@@ -357,7 +357,7 @@ class Changelog(ConfigFile):
         validation_alias = AliasPath("changelog", "categories")
     )
     """
-    The categories, in the order GitHub tries them.
+    The categories, in the order `gha:cut` tries them.
     """
 
     @property
