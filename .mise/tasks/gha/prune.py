@@ -2,8 +2,8 @@
 # MISE description = "Delete each cache a newer one replaced"
 """
 Deletes each Actions cache entry a newer entry replaced, which the `🧹
-Prune` job of `♟️ Warm` runs once every Kit job and the Cargo job has
-succeeded.
+Prune` job of `♟️ Warm` runs once every Kit job, the Cargo job, and the
+Packages job have succeeded.
 
 The job runs this script on the runner's own `python3`, so it imports the
 standard library alone, and calls the `gh` that `.mise/config.toml` pins.
@@ -16,7 +16,7 @@ from subprocess  import run
 from typing      import Self
 
 DATA = (
-    "batches-", "deployed-", "downloads-", "site-", "store-", "total-", "uv-"
+    "batches-", "bun-", "deployed-", "downloads-", "site-", "store-", "total-", "uv-"
 )
 
 
@@ -47,7 +47,7 @@ class Entry:
     opens on the runner's platform and architecture, then `-mbx-`, the
     cache generation, the toolchain's hash, and the commit, which a dispatch
     save follows with its run, and for a download or batch cache opens on
-    `batches-`, `deployed-`, `downloads-`, `store-`, or `uv-`.
+    `batches-`, `bun-`, `deployed-`, `downloads-`, `store-`, or `uv-`.
     """
 
     ref: str
@@ -73,7 +73,7 @@ class Entry:
         - For an `mbx` cache, the runner's platform and architecture ahead
           of `-mbx-` in the key `jdx/mr-boxington-action` writes, whichever
           generation, toolchain, commit, or dispatch run an older key names
-        - For a deploy, download, batch, site, store, total, or uv cache,
+        - For a bun, deploy, download, batch, site, store, total, or uv cache,
           its first field, since each save holds all the work an earlier
           one held and every key after the first field names the inputs it
           was saved for
@@ -123,9 +123,9 @@ class Store:
         Lists the repository's entries `jdx/mise-action` and
         `Swatinem/rust-cache` saved, whose keys open on the `mise-v1-` and
         `v0-rust-` prefixes they write, the ones `jdx/mr-boxington-action`
-        saved, with `-mbx-` in the key, and the ones `♟️ Deploy` saved under
-        `DATA`, through `gh cache list`, whose `--jq` filter renames each
-        field to the one `Entry` declares.
+        saved, with `-mbx-` in the key, and the ones the Deploy and Warm
+        workflows saved under `DATA`, through `gh cache list`, whose `--jq`
+        filter renames each field to the one `Entry` declares.
         """
         listing = run(
             [
