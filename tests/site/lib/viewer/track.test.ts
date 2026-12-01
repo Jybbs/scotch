@@ -269,6 +269,14 @@ describe('drawTrack while the stored game is covered', () => {
   })
 })
 
+describe('drawTrack in its faces', () => {
+  it.each([['match', /^500 10px /u], ['alone', /^italic 14px /u]] as const)('leaves the %s track in the face it last wrote in', (name, face) => {
+    const context = document.createElement('canvas').getContext('2d')!
+    track.drawTrack(context, COLORS, 'white', new Loaded(EXAMPLES[name]))
+    expect(context.font).toMatch(face)
+  })
+})
+
 describe('drawTrack with nothing matched', () => {
   it('says in the stored row that nothing matched, and names no meeting', () => {
     const alone = new Loaded(EXAMPLES.alone)

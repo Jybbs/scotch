@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Painted }   from '../../../../../docs/.vitepress/lib/viewer/drive.ts'
 import * as track         from '../../../../../docs/.vitepress/lib/viewer/track.ts'
 import { Track }          from '../../../../../docs/.vitepress/theme/components/viewer/track.ts'
-import { drawnPixels }    from '../../../common/canvas.ts'
+import { drawnPixels }    from '../../../common/pixels.ts'
 import { test }           from '../../../common/clock.ts'
 import { prevented }      from '../../../common/keys.ts'
 import { loaded, meet }   from '../../../common/matches.ts'
@@ -153,13 +153,27 @@ describe('Track answering the keys and the pointer', () => {
 
 describe('Track redrawing and leaving', () => {
   test('draws again from Black’s side once the boards turn', async ({ clock }) => {
-    const cleared                      = clears()
     const { painted, resize, wrapper } = mounted()
+    const canvas                       = wrapper.find('canvas').element as HTMLCanvasElement
+    const pixels                       = (): string => canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data.join()
+    ;(wrapper.element as HTMLElement).style.cssText = '--sc-glyph-light: #ffffff; --sc-ink: #ff0000'
     painted.load()
     resize(600)
+    const white = pixels()
     await wrapper.setProps({ facing: 'black' })
     clock.advanceTimersByTime(20)
-    expect(cleared).toHaveBeenCalledTimes(2)
+    expect(pixels()).not.toEqual(white)
+  })
+
+  it('draws across the whole canvas at the screen’s pixel ratio', () => {
+    vi.stubGlobal('devicePixelRatio', 2)
+    const { painted, resize, wrapper } = mounted()
+    const canvas                       = wrapper.find('canvas').element as HTMLCanvasElement
+    painted.load()
+    resize(600)
+    const right = canvas.getContext('2d')!.getImageData(canvas.width / 2, 0, canvas.width / 2, canvas.height).data
+    const alpha = right.filter((_, at) => at % 4 === 3)
+    expect([canvas.width, alpha.some(Boolean)]).toEqual([track.trackWidth(loaded) * 2, true])
   })
 
   it('draws nothing where the canvas gives no context', () => {

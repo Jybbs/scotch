@@ -7,7 +7,7 @@ import { type Mosaic, mosaicOf }                 from '../../../../docs/.vitepre
 import { POUR_TUNING, Pour }                     from '../../../../docs/.vitepress/lib/front/pour.ts'
 import { glyphsOf }                              from '../../../../docs/.vitepress/lib/front/sprites.ts'
 import { MOTION_KEY, type Motion, useMotion }    from '../../../../docs/.vitepress/lib/motion/control.ts'
-import { drawnPixels }                           from '../../common/canvas.ts'
+import { drawnPixels }                           from '../../common/pixels.ts'
 
 /**
  * A canvas laid out on the page.
@@ -129,7 +129,10 @@ describe('MarkLayer', () => {
 
   it('draws no piece until one pours in', () => {
     const { canvas } = canvasOf(800, 600)
-    new MarkLayer(canvas, glyphs, mosaic).paint(false, 2)
+    const layer      = new MarkLayer(canvas, glyphs, mosaic)
+    layer.paint(false, 2)
+    canvas.getContext('2d')!.fillRect(0, 0, canvas.width, canvas.height)
+    layer.paint(false, 2)
     expect([canvas.width, canvas.height, drawnPixels(canvas)]).toEqual([1600, 1200, 0])
   })
 
