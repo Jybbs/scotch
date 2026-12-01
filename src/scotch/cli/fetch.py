@@ -6,7 +6,7 @@ registers it as the group the app imports by its path.
 
 from concurrent.futures import ThreadPoolExecutor
 from cyclopts           import App
-from rich.console       import Console, ConsoleOptions, RenderResult
+from rich.console       import Console, ConsoleOptions, RenderResult, RenderableType
 from rich.filesize      import decimal
 from rich.style         import Style
 from rich.table         import Table
@@ -78,6 +78,15 @@ class Fetched:
 
         yield gutter(
             *[("fetched", table)] if self.fetched else [],
+            *self.tally()
+        )
+
+    def tally(self) -> list[tuple[str, RenderableType]]:
+        """
+        Lists the rows that close the output: the count of files unchanged
+        and the count fetched of all the files declared beside their size.
+        """
+        return [
             (
                 "unchanged",
                 counted(self.unchanged, "file")
@@ -96,7 +105,7 @@ class Fetched:
                     )
                 )
             )
-        )
+        ]
 
 
 def games():

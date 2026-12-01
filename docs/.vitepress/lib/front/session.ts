@@ -59,7 +59,7 @@ function starts(word: string): (line: string) => boolean {
 export function commandsOf(front: Front): Command[] {
   return [
     {
-      ...printedOf('fetch-games'),
+      ...printedOf('fetch-clone'),
       figure : counted(STORE.files.length),
       unit   : 'files',
       verb   : 'Fetch'

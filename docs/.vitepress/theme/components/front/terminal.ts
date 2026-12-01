@@ -21,19 +21,21 @@ export const PRINTED = 'm-0 overflow-hidden px-4 py-3.5 font-code text-[0.875rem
                      + 'whitespace-pre-wrap'
 
 /**
- * A line a command printed, set in from the prompt and dimmed beside it.
- */
-export const OUT = 'pl-[2ch] text-[color-mix(in_oklab,var(--sc-ground)_70%,var(--sc-dark))]'
-
-/**
- * The dimmed text of the screen, in the tone `OUT` gives a printed line.
+ * The dimmed text of the screen.
  */
 const DIM = 'text-[color-mix(in_oklab,var(--sc-ground)_70%,var(--sc-dark))]'
 
 /**
+ * A line a command printed, set in from the prompt and dimmed beside it.
+ */
+export const OUT = `pl-[2ch] ${DIM}`
+
+/**
  * The class each color the CLI names by role draws in on the terminal's dark
  * screen, in the site's own tokens, a role missing here drawing in the
- * screen's own color.
+ * screen's own color. The stored and submitted games take the dark scheme's
+ * `start_stored` and `start_submitted` mixes in both schemes, since the screen
+ * stays dark.
  */
 const ROLES: Readonly<Record<string, string>> = {
   accent    : 'text-series-4',
@@ -45,8 +47,8 @@ const ROLES: Readonly<Record<string, string>> = {
   light     : 'text-light',
   mute      : DIM,
   rule      : DIM,
-  stored    : 'text-stored',
-  submitted : 'text-submitted'
+  stored    : 'text-[color-mix(in_oklab,var(--sc-series-3)_69%,var(--sc-ground))]',
+  submitted : 'text-[color-mix(in_oklab,var(--sc-series-2)_54%,var(--sc-ground))]'
 }
 
 /**

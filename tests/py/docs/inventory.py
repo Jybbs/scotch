@@ -83,6 +83,7 @@ def test_a_run_writes_its_lines_as_the_styled_runs_a_terminal_colors():
     )
 
     assert Run("scotch fetch games", text, elided=True).painted() == {
+        "columns" : 100,
         "command" : "scotch fetch games",
         "hang"    : 10,
         "lines"   : ["…", "fetched a", "next"],
@@ -378,6 +379,7 @@ def test_an_index_adds_the_files_written_from_it(
             for name in ("omissions", "rules", "shared", "store", "tags", "tie")
         ),
         (Document, "docs/.vitepress/lib/rendered/runs.json"),
+        (Document, "docs/.vitepress/lib/rendered/palette.json"),
         (Document, "docs/.vitepress/lib/rendered/disk.json"),
         (Document, "docs/.vitepress/lib/rendered/viewer.json"),
         (Region, ".github/README.md"),
@@ -482,7 +484,13 @@ def test_an_index_adds_the_files_written_from_it(
 
     runs = loads((root / "docs/.vitepress/lib/rendered/runs.json").read_text())
 
-    assert sorted(runs) == sorted((*RUNS, "match-demo", "match-front", "plies"))
+    assert sorted(runs) == sorted(
+        (
+            *RUNS,
+            "fetch-clone", "match-demo", "match-demo-medium",
+            "match-demo-narrow", "match-front", "plies"
+        )
+    )
 
     for name in ("fetch-games", "index-games", "show-game", "show-store"):
         with subtests.test(painted=name):

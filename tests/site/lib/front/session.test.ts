@@ -37,7 +37,7 @@ describe('commandsOf', () => {
   it("prints each command's own lines from the CLI, the fetch's result ahead of the index's table", () => {
     const text = (at: number): string[] => commands[at]!.out.map(line => line.text)
     expect(commands[0]).toMatchObject({ figure: counted(STORE.files.length) })
-    expect(text(0).at(-1)).toMatch(/^ +result \d+ fetched of /u)
+    expect(text(0).at(-1)).toMatch(/^ +result [\d,]+ fetched of /u)
     expect(text(1).at(-1)).toMatch(/^ +indexed [\d,]+ games into /u)
     expect(text(1).some(line => line.trimStart().startsWith('sections'))).toBe(true)
   })

@@ -7,12 +7,14 @@ from chess.svg       import PIECES
 from collections.abc import Iterable, Iterator
 from cyclopts        import App
 from functools       import cache, partial
+from html            import escape
 from pathlib         import Path
 from pydantic        import RootModel
 from rich.console    import Console, RenderableType
 from rich.filesize   import decimal
 from rich.segment    import Segment
 from rich.style      import Style
+from rich.text       import Text
 from subprocess      import run
 from typing          import ClassVar, NamedTuple, Self
 
@@ -22,7 +24,7 @@ from scotch.cli.index         import Indexed, Tally
 from scotch.cli.match         import Pairing, Report
 from scotch.cli.settings      import Settings
 from scotch.cli.show          import Position, Store
-from scotch.cli.style         import GUTTER, PALETTE, Width, plain
+from scotch.cli.style         import GUTTER, PALETTE, Width, gutter, plain
 from scotch.docs.census       import Census
 from scotch.docs.commands     import Commands, commands
 from scotch.docs.examples     import Example
@@ -60,12 +62,13 @@ class Outputs(RootModel[list[Output]]):
         "lists the stored game's moves from the parting move through its result",
         "counts the other stored games sharing a run as long as the match's"
     )
-    guide    : ClassVar[Path] = Path("docs/pages/guide")
-    matches  : ClassVar[Path] = Path("docs/public/matches")
-    plies    : ClassVar[int]  = 4
-    position : ClassVar[str]  = "1. d4 Nf6 2. c4 e6"
-    rendered : ClassVar[Path] = Path("docs/.vitepress/lib/rendered")
-    top      : ClassVar[int]  = 3
+    guide    : ClassVar[Path]           = Path("docs/pages/guide")
+    matches  : ClassVar[Path]           = Path("docs/public/matches")
+    plies    : ClassVar[int]            = 4
+    position : ClassVar[str]            = "1. d4 Nf6 2. c4 e6"
+    rendered : ClassVar[Path]           = Path("docs/.vitepress/lib/rendered")
+    tiers    : ClassVar[dict[str, int]] = {"medium": 72, "narrow": 38}
+    top      : ClassVar[int]            = 3
 
     demo: ClassVar[Example] = Example(path=games / "demo.pgn", shown=0)
 
@@ -195,12 +198,36 @@ class Outputs(RootModel[list[Output]]):
                 Report(found()[0])
             ),
 
+            **{
+                f"match-demo-{tier}": lambda columns=columns: Run(
+                    f"scotch match game {Outputs.demo.path}",
+                    Report(found()[0]),
+                    width = columns
+                )
+                for tier, columns in Outputs.tiers.items()
+            },
+
             "match-front": lambda: Run(
                 f"scotch match game {examples['front'].path}",
                 Report(matched()[0])
             )
         }
         sessions = {
+            "fetch-clone": lambda: Run(
+                "scotch fetch games",
+                gutter(
+                    ("fetched", Text("…", PALETTE["mute"])),
+                    *Fetched(
+                        tuple(
+                            (source, downloads[source.address])
+                            for source in listed
+                            if source.address in downloads
+                        ),
+                        0
+                    ).tally()
+                )
+            ),
+
             "fetch-games": lambda: Run(
                 "scotch fetch games",
                 Fetched(fetched, len(listed) - len(fetched))
@@ -268,6 +295,16 @@ class Outputs(RootModel[list[Output]]):
                 }
             ),
             Document.from_value(
+                path  = Outputs.rendered / "palette.json",
+                value = lambda: {
+                    role: {
+                        "bold"  : style.bold or False,
+                        "color" : style.color and style.color.get_truecolor().hex
+                    }
+                    for role, style in PALETTE.items()
+                }
+            ),
+            Document.from_value(
                 path  = Outputs.rendered / "disk.json",
                 value = lambda: {
                     "downloads/" : figures()["downloads-size"],
@@ -284,9 +321,9 @@ class Outputs(RootModel[list[Output]]):
             Region(
                 name   = "example",
                 path   = readme,
-                render = lambda: (
-                    f"```bash\nscotch match game {examples['demo'].path}\n```\n\n"
-                    f"```text\n{drawn()['demo'].summary}\n```"
+                render = lambda: terminal(
+                    command = f"scotch match game {examples['demo'].path}",
+                    output  = drawn()["demo"].summary
                 )
             ),
             *(
@@ -334,6 +371,7 @@ class Outputs(RootModel[list[Output]]):
                     render = lambda run=run: ran(*run().text)
                 )
                 for name, run in sessions.items()
+                if name != "fetch-clone"
             ),
             *(
                 Region(
@@ -613,6 +651,7 @@ class Run(NamedTuple):
     command : str
     shown   : RenderableType | str
     elided  : bool = False
+    width   : int  = Width.WIDE
 
     @property
     def lines(self) -> list[str]:
@@ -622,7 +661,9 @@ class Run(NamedTuple):
         return [
             *["…"] * self.elided,
             *(
-                self.shown if isinstance(self.shown, str) else plain(self.shown)
+                self.shown
+                if isinstance(self.shown, str)
+                else plain(self.shown, self.width)
             ).split("\n")
         ]
 
@@ -659,6 +700,7 @@ class Run(NamedTuple):
             rows.append(row)
 
         return {
+            "columns" : self.width,
             "command" : self.command,
             "hang"    : 0 if isinstance(self.shown, str) else GUTTER,
             "lines"   : self.lines,
@@ -682,7 +724,7 @@ class Run(NamedTuple):
             force_terminal = True,
             highlight      = False,
             no_color       = False,
-            width          = Width.WIDE
+            width          = self.width
         )
         lines = list[list[Segment]]()
 
@@ -714,6 +756,48 @@ def ran(command: str, *lines: str) -> str:
     own.
     """
     return f"```bash\n{command}\n```\n\n```text\n{'\n'.join(lines)}\n```"
+
+
+def terminal(command: str, output: str) -> str:
+    """
+    Writes the README's example as a picture of `command` typed into a
+    terminal and its `output`, one image per color scheme and width tier,
+    the finished run standing in for the animation where the reader asks for
+    less motion, and the text of the run as the picture's description.
+    """
+    wide = {
+        "medium" : " and (min-width: 768px)",
+        "narrow" : "",
+        "wide"   : " and (min-width: 1280px)"
+    }
+    images = [
+        (tier, scheme, wide[tier])
+        for tier in ("wide", "medium", "narrow")
+        for scheme in ("dark", "light")
+    ]
+    base   = "../docs/assets/readme/terminal"
+    alt    = escape(f"$ {command}\n{output}").replace("\n", "&#10;")
+    stills = [
+        f'  <source media="(prefers-reduced-motion: reduce) and '
+        f'(prefers-color-scheme: {scheme}){width}" '
+        f'srcset="{base}-{tier}-{scheme}.png">'
+        for tier, scheme, width in images
+    ]
+    films = [
+        f'  <source media="(prefers-color-scheme: {scheme}){width}" '
+        f'srcset="{base}-{tier}-{scheme}.gif">'
+        for tier, scheme, width in images[:-1]
+    ]
+
+    return "\n".join(
+        (
+            "<picture>",
+            *stills,
+            *films,
+            f'  <img src="{base}-narrow-light.gif" alt="{alt}" width="100%">',
+            "</picture>"
+        )
+    )
 
 
 def tint(style: Style | None) -> dict[str, bool | str]:
