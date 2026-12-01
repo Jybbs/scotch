@@ -71,6 +71,7 @@ source_freshness_hash_contents = true
 locked = true
 
 [tools]
+"aqua:WebAssembly/binaryen"        = "133"
 bun                                = "1.4.4"
 cargo-deny                         = { os = ["linux", "macos/arm64", "windows"], version = "0.21.0" }
 "cargo:cargo-mutants"              = "27.1.0"

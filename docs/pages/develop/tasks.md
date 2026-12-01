@@ -75,7 +75,7 @@ Every task the repository declares sits below beside its alias and its descripti
 | `rs:format` |  | Rewrite the crate in the form rustfmt sets, passing any further arguments to `cargo fmt` |
 | `rs:mutants` |  | Report the crate's mutants no test catches, grouped by file, passing any further arguments to `cargo mutants` |
 | `rs:test` |  | Run the crate's tests, passing any further arguments to `cargo test` |
-| `rs:wasm` |  | Build the crate to WebAssembly and write its wasm-bindgen module into `docs/.vitepress/lib/games/crate` for the site |
+| `rs:wasm` |  | Build the crate to WebAssembly and write its wasm-bindgen module, shrunk by `wasm-opt`, into `docs/.vitepress/lib/games/crate` for the site |
 
 ### `site`
 
