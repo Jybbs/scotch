@@ -78,7 +78,7 @@ def pytest_generate_tests(metafunc: Metafunc):
 
 
 def test_a_draft_is_created_with_the_notes_targeting_main(
-    created : None,
+    created : list[str],
     fp      : FakeProcess,
     task    : ModuleType
 ):
@@ -182,6 +182,16 @@ def test_a_read_failing_for_another_reason_stops_the_cut(
         task.Release.find("0.2.0")
 
 
+def test_a_search_at_the_cap_reads_every_page(searched: Callable, task: ModuleType):
+    """
+    Asserts that a search reporting exactly as many results as the endpoint
+    returns reads all ten pages rather than failing.
+    """
+    searched("", None, *[[]] * 10, total=1000)
+
+    assert task.release_notes() == ""
+
+
 def test_a_search_past_the_cap_fails_with_an_annotation(
     capsys   : CaptureFixture[str],
     searched : Callable,
@@ -229,7 +239,7 @@ def test_a_version_a_draft_carries_refreshes_its_notes(
 
 
 def test_a_version_no_release_carries_gets_a_draft(
-    created  : None,
+    created  : list[str],
     searched : Callable,
     task     : ModuleType,
     viewed   : Callable[..., None]
@@ -239,7 +249,7 @@ def test_a_version_no_release_carries_gets_a_draft(
     as not found, creates the draft and reports it.
     """
     viewed(stderr="release not found\n")
-    searched("", None, [], total=0)
+    searched("", None, [pull("ada", 1, "Fix", "🐞 bug")], total=1)
 
     assert task.Outcome.cut("0.2.0") == task.Outcome(
         release = task.Release(
@@ -250,6 +260,7 @@ def test_a_version_no_release_carries_gets_a_draft(
         state   = "created",
         version = "0.2.0"
     )
+    assert created == ["## 🐞 Bugs\n- Fix by @ada in https://example.test/pull/1"]
 
 
 def test_the_notes_group_the_pulls_merged_since_the_latest_release(

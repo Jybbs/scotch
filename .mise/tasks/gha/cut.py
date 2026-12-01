@@ -10,10 +10,9 @@ they hold every such pull request whatever happens to commit IDs. The script
 writes the path it took to the job's outputs, which the gate's summary
 reads.
 
-The shebang runs this script in the project environment without syncing
-it, which the job fills from `uv.lock` beforehand and which carries the
-`pyyaml` that reads the categories, and calls the `gh` that
-`.mise/config.toml` pins.
+The shebang runs this script in the project environment without syncing it,
+which the job fills from `uv.lock` beforehand and which carries the `pyyaml`
+that reads the categories, and calls the `gh` that `.mise/config.toml` pins.
 """
 
 from dataclasses import dataclass, replace

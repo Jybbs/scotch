@@ -71,14 +71,20 @@ def task(request: FixtureRequest) -> ModuleType:
 
 
 @fixture
-def created(fp: FakeProcess):
+def created(fp: FakeProcess) -> list[str]:
     """
     Answers `gh release create` with the address of the new draft.
+
+    Returns:
+        The notes `gh release create` reads from its standard input.
     """
+    notes = []
     fp.register(
         ["gh", "release", "create", fp.any()],
-        stdout = "https://example.test/untagged-1\n"
+        stdin_callable = notes.append,
+        stdout         = "https://example.test/untagged-1\n"
     )
+    return notes
 
 
 @fixture
