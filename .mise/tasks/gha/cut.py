@@ -248,6 +248,10 @@ def merged_pulls(since: str | None) -> list[dict]:
                 "--raw-field",
                 f"q={query}",
                 "--raw-field",
+                "sort=created",
+                "--raw-field",
+                "order=asc",
+                "--raw-field",
                 f"per_page={PAGE_SIZE}",
                 "--raw-field",
                 f"page={number}"

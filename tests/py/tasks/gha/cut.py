@@ -45,7 +45,10 @@ def searched(fp: FakeProcess, from_root: None, monkeypatch: MonkeyPatch) -> Call
         Registers the latest release and the search pages.
         """
         fp.register(
-            ["gh", "api", "repos/{owner}/{repo}/releases/latest", fp.any()],
+            [
+                "gh", "api", "repos/{owner}/{repo}/releases/latest",
+                "--jq", ".published_at"
+            ],
             returncode = 0 if published else 1,
             stderr     = "" if published else "gh: Not Found (HTTP 404)",
             stdout     = f"{published}\n" if published else ""
@@ -55,6 +58,7 @@ def searched(fp: FakeProcess, from_root: None, monkeypatch: MonkeyPatch) -> Call
                 [
                     "gh", "api", "search/issues", "--method", "GET", "--raw-field",
                     f"q=repo:owner/repo is:pr is:merged base:main{merged}",
+                    "--raw-field", "sort=created", "--raw-field", "order=asc",
                     "--raw-field", "per_page=100", "--raw-field",
                     f"page={number}"
                 ],
@@ -97,6 +101,7 @@ def test_a_draft_is_created_with_the_notes_targeting_main(
             "-", "--target", "main", "--title", "0.2.0"
         ]
     ]
+    assert created == ["Notes"]
 
 
 def test_a_draft_refreshed_takes_the_notes_it_is_given(
@@ -129,7 +134,9 @@ def test_a_latest_release_read_failing_for_another_reason_stops_the_notes(
     pull request would list the work of earlier releases.
     """
     fp.register(
-        ["gh", "api", "repos/{owner}/{repo}/releases/latest", fp.any()],
+        [
+            "gh", "api", "repos/{owner}/{repo}/releases/latest", "--jq", ".published_at"
+        ],
         returncode = 1,
         stderr     = "HTTP 502: Bad Gateway"
     )
