@@ -2,8 +2,8 @@
 # MISE description = "Delete each cache a newer one replaced"
 """
 Deletes each Actions cache entry a newer entry replaced, which the `🧹
-Prune` job of `♟️ Warm` runs once every Kit job and the Cargo job has
-succeeded.
+Prune` job of `♟️ Warm` runs once every Kit job, the Cargo job, and the
+Packages job have succeeded.
 
 The job runs this script on the runner's own `python3`, so it imports the
 standard library alone, and calls the `gh` that `.mise/config.toml` pins.
