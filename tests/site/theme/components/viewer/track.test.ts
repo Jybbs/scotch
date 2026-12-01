@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Painted }   from '../../../../../docs/.vitepress/lib/viewer/drive.ts'
 import * as track         from '../../../../../docs/.vitepress/lib/viewer/track.ts'
 import { Track }          from '../../../../../docs/.vitepress/theme/components/viewer/track.ts'
+import { drawnPixels }    from '../../../common/canvas.ts'
 import { test }           from '../../../common/clock.ts'
 import { prevented }      from '../../../common/keys.ts'
 import { loaded, meet }   from '../../../common/matches.ts'
@@ -40,14 +41,6 @@ function pointer(slider: HTMLElement, type: string, x: number, button = 0): void
  */
 function clears(): ReturnType<typeof vi.spyOn> {
   return vi.spyOn(CanvasRenderingContext2D.prototype, 'clearRect')
-}
-
-/**
- * Counts the pixels a canvas holds that were drawn on.
- */
-function drawnPixels(canvas: HTMLCanvasElement): number {
-  const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
-  return data.filter((value, at) => at % 4 === 3 && value > 0).length
 }
 
 beforeEach(() => {

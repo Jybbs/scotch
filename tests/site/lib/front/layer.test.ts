@@ -1,12 +1,13 @@
-import { flushPromises, mount }                 from '@vue/test-utils'
+import { flushPromises, mount }                                       from '@vue/test-utils'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, shallowRef }       from 'vue'
+import { defineComponent, h, shallowRef }                             from 'vue'
 
 import { LAYER_TUNING, MarkLayer, useMarkLayer } from '../../../../docs/.vitepress/lib/front/layer.ts'
 import { type Mosaic, mosaicOf }                 from '../../../../docs/.vitepress/lib/front/mosaic.ts'
 import { POUR_TUNING, Pour }                     from '../../../../docs/.vitepress/lib/front/pour.ts'
 import { glyphsOf }                              from '../../../../docs/.vitepress/lib/front/sprites.ts'
 import { MOTION_KEY, type Motion, useMotion }    from '../../../../docs/.vitepress/lib/motion/control.ts'
+import { drawnPixels }                           from '../../common/canvas.ts'
 
 /**
  * A canvas laid out on the page.
@@ -54,14 +55,6 @@ function inked(canvas: HTMLCanvasElement): { bottom: number, left: number, right
     box.top    = Math.min(box.top, y)
   }
   return box.right < 0 ? undefined : box
-}
-
-/**
- * Counts the pixels a canvas holds that were drawn on.
- */
-function drawnPixels(canvas: HTMLCanvasElement): number {
-  const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
-  return data.filter((value, at) => at % 4 === 3 && value > 0).length
 }
 
 /**
