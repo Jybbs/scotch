@@ -32,8 +32,10 @@ const isolated = [
   'tests/site/lib/methods/passes.test.ts',
   'tests/site/lib/methods/stepping.test.ts',
   'tests/site/lib/motion/control.test.ts',
-  // Each file mocks `vitepress` as the files above mock their modules, and most cases mount the Viewer under fake timers, whose unflushed callbacks and focus survive into the next file
-  'tests/site/theme/components/viewer/tool/**/*.test.ts'
+  // Each file calls `enableAutoUnmount` through `clearAfterEach`, which `@vue/test-utils` allows once per module registry, so a shared worker fails the second file to call it
+  'tests/site/theme/components/viewer/tool/address.test.ts',
+  'tests/site/theme/components/viewer/tool/focus.test.ts',
+  'tests/site/theme/components/viewer/tool/rendered.test.ts'
 ]
 
 export default defineConfig({
