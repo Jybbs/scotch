@@ -275,7 +275,7 @@ jobs:
         uses: $/.github/actions/provision
         with:
           ref: ${{ needs.order.outputs.commit }}
-          tools: bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
+          tools: aqua:WebAssembly/binaryen bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
       - name: Build the site and check its links
         if: ${{ steps.site.outputs.cache-hit != 'true' }}
         run: mise run site:links
