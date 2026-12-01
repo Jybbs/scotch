@@ -1,24 +1,33 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --no-sync
 # MISE description = "Create or refresh the draft release of the version on `main`"
 """
 Holds one draft release for the `[project].version` that `pyproject.toml`
 carries, creating it where no release carries the version, refreshing its
-notes where a draft does, and failing where a published release does. It
+notes where a draft does, and failing where a published release does. The
+notes list the pull requests merged into `main` since the latest published
+release, grouped under the categories `.github/release.yml` declares, so
+they hold every such pull request whatever happens to commit IDs. The script
 writes the path it took to the job's outputs, which the gate's summary
 reads.
 
-The job runs this script on the runner's own `python3`, so it imports the
-standard library alone, and calls the `gh` that `.mise/config.toml` pins.
+The shebang runs this script in the project environment without syncing it,
+which the job fills from `uv.lock` beforehand and which carries the `pyyaml`
+that reads the categories, and calls the `gh` that `.mise/config.toml` pins.
 """
 
 from dataclasses import dataclass, replace
 from enum        import StrEnum, auto
 from json        import loads as from_json
+from math        import ceil
 from os          import environ
 from pathlib     import Path
 from subprocess  import run
 from tomllib     import loads
 from typing      import Self
+from yaml        import safe_load
+
+PAGE_SIZE  = 100
+SEARCH_CAP = 1000
 
 
 class State(StrEnum):
@@ -54,23 +63,25 @@ class Release:
     """
 
     @classmethod
-    def create(cls, version: str) -> Self:
+    def create(cls, version: str, *, notes: str) -> Self:
         """
-        Creates a draft through `gh release create` with GitHub's generated
-        notes, titled with the bare version and recording `main` as the
-        place its tag is written, so publishing writes the tag at whatever
-        `main` holds at that moment.
+        Creates a draft through `gh release create` carrying `notes`, titled
+        with the bare version and recording `main` as the place its tag is
+        written, so publishing writes the tag at whatever `main` holds at
+        that moment.
         """
         url = gh(
             "release",
             "create",
             version,
             "--draft",
-            "--generate-notes",
+            "--notes-file",
+            "-",
             "--target",
             "main",
             "--title",
-            version
+            version,
+            stdin = notes
         )
         return cls(draft=True, target="main", url=url)
 
@@ -108,26 +119,15 @@ class Release:
 
         raise SystemExit(view.stderr)
 
-    def refresh(self, version: str) -> Self:
+    def refresh(self, version: str, *, notes: str) -> Self:
         """
-        Replaces the draft's notes with the ones GitHub's `generate-notes`
-        call writes for `version` at the draft's target now, leaving its
-        title and target as they are.
+        Replaces the draft's notes with `notes`, leaving its title and
+        target as they are.
 
         Returns:
             The draft at the address `gh release edit` prints, since GitHub
             writes a new `untagged-` address on each edit of a draft.
         """
-        notes = gh(
-            "api",
-            "repos/{owner}/{repo}/releases/generate-notes",
-            "--raw-field",
-            f"tag_name={version}",
-            "--raw-field",
-            f"target_commitish={self.target}",
-            "--jq",
-            ".body"
-        )
         return replace(
             self,
             url = gh("release", "edit", version, "--notes-file", "-", stdin=notes)
@@ -160,13 +160,21 @@ class Outcome:
     def cut(cls, version: str) -> Self:
         """
         Takes the cut for `version`, creating a draft where no release
-        carries it, refreshing the notes of the draft that does, and keeping
-        a published release carrying it as found.
+        carries it, refreshing the notes of the draft that does, each with
+        the notes `release_notes` builds, and keeping a published release
+        carrying it as found.
         """
         match Release.find(version):
-            case None: release, state = Release.create(version), State.CREATED
+            case None:
+                release, state = Release.create(
+                    version,
+                    notes = release_notes()
+                ), State.CREATED
             case Release(draft=True) as found:
-                release, state = found.refresh(version), State.REFRESHED
+                release, state = found.refresh(
+                    version,
+                    notes = release_notes()
+                ), State.REFRESHED
             case found: release, state = found, State.PUBLISHED
 
         return cls(release=release, state=state, version=version)
@@ -210,6 +218,110 @@ def gh(*arguments: str, stdin: str | None = None) -> str:
         input          = stdin,
         text           = True
     ).stdout.strip()
+
+
+def merged_pulls(since: str | None) -> list[dict]:
+    """
+    Reads every pull request merged into `main` after the instant `since`,
+    or every one merged where `since` is `None`, through the search endpoint
+    at 100 a page.
+
+    Raises:
+        SystemExit: After printing an error annotation, where the search
+                    finds more results than the endpoint returns, since
+                    notes built from them would leave pull requests out.
+    """
+    query = f"repo:{environ['GH_REPO']} is:pr is:merged base:main"
+    if since:
+        query += f" merged:>{since}"
+
+    def page(number: int) -> dict:
+        """
+        Reads page `number` of the search.
+        """
+        return from_json(
+            gh(
+                "api",
+                "search/issues",
+                "--method",
+                "GET",
+                "--raw-field",
+                f"q={query}",
+                "--raw-field",
+                "sort=created",
+                "--raw-field",
+                "order=asc",
+                "--raw-field",
+                f"per_page={PAGE_SIZE}",
+                "--raw-field",
+                f"page={number}"
+            )
+        )
+
+    first = page(1)
+    if first["total_count"] > SEARCH_CAP:
+        print(
+            f"::error::{first['total_count']} pull requests merged after "
+            f"{since or 'the first commit'}, past the {SEARCH_CAP} results the "
+            "search endpoint returns, so the notes would leave some out"
+        )
+        raise SystemExit(1)
+
+    return [
+        *first["items"],
+        *(
+            item
+            for number in range(2, ceil(first["total_count"] / PAGE_SIZE) + 1)
+            for item in page(number)["items"]
+        )
+    ]
+
+
+def release_notes() -> str:
+    """
+    Builds the notes of the pull requests merged since the latest published
+    release, under the categories of `.github/release.yml` in their order.
+    Each pull request lands in the first category whose label it carries,
+    the `*` category takes the rest, and a category with none is left out.
+    Each line holds a pull request's title, author, and link.
+    """
+    latest = run(
+        ["gh", "api", "repos/{owner}/{repo}/releases/latest", "--jq", ".published_at"],
+        capture_output = True,
+        check          = False,
+        text           = True
+    )
+    if latest.returncode and "HTTP 404" not in latest.stderr:
+        raise SystemExit(latest.stderr)
+
+    pulls    = merged_pulls(latest.stdout.strip() if latest.returncode == 0 else None)
+    sections = []
+
+    for category in safe_load(Path(".github/release.yml").read_text())["changelog"][
+        "categories"
+    ]:
+        labels = set(category["labels"])
+        taken  = [
+            pull
+            for pull in pulls
+            if "*" in labels or labels & {label["name"] for label in pull["labels"]}
+        ]
+        pulls = [pull for pull in pulls if pull not in taken]
+        if taken:
+            sections.append(
+                "\n".join(
+                    [
+                        f"## {category['title']}",
+                        *(
+                            f"- {pull['title']} by @{pull['user']['login']} "
+                            f"in {pull['html_url']}"
+                            for pull in taken
+                        )
+                    ]
+                )
+            )
+
+    return "\n\n".join(sections)
 
 
 def version(manifest: Path) -> str:

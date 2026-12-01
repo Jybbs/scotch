@@ -425,6 +425,22 @@ def test_games_against_a_missing_file_stops_on_the_message_the_registry_declares
 
 
 @mark.usefixtures("indexed")
+def test_games_against_a_folder_stops_on_the_message_the_registry_declares(
+    tmp_path: Path
+):
+    """
+    Asserts that `scotch match games` against a folder stops on the message
+    Cyclopts raises before the command runs, as `stops.toml` declares it.
+    """
+    (stop,) = Stops.read().printed("match games", naming="is a directory")
+
+    with raises(ValidationError) as error:
+        app(["match", "games", str(tmp_path)], exit_on_error=False, print_error=False)
+
+    assert str(error.value) == stop.message.replace("<pgn>", str(tmp_path))
+
+
+@mark.usefixtures("indexed")
 def test_games_against_a_file_it_cannot_read_exits_naming_the_reason(
     pgn: Callable[..., Path]
 ):

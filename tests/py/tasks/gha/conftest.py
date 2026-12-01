@@ -71,30 +71,31 @@ def task(request: FixtureRequest) -> ModuleType:
 
 
 @fixture
-def created(fp: FakeProcess):
+def created(fp: FakeProcess) -> list[str]:
     """
     Answers `gh release create` with the address of the new draft.
+
+    Returns:
+        The notes `gh release create` reads from its standard input.
     """
+    notes = []
     fp.register(
         ["gh", "release", "create", fp.any()],
-        stdout = "https://example.test/untagged-1\n"
+        stdin_callable = notes.append,
+        stdout         = "https://example.test/untagged-1\n"
     )
+    return notes
 
 
 @fixture
 def refreshed(fp: FakeProcess) -> list[str]:
     """
-    Answers the `generate-notes` call with fresh notes and `gh release edit`
-    with the draft's new address.
+    Answers `gh release edit` with the draft's new address.
 
     Returns:
         The notes `gh release edit` reads from its standard input.
     """
     notes = []
-    fp.register(
-        ["gh", "api", "repos/{owner}/{repo}/releases/generate-notes", fp.any()],
-        stdout = "Fresh notes\n"
-    )
     fp.register(
         ["gh", "release", "edit", "0.2.0", "--notes-file", "-"],
         stdin_callable = notes.append,
