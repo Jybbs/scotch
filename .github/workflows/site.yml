@@ -10,7 +10,7 @@ jobs:
       - name: Install the tools
         uses: $/.github/actions/provision
         with:
-          shared-key: scotch-wasm
+          cache: 'true'
           tools: bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
       - name: Build the site
         run: mise run --report-file "$RUNNER_TEMP/report.json" site:press
@@ -66,7 +66,7 @@ jobs:
       - name: Install the tools
         uses: $/.github/actions/provision
         with:
-          shared-key: ${{ matrix.shared-key }}
+          cache: ${{ matrix.cache }}
           tools: ${{ matrix.tools }}
       - name: Run the task
         run: mise run --report-file "$RUNNER_TEMP/report.json" ${{ matrix.task }}
@@ -95,22 +95,22 @@ jobs:
       matrix:
         include:
           - name: ☂️ Coverage
-            shared-key: scotch-wasm
+            cache: 'true'
             task: site:coverage
             tools: bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
           - name: 📋 Audit
-            shared-key: scotch-python
+            cache: 'true'
             task: repo:audit
             tools: jq mr-boxington python rust uv
           - name: ✂️ Knip
-            shared-key: scotch-wasm
+            cache: 'true'
             task: site:cruft
             tools: bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
           - name: ⚓ Oxlint
             task: site:lint
             tools: bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
           - name: 🧷 Types
-            shared-key: scotch-wasm
+            cache: 'true'
             task: site:typecheck
             tools: bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
     timeout-minutes: 15

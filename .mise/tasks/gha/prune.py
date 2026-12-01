@@ -43,9 +43,10 @@ class Entry:
     lockfile, and for a Cargo cache ends on the runner's system and
     architecture, the hash of the Rust toolchain and environment, and then
     the hash of the crate's manifest and lockfile, and for an `mbx` cache
-    holds `-mbx-` between the runner's platform and the toolchain and
-    commit, and for a download or batch cache opens on `batches-`,
-    `deployed-`, `downloads-`, `store-`, or `uv-`.
+    opens on the runner's platform and architecture, then `-mbx-`, the
+    cache generation, the toolchain's hash, and the commit, which a dispatch
+    save follows with its run, and for a download or batch cache opens on
+    `batches-`, `deployed-`, `downloads-`, `store-`, or `uv-`.
     """
 
     ref: str
@@ -68,8 +69,9 @@ class Entry:
         - For a Cargo cache, the key `Swatinem/rust-cache` writes up to its
           two trailing hashes, whichever toolchain or crate lockfile an
           older key was saved under
-        - For an `mbx` cache, the key `jdx/mr-boxington-action` writes up
-          to its trailing commit, whichever commit an older key names
+        - For an `mbx` cache, the runner's platform and architecture ahead
+          of `-mbx-` in the key `jdx/mr-boxington-action` writes, whichever
+          generation, toolchain, commit, or dispatch run an older key names
         - For a deploy, download, batch, site, store, total, or uv cache,
           its first field, since each save holds all the work an earlier
           one held and every key after the first field names the inputs it
@@ -84,7 +86,7 @@ class Entry:
             return self.ref, "-".join(fields[:-2])
 
         if "-mbx-" in self.key:
-            return self.ref, "-".join(fields[:-1])
+            return self.ref, self.key.partition("-mbx-")[0]
 
         return self.ref, fields[-2]
 
