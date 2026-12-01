@@ -13,4 +13,4 @@ cargo build --features wasm --locked --release --target wasm32-unknown-unknown
 wasm-bindgen \
   --out-dir ../docs/.vitepress/lib/games/crate \
   --target web \
-  "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release/scotch.wasm"
+  target/wasm32-unknown-unknown/release/scotch.wasm

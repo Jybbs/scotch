@@ -12,7 +12,7 @@ jobs:
       - name: Install the tools
         uses: $/.github/actions/provision
         with:
-          shared-key: ${{ matrix.shared-key }}
+          cache: ${{ matrix.cache }}
           tools: ${{ matrix.tools }}
       - name: Run the task
         env:
@@ -51,33 +51,33 @@ jobs:
         include:
           - name: 🩺 Advisories
             task: lock:audit
-            tools: bun cargo-deny gh jq python rust uv
+            tools: bun cargo-deny gh jq mr-boxington python rust uv
           - name: 🔐 Lockfiles
             task: lock:check
-            tools: bun cargo-deny jq python rust uv
+            tools: bun cargo-deny jq mr-boxington python rust uv
           - name: 🪻 Prose
-            shared-key: scotch-python
+            cache: 'true'
             task: py:check
-            tools: jq python rust uv
+            tools: jq mr-boxington python rust uv
           - name: ☂️ Coverage
-            shared-key: scotch-python
+            cache: 'true'
             task: py:coverage
-            tools: jq python rust uv
+            tools: jq mr-boxington python rust uv
           - name: 📋 Audit
-            shared-key: scotch-python
+            cache: 'true'
             task: repo:audit
-            tools: jq python rust uv
+            tools: jq mr-boxington python rust uv
           - name: 🔦 Workflows
             task: repo:lint
             tools: zizmor
           - name: 📎 Clippy
-            shared-key: scotch-clippy
+            cache: 'true'
             task: rs:check
-            tools: python rust
+            tools: mr-boxington python rust
           - name: 🦀 Crate
-            shared-key: scotch-crate
+            cache: 'true'
             task: rs:test
-            tools: python rust
+            tools: mr-boxington python rust
     timeout-minutes: 15
   scoresheet:
     if: ${{ always() && !github.event.pull_request.draft }}

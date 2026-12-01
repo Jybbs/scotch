@@ -1,14 +1,14 @@
-description: Checks out the repository and installs the tools a job runs through the mise release `.mise/config.toml` sets as its floor, restoring the tool cache and, where a `shared-key` names one, the Cargo cache, and writing them back only where asked
+description: Checks out the repository and installs the tools a job runs through the mise release `.mise/config.toml` sets as its floor, restoring the tool cache and, where `cache` is on, the compiler cache, and writing them back only where asked
 inputs:
+  cache:
+    default: 'false'
+    description: Whether to restore the compiler cache, which every job that sets this input shares
   ref:
     default: ''
     description: The commit the job checks out, an empty value checking out the one the event names
   save:
     default: 'false'
-    description: Whether to write the tool cache back once the install finishes on a cache miss, and the Cargo cache once the job ends, which only ♟️ Warm does
-  shared-key:
-    default: ''
-    description: The Cargo cache the job restores, which every job naming the same key shares, an empty value restoring none
+    description: Whether to write the tool cache back once the install finishes on a cache miss, and the compiler cache once a `workflow_dispatch` run ends, which only ♟️ Warm does, whereas `jdx/mr-boxington-action` writes the compiler cache after any push to `main` whatever this input holds
   tools:
     description: The tools to install, a space-separated subset of the ones `.mise/config.toml` pins
     required: true
@@ -39,11 +39,11 @@ runs:
         cache_save: ${{ inputs.save }}
         install_args: ${{ inputs.tools }}
         version: ${{ steps.floor.outputs.version }}
-    - name: Restore the Cargo cache
-      if: ${{ inputs.shared-key != '' }}
-      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+    - name: Restore the compiler cache
+      if: ${{ inputs.cache == 'true' }}
+      uses: jdx/mr-boxington-action@b3ef673bd77c5426927fe8836c6185cdae04c2dd
       with:
-        save-if: ${{ inputs.save == 'true' }}
-        shared-key: ${{ inputs.shared-key }}
-        workspaces: rust -> ../.cache/cargo
+        github-cache-mode: objects
+        save-on-workflow-dispatch: ${{ inputs.save }}
+        working-directory: rust
   using: composite
