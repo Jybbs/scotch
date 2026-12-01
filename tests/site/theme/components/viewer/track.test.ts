@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { mount }                                           from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,19 +8,17 @@ import { test }           from '../../../common/clock.ts'
 import { prevented }      from '../../../common/keys.ts'
 import { loaded, meet }   from '../../../common/matches.ts'
 import { observeResizes } from '../../../common/observer.ts'
-import { context }        from '../../../common/canvas.ts'
 
 /**
- * Mounts the track at the first position the two share, drawing into `drawn`.
+ * Mounts the track at the first position the two share.
  */
-function mounted(drawn = context()): {
+function mounted(): {
   painted : Painted
   resize  : (width?: number) => void
   slider  : HTMLElement
   wrapper : ReturnType<typeof mount<typeof Track>>
 } {
   const { resize } = observeResizes()
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(drawn as never)
   const wrapper = mount(Track, {
     attachTo : document.body,
     props    : { cursor: meet, facing: 'white', loaded, status: loaded.status(meet) }
@@ -35,6 +32,22 @@ function mounted(drawn = context()): {
  */
 function pointer(slider: HTMLElement, type: string, x: number, button = 0): void {
   slider.dispatchEvent(new PointerEvent(type, { bubbles: true, button, clientX: x, pointerId: 1 }))
+}
+
+/**
+ * Counts each time a canvas's context is cleared, through a spy that draws as
+ * the real context does.
+ */
+function clears(): ReturnType<typeof vi.spyOn> {
+  return vi.spyOn(CanvasRenderingContext2D.prototype, 'clearRect')
+}
+
+/**
+ * Counts the pixels a canvas holds that were drawn on.
+ */
+function drawnPixels(canvas: HTMLCanvasElement): number {
+  const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+  return data.filter((value, at) => at % 4 === 3 && value > 0).length
 }
 
 beforeEach(() => {
@@ -71,15 +84,17 @@ describe('Track as drawn', () => {
 
 describe('Track once loaded', () => {
   it('draws nothing until its box is measured, then draws every glyph and scrolls the head into view', () => {
-    const drawn                        = context()
-    const { painted, resize, wrapper } = mounted(drawn)
+    const cleared                      = clears()
+    const { painted, resize, wrapper } = mounted()
+    const canvas                       = wrapper.find('canvas').element as HTMLCanvasElement
     painted.load()
     painted.paint(meet, false)
-    expect(drawn.clearRect).not.toHaveBeenCalled()
+    expect([cleared.mock.calls.length, drawnPixels(canvas)]).toEqual([0, 0])
     resize(600)
     resize(600)
-    expect(drawn.clearRect).toHaveBeenCalledTimes(1)
-    expect([(wrapper.find('canvas').element as HTMLCanvasElement).width]).toEqual([track.trackWidth(loaded)])
+    expect(cleared).toHaveBeenCalledTimes(1)
+    expect(drawnPixels(canvas)).toBeGreaterThan(0)
+    expect([canvas.width]).toEqual([track.trackWidth(loaded)])
     expect(Element.prototype.scrollTo)
       .toHaveBeenLastCalledWith({ behavior: 'auto', left: meet * track.TRACK.column + 25 - 200 })
   })
@@ -145,17 +160,18 @@ describe('Track answering the keys and the pointer', () => {
 
 describe('Track redrawing and leaving', () => {
   test('draws again from Black’s side once the boards turn', async ({ clock }) => {
-    const drawn                        = context()
-    const { painted, resize, wrapper } = mounted(drawn)
+    const cleared                      = clears()
+    const { painted, resize, wrapper } = mounted()
     painted.load()
     resize(600)
     await wrapper.setProps({ facing: 'black' })
     clock.advanceTimersByTime(20)
-    expect(drawn.clearRect).toHaveBeenCalledTimes(2)
+    expect(cleared).toHaveBeenCalledTimes(2)
   })
 
   it('draws nothing where the canvas gives no context', () => {
-    const { painted, resize } = mounted(null as never)
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const { painted, resize } = mounted()
     painted.load()
     expect(() => {
       resize(600)
