@@ -1,5 +1,5 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Build the crate to WebAssembly and write its wasm-bindgen module into `docs/.vitepress/lib/games/crate` for the site"
+#MISE description = "Build the crate to WebAssembly and write its wasm-bindgen module, shrunk by `wasm-opt`, into `docs/.vitepress/lib/games/crate` for the site"
 #MISE dir         = "rust"
 #MISE outputs     = [
 #MISE   "../docs/.vitepress/lib/games/crate/scotch.d.ts",
