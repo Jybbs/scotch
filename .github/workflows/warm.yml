@@ -15,44 +15,32 @@ jobs:
       fail-fast: false
       matrix:
         tools:
-          - bun github:wasm-bindgen/wasm-bindgen lychee node rust
-          - bun cargo-deny gh jq python rust uv
-          - bun cargo-deny jq python rust uv
+          - bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
+          - bun cargo-deny gh jq mr-boxington python rust uv
+          - bun cargo-deny jq mr-boxington python rust uv
           - gh
-          - jq python rust uv
-          - python rust
+          - jq mr-boxington python rust uv
+          - mr-boxington python rust
           - python uv
           - zizmor
     timeout-minutes: 10
   cargo:
-    name: 📦 Cargo (${{ matrix.shared-key }})
+    name: 📦 Cargo
     needs: kit
     runs-on: ubuntu-26.04
     steps:
-      - name: Install the tools and restore the Cargo cache
+      - name: Install the tools and restore the compiler cache
         uses: $/.github/actions/provision
         with:
+          cache: 'true'
           save: 'true'
-          shared-key: ${{ matrix.shared-key }}
-          tools: ${{ matrix.tools }}
-      - name: Build the crate and save the Cargo cache
-        run: ${{ matrix.command }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - command: mise run rs:check
-            shared-key: scotch-clippy
-            tools: python rust
-          - command: mise run rs:test -- --no-run
-            shared-key: scotch-crate
-            tools: python rust
-          - command: mise x -- uv sync
-            shared-key: scotch-python
-            tools: jq python rust uv
-          - command: mise run rs:wasm
-            shared-key: scotch-wasm
-            tools: bun github:wasm-bindgen/wasm-bindgen lychee node rust
+          tools: jq mr-boxington python rust uv
+      - name: Build the crate for clippy
+        run: mise run rs:check
+      - name: Build the crate for its tests
+        run: mise run rs:test -- --no-run
+      - name: Build the crate for Python
+        run: mise x -- uv sync
     timeout-minutes: 20
   prune:
     name: 🧹 Prune
