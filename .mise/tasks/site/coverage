@@ -8,6 +8,7 @@
 #MISE   "../.github/README.md",
 #MISE   "../.mise/config.toml",
 #MISE   "../pyproject.toml",
+#MISE   "../rust/Cargo.toml",
 #MISE   "../src/scotch/sources/sources.toml",
 #MISE   "../tests/site/**",
 #MISE   "!.vitepress/.temp/**",

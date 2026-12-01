@@ -7,6 +7,8 @@
 #MISE   "../.github/CONTRIBUTING.md",
 #MISE   "../.github/README.md",
 #MISE   "../.mise/config.toml",
+#MISE   "../LICENSE.md",
+#MISE   "../docs/assets/**",
 #MISE   "../pyproject.toml",
 #MISE   ".vitepress/dist/**"
 #MISE ]
