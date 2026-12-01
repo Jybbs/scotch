@@ -26,9 +26,9 @@ export const PRINTED = 'm-0 overflow-hidden px-4 py-3.5 font-code text-[0.875rem
 export const OUT = 'pl-[2ch] text-[color-mix(in_oklab,var(--sc-ground)_70%,var(--sc-dark))]'
 
 /**
- * The dimmed text of the screen, in the tone its title bar uses.
+ * The dimmed text of the screen, in the tone `OUT` gives a printed line.
  */
-const DIM = 'text-[color-mix(in_oklab,var(--sc-ground)_62%,var(--sc-dark))]'
+const DIM = 'text-[color-mix(in_oklab,var(--sc-ground)_70%,var(--sc-dark))]'
 
 /**
  * The class each color the CLI names by role draws in on the terminal's dark
