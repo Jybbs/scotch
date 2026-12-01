@@ -20,12 +20,13 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
     task    : ModuleType
 ):
     """
-    Asserts that every entry but the newest of its ref and tool subset, or
-    of its ref and Cargo cache, or of its ref and download, batch, or store
-    cache, is deleted, in the order the listing gives them, an older entry
-    naming another mise version, runner image, toolchain, or crate lockfile
-    included, while a tool subset, a Cargo cache, or a ref of its own keeps
-    its one entry, and an entry another action saved stays.
+    Asserts that every entry but the newest of its ref and tool subset,
+    or of its ref and Cargo cache, or of its ref and runner platform for
+    an `mbx` cache, or of its ref and download, batch, or store cache, is
+    deleted, in the order the listing gives them, an older entry naming
+    another mise version, runner image, toolchain, crate lockfile, commit,
+    or dispatch run included, while a tool subset, a Cargo cache, or a ref
+    of its own keeps its one entry, and an entry another action saved stays.
     """
     listing(
         (
@@ -113,6 +114,10 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
         (
             24, "linux-x64-mbx-v1-dir-rust-ba9876543210-aaaa",
             "refs/heads/main", "2026-10-01T12:00:00Z"
+        ),
+        (
+            25, "linux-x64-mbx-v1-dir-rust-0123456789ab-cccc-run-78-1",
+            "refs/heads/175/mbx-rust-build", "2026-10-03T12:00:00Z"
         )
     )
     fp.register(["gh", "cache", "delete", fp.any()], occurrences=11)
