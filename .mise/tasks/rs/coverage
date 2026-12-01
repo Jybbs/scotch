@@ -1,6 +1,12 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE description = "Run the crate's tests and the Python suite under cargo-llvm-cov, write one LCOV report to `rust/target/lcov.info`, and print a summary per file"
 
+restore() {
+  cargo clean --manifest-path rust/Cargo.toml --package scotch
+  uv sync --locked --reinstall-package scotch
+}
+trap restore EXIT
+
 (
   eval "$(cargo llvm-cov show-env --manifest-path rust/Cargo.toml --sh)"
 
@@ -40,5 +46,3 @@
     fi
   done
 )
-
-uv sync --locked --reinstall-package scotch
