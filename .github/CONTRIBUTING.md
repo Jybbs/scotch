@@ -7,6 +7,8 @@ Every change to *Scotch* starts from an issue, lands on a branch named for that 
 1. Clone the repository and install its tools through the commands the **[Guide](https://scotch.fyi/guide/)** gives, which install every tool `.mise/config.toml` pins at the checksum `.mise/mise.lock` records
 2. Run `mise doctor project`, which names each condition the clone still lacks beside the command that supplies it
 
+The crate under `rust/` builds on Apple silicon, Linux, and WSL 2, since `mbx` ships no build for an Intel Mac.
+
 ## 🧵 Making a Change
 
 1. Open an issue through the [spec or bug template](https://github.com/Jybbs/scotch/issues/new/choose), naming what is wrong and what has to change. Anyone holding [triage access](https://docs.github.com/en/issues/using-labels-and-milestones-to-track-work/managing-labels) labels it with each domain its work touches from `.github/labels.toml`, beside the `🐞 bug` the bug template applies on its own

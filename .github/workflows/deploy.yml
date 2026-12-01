@@ -14,8 +14,7 @@ jobs:
         uses: $/.github/actions/provision
         with:
           ref: ${{ needs.order.outputs.commit }}
-          shared-key: scotch-python
-          tools: jq python rust uv
+          tools: jq mr-boxington python rust uv
       - name: Restore the uv cache
         id: uv
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
@@ -147,8 +146,7 @@ jobs:
         uses: $/.github/actions/provision
         with:
           ref: ${{ needs.order.outputs.commit }}
-          shared-key: scotch-python
-          tools: jq python rust uv
+          tools: jq mr-boxington python rust uv
       - name: Run the suite under coverage
         if: ${{ steps.total.outputs.cache-hit != 'true' && steps.reuse.outputs.found != 'true' }}
         run: mise run py:coverage
@@ -277,8 +275,7 @@ jobs:
         uses: $/.github/actions/provision
         with:
           ref: ${{ needs.order.outputs.commit }}
-          shared-key: scotch-wasm
-          tools: bun github:wasm-bindgen/wasm-bindgen lychee node rust
+          tools: bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
       - name: Build the site and check its links
         if: ${{ steps.site.outputs.cache-hit != 'true' }}
         run: mise run site:links
