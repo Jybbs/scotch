@@ -71,6 +71,11 @@ jobs:
           cache: ${{ matrix.cache }}
           packages: ${{ contains(matrix.tools, 'bun') }}
           tools: ${{ matrix.tools }}
+      - name: Install the browser
+        if: ${{ matrix.task == 'site:coverage' }}
+        run: |
+          bun install --cwd docs --frozen-lockfile
+          docs/node_modules/.bin/playwright install --with-deps chromium-headless-shell
       - name: Run the task
         run: mise run --report-file "$RUNNER_TEMP/report.json" ${{ matrix.task }}
       - name: Attach the task report
