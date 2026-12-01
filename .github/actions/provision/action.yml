@@ -20,6 +20,9 @@ outputs:
   packages-hit:
     description: Whether the package cache restored an entry under the exact key
     value: ${{ steps.packages.outputs.cache-hit }}
+  packages-key:
+    description: The key the package cache restored under and ♟️ Warm saves under
+    value: ${{ steps.packages.outputs.cache-primary-key }}
 runs:
   steps:
     - name: Check out the repository

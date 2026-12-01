@@ -61,7 +61,7 @@ jobs:
         if: ${{ steps.provision.outputs.packages-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
-          key: bun-${{ hashFiles('docs/bun.lock') }}
+          key: ${{ steps.provision.outputs.packages-key }}
           path: .cache/bun
     timeout-minutes: 10
   prune:
