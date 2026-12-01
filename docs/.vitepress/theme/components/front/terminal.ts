@@ -1,5 +1,7 @@
 import { type VNode, h } from 'vue'
 
+import type { Line, Style } from '../../../lib/front/printed.ts'
+
 /**
  * The dark screen every terminal on the front page and in the Guide draws,
  * translucent over the front page's layer wherever the reader allows
@@ -22,6 +24,61 @@ export const PRINTED = 'm-0 overflow-hidden px-4 py-3.5 font-code text-[0.875rem
  * A line a command printed, set in from the prompt and dimmed beside it.
  */
 export const OUT = 'pl-[2ch] text-[color-mix(in_oklab,var(--sc-ground)_70%,var(--sc-dark))]'
+
+/**
+ * The dimmed text of the screen, in the tone its title bar uses.
+ */
+const DIM = 'text-[color-mix(in_oklab,var(--sc-ground)_62%,var(--sc-dark))]'
+
+/**
+ * The class each color the CLI names by role draws in on the terminal's dark
+ * screen, in the site's own tokens, a role missing here drawing in the
+ * screen's own color.
+ */
+const ROLES: Readonly<Record<string, string>> = {
+  accent    : 'text-series-4',
+  alert     : 'text-critical',
+  amber     : 'text-warning',
+  bright    : DIM,
+  copper    : 'text-warning',
+  draw      : 'text-series-1',
+  light     : 'text-light',
+  mute      : DIM,
+  rule      : DIM,
+  stored    : 'text-stored',
+  submitted : 'text-submitted'
+}
+
+/**
+ * Draws a line the CLI printed in the colors it wrote it in, set in from the
+ * prompt, a wrapped line hanging beneath its label's column.
+ */
+export function printed({ hang, runs }: Line): VNode {
+  return h('div', {
+    'class'    : 'pl-[2ch]',
+    'data-out' : '',
+    'style'    : hang ? { paddingLeft: `${hang + 2}ch`, textIndent: `-${hang}ch` } : undefined
+  }, runs.length > 0 ? runs.map(each => run(each)) : ' ')
+}
+
+/**
+ * Draws one run of a printed line.
+ */
+function run({ style, text }: Line['runs'][number]): VNode | string {
+  if (!style) return text
+  return h('span', {
+    class : [style.bold ? 'font-bold' : '', style.role ? ROLES[style.role] : ''],
+    style : colored(style)
+  }, text)
+}
+
+/**
+ * Reads the inline colors of a style: its background and the color no role
+ * names.
+ */
+function colored({ background, color }: Style): Record<string, string> | undefined {
+  return background || color ? { ...background && { background }, ...color && { color } } : undefined
+}
 
 /**
  * Draws the prompt a command is typed behind, in bold where `bold` is set.

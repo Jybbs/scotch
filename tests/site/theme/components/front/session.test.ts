@@ -40,7 +40,7 @@ describe('Session', () => {
     await flushPromises()
     const lines = session.findAll('pre > div').map(line => line.text())
     expect(lines[0]).toBe('❯ scotch fetch games')
-    expect(lines.at(-2)).toMatch(/^Shares 6 positions, /u)
+    expect(lines.at(-2)).toMatch(/^shares 6 positions, plies 7–12 and 7–12$/u)
     expect(lines.at(-1)).toBe('❯')
     expect(session.findAll('[data-cursor]')).toHaveLength(1)
     expect(session.find('[data-spoken]').text()).toBe('6')

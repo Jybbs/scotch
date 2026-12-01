@@ -28,7 +28,7 @@ function lines(beat: session.Beat, commands: readonly session.Command[]): VNode[
     const done  = step < beat.step || beat.done
     const typed = step < beat.step ? each.command : each.command.slice(0, beat.typed)
     shown.push(h('div', [terminal.prompt('❯ '), typed, done ? null : cursor]))
-    if (done) shown.push(...each.out.map(line => h('div', { 'class': terminal.OUT, 'data-out': '' }, line)))
+    if (done) shown.push(...each.out.map(line => terminal.printed(line)))
   }
   if (beat.done && beat.step === commands.length - 1) {
     shown.push(h('div', [terminal.prompt('❯ '), cursor]))
@@ -65,13 +65,13 @@ export const Session = defineComponent({
     const last     = beats.length - 1
     const drive    = useDrive(panel, { ...PACE, count: beats.length, settle: last, start: 0 })
     const names    = beats.map(beat => `${NUMERALS[beat.step]} · ${commands[beat.step]!.verb}`)
-    const label    = commands.map(each => `${each.command}: ${each.out.join(', ')}`).join('. ')
+    const label    = commands.map(each => [each.command, ...each.out.map(line => line.text).filter(Boolean)].join('. ')).join('. ')
 
     return (): VNode => {
       const beat    = beats[drive.at.value]!
       const readout = readoutOf(beat, commands)
       return h(Panel, { drive, label: 'The session', names, readout, ref: panel }, () =>
-        h('div', { class: [terminal.SCREEN, 'h-[260px] grid-rows-[30px_1fr]'] }, [
+        h('div', { class: [terminal.SCREEN, 'h-[22rem] grid-rows-[30px_1fr]'] }, [
           terminal.bar(terminal.lights()),
           h('pre', {
             'aria-label' : label,
