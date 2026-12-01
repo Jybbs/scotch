@@ -1,39 +1,44 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE description = "Run the crate's tests and the Python suite under cargo-llvm-cov, write one LCOV report to `rust/target/lcov.info`, and print a summary per file"
 
-eval "$(cargo llvm-cov show-env --manifest-path rust/Cargo.toml --sh)"
+(
+  eval "$(cargo llvm-cov show-env --manifest-path rust/Cargo.toml --sh)"
 
-cargo llvm-cov clean --manifest-path rust/Cargo.toml --profraw-only
-cargo clean --manifest-path rust/Cargo.toml --package scotch
-cargo test --locked --manifest-path rust/Cargo.toml
-uv sync \
-  --config-settings-package scotch:build-args=--profile=dev \
-  --locked \
-  --reinstall-package scotch
-pytest
-llvm_bin="$(rustc --print target-libdir)/../bin"
-objects=(-object "$(compgen -G 'src/scotch/games/readers.*.so')")
-while read -r executable; do
-  objects+=(-object "$executable")
-done < <(
-  cargo test --locked --manifest-path rust/Cargo.toml --no-run \
-    --message-format=json |
-    grep -o '"executable":"[^"]*"' |
-    cut -d'"' -f4
+  cargo llvm-cov clean --manifest-path rust/Cargo.toml --profraw-only
+  cargo clean --manifest-path rust/Cargo.toml --package scotch
+  cargo test --locked --manifest-path rust/Cargo.toml
+  uv sync \
+    --config-settings-package scotch:build-args=--profile=dev \
+    --locked \
+    --reinstall-package scotch
+  pytest
+
+  llvm_bin="$(rustc --print target-libdir)/../bin"
+  objects=(-object "$(compgen -G 'src/scotch/games/readers.*.so')")
+  while read -r executable; do
+    objects+=(-object "$executable")
+  done < <(
+    cargo test --locked --manifest-path rust/Cargo.toml --no-run \
+      --message-format=json |
+      grep -o '"executable":"[^"]*"' |
+      cut -d'"' -f4
+  )
+
+  "$llvm_bin/llvm-profdata" merge --sparse rust/target/*.profraw \
+    --output rust/target/rust.profdata
+  ignore='/rustc/|/\.cargo/registry/|rust/tests/|rust/target/'
+  for command in export report; do
+    args=(
+      "${objects[@]}"
+      --ignore-filename-regex="$ignore"
+      --instr-profile=rust/target/rust.profdata
+    )
+    if [[ $command == export ]]; then
+      "$llvm_bin/llvm-cov" export --format=lcov "${args[@]}" > rust/target/lcov.info
+    else
+      "$llvm_bin/llvm-cov" report --use-color=false "${args[@]}"
+    fi
+  done
 )
 
-"$llvm_bin/llvm-profdata" merge --sparse rust/target/*.profraw \
-  --output rust/target/rust.profdata
-ignore='/rustc/|/\.cargo/registry/|rust/tests/|rust/target/'
-for command in export report; do
-  args=(
-    "${objects[@]}"
-    --ignore-filename-regex="$ignore"
-    --instr-profile=rust/target/rust.profdata
-  )
-  if [[ $command == export ]]; then
-    "$llvm_bin/llvm-cov" export --format=lcov "${args[@]}" > rust/target/lcov.info
-  else
-    "$llvm_bin/llvm-cov" report --use-color=false "${args[@]}"
-  fi
-done
+uv sync --locked --reinstall-package scotch
