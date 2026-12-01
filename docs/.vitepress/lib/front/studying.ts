@@ -95,7 +95,7 @@ const frames = RUNS.map(run => framesOf(run))
  * front page's own beats, Enter, then each printed line in turn.
  */
 export function framesOf(run: Run): Frame[] {
-  const beats = beatsOf([{ command: run.command, figure: '', out: run.lines, unit: '', verb: '' }])
+  const beats = beatsOf([run])
   return [
     ...beats.map(({ done, typed }) => ({ done, shown: 0, typed })),
     ...run.lines.map((_, at) => ({ done: true, shown: at + 1, typed: run.command.length }))

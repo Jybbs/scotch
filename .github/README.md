@@ -47,30 +47,20 @@ mise doctor project
 After `mise run data:fetch` and `mise run data:index` build the store, the demo game matches <!-- demo-white -->Kasparov<!-- /demo-white --> and <!-- demo-black -->Sosonko<!-- /demo-black -->'s game from <!-- demo-event -->Tilburg<!-- /demo-event --> <!-- demo-year -->1981<!-- /demo-year -->, and **[The Longest Run](https://scotch.fyi/methods/runs)** steps through a match ply by ply.
 
 <!-- example -->
-```bash
-scotch match game docs/public/games/demo.pgn
-```
-
-```text
-   stored players/Kasparov.zip:193  Kasparov, Gary vs. Sosonko, Gennadi  Tilburg 1981
-
-   shares 43 positions, plies 0–42 and 0–42
-
-    parts 8 ♜ · ♝ ·   ♚   ♜
-          7 ♟︎   ·   ♛   ·
-          6   ♟︎   ♘   ♟︎   ♟︎
-          5 ·   ♙ ♟︎ ♞   ·       22. c6   submitted
-          4   ·   ·   · ♟︎ ♙     22. Bc2  stored
-          3 ·   ♕ ♗ ♙   ♗
-          2 ♙ ·   · ♔ ♙ ♙ ·
-          1 ·   · ♖ ·   ·
-            a b c d e f g h
-
-continues 22. Bc2 Ba6+ 23. Ke1 Bc4 24. Nxc4 dxc4 25. Rd6 Re8 26. Bxe5 fxe5 27. Qxc4 Qf7 28. Qe4 g3
-          29. fxg3 1-0
-
-     ties 0 other stored games share all 43
-```
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark) and (min-width: 1280px)" srcset="../docs/assets/readme/terminal-wide-dark.png">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light) and (min-width: 1280px)" srcset="../docs/assets/readme/terminal-wide-light.png">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark) and (min-width: 768px)" srcset="../docs/assets/readme/terminal-medium-dark.png">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light) and (min-width: 768px)" srcset="../docs/assets/readme/terminal-medium-light.png">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="../docs/assets/readme/terminal-narrow-dark.png">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../docs/assets/readme/terminal-narrow-light.png">
+  <source media="(prefers-color-scheme: dark) and (min-width: 1280px)" srcset="../docs/assets/readme/terminal-wide-dark.gif">
+  <source media="(prefers-color-scheme: light) and (min-width: 1280px)" srcset="../docs/assets/readme/terminal-wide-light.gif">
+  <source media="(prefers-color-scheme: dark) and (min-width: 768px)" srcset="../docs/assets/readme/terminal-medium-dark.gif">
+  <source media="(prefers-color-scheme: light) and (min-width: 768px)" srcset="../docs/assets/readme/terminal-medium-light.gif">
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/assets/readme/terminal-narrow-dark.gif">
+  <img src="../docs/assets/readme/terminal-narrow-light.gif" alt="$ scotch match game docs/public/games/demo.pgn&#10;   stored players/Kasparov.zip:193  Kasparov, Gary vs. Sosonko, Gennadi  Tilburg 1981&#10;&#10;   shares 43 positions, plies 0–42 and 0–42&#10;&#10;    parts 8 ♜ · ♝ ·   ♚   ♜&#10;          7 ♟︎   ·   ♛   ·&#10;          6   ♟︎   ♘   ♟︎   ♟︎&#10;          5 ·   ♙ ♟︎ ♞   ·       22. c6   submitted&#10;          4   ·   ·   · ♟︎ ♙     22. Bc2  stored&#10;          3 ·   ♕ ♗ ♙   ♗&#10;          2 ♙ ·   · ♔ ♙ ♙ ·&#10;          1 ·   · ♖ ·   ·&#10;            a b c d e f g h&#10;&#10;continues 22. Bc2 Ba6+ 23. Ke1 Bc4 24. Nxc4 dxc4 25. Rd6 Re8 26. Bxe5 fxe5 27. Qxc4 Qf7 28. Qe4 g3&#10;          29. fxg3 1-0&#10;&#10;     ties 0 other stored games share all 43" width="100%">
+</picture>
 <!-- /example -->
 
 With `--json` and a path, the same command writes the match to a file the **[Viewer](https://scotch.fyi/viewer/)** opens, setting the two games side by side and stepping through them together.

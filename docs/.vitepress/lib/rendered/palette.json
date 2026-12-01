@@ -1,0 +1,50 @@
+{
+  "accent": {
+    "bold": true,
+    "color": "#7768c5"
+  },
+  "alert": {
+    "bold": false,
+    "color": "#cd4840"
+  },
+  "amber": {
+    "bold": false,
+    "color": "#9f6b00"
+  },
+  "bright": {
+    "bold": false,
+    "color": "#757575"
+  },
+  "copper": {
+    "bold": false,
+    "color": "#b55c46"
+  },
+  "draw": {
+    "bold": false,
+    "color": "#168380"
+  },
+  "light": {
+    "bold": false,
+    "color": "#ac633a"
+  },
+  "mute": {
+    "bold": false,
+    "color": "#777573"
+  },
+  "rule": {
+    "bold": false,
+    "color": "#777573"
+  },
+  "stored": {
+    "bold": false,
+    "color": "#857506"
+  },
+  "strong": {
+    "bold": true,
+    "color": null
+  },
+  "submitted": {
+    "bold": false,
+    "color": "#3678b8"
+  }
+}

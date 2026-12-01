@@ -13,6 +13,8 @@ from common.games     import line
 from json             import loads
 from pathlib          import Path
 from pytest           import CaptureFixture, MonkeyPatch, Subtests, mark, param
+from rich.style       import Style
+from rich.text        import Text
 from syrupy.assertion import SnapshotAssertion
 from tomllib          import loads as from_toml
 
@@ -20,7 +22,7 @@ from scotch.cli              import app
 from scotch.cli.settings     import Settings
 from scotch.docs.census      import Census
 from scotch.docs.commands    import Commands, commands
-from scotch.docs.inventory   import Outputs, tracked
+from scotch.docs.inventory   import Outputs, Run, terminal, tint, tracked
 from scotch.docs.outputs     import Document, Figures, Footnotes, Region
 from scotch.docs.project     import Project
 from scotch.docs.tallies     import Tally
@@ -64,205 +66,79 @@ def measured() -> dict[str, str]:
     }
 
 
-def test_an_index_adds_the_files_written_from_it(
-    checkout    : Callable[..., Path],
-    monkeypatch : MonkeyPatch,
-    scanned     : Callable[[Iterable[Game]], PositionIndex],
-    snapshot    : SnapshotAssertion,
-    stored      : list[Game],
-    subtests    : Subtests,
-    tally       : Tally,
-    tmp_path    : Path
+def test_a_run_writes_its_lines_as_the_styled_runs_a_terminal_colors():
+    """
+    Asserts that a run writes the text a pipe receives beside the same lines
+    as runs of text, each naming its role or color, background, and weight
+    once under `styles`, a run in the terminal's own color naming none and a
+    line leaving no trailing space that draws no background, and that a run
+    given as text keeps it as it stands.
+    """
+    text = Text.assemble(
+        ("fetched", Style(bold=True, color="#7768c5")),
+        " ",
+        ("a", Style(bgcolor="#617b78", color="#ffffff")),
+        (" ", Style(bgcolor="#617b78")),
+        "   \nnext   "
+    )
+
+    assert Run("scotch fetch games", text, elided=True).painted() == {
+        "columns" : 100,
+        "command" : "scotch fetch games",
+        "hang"    : 10,
+        "lines"   : ["…", "fetched a", "next"],
+        "spans"   : [
+            [["…"]],
+            [
+                ["fetched", 0],
+                [" "],
+                ["a", 1],
+                [" ", 2]
+            ],
+            [["next"]]
+        ],
+        "styles"  : [
+            {"bold": True, "role": "accent"},
+            {"background": "#617b78", "color": "#ffffff"},
+            {"background": "#617b78"}
+        ]
+    }
+    assert Run("scotch show game x", '[Event "x"]\n\n1. e4').painted()["spans"] == [
+        [['[Event "x"]']],
+        [[""]],
+        [["1. e4"]]
+    ]
+
+
+@mark.parametrize(
+    ("style", "tinted"),
+    [
+        param(None, {}, id="no-style"),
+        param(Style(), {}, id="unset"),
+        param(
+            Style(color="#777573"),
+            {"role": "mute"},
+            id = "shared-color-takes-the-first-role"
+        ),
+        param(
+            Style(bold=True, color="#3678b8"),
+            {"bold": True, "role": "submitted"},
+            id = "bold-role"
+        ),
+        param(Style(color="#123456"), {"color": "#123456"}, id="color-no-role-holds"),
+        param(Style(bgcolor="#617b78"), {"background": "#617b78"}, id="background")
+    ]
+)
+def test_a_style_names_the_palette_role_of_its_color_and_any_other_as_its_hex(
+    style  : Style | None,
+    tinted : dict[str, bool | str]
 ):
     """
-    Asserts that an index adds these files and nothing else, each rendering
-    from the index and its census:
-
-    - The examples, holding the front page's and the Methods page's alone
-    - The files the Data page lists, each beside its games by decade
-    - The store the Data pages, the store page, and the Viewer read
-    - The measures of the longest-run rule, each beside the sampled match it
-      picks, which the Methods pages read
-    - The output of each example run of the Guide, and the size of each folder
-      under the data directory
-    - The Viewer's match beside the demo game alone
-    - The example run the README and the Guide carry, naming the stored game
-      the demo line meets
-    - The tables the Data pages, the store page, and the identity page set
-      beneath their widgets, each the one its region names
-    - The line the build prints for a game left out for an illegal move,
-      set in a text block
-    - The demo game's match file
-    - The example run of each command whose output the index sets, the
-      commands page's
-    - The demo's match, each line of its report beside what it holds, then
-      the Guide's example runs of a match, one cut to its first plies, the
-      walkthrough pages holding the text their snapshot holds
-    - The measured figures of each Markdown file, each the count its marker
-      names, an example's under the example's name and the figure's, the
-      length of the demo's address, and the bytes the downloads and the
-      index take
+    Asserts that a style reads as the role `PALETTE` names its color by, the
+    first of the roles sharing one, and as its hex where no role holds it,
+    leaving out each field it leaves unset.
     """
-    monkeypatch.setattr(Census, "illegal", lambda _, downloads: "Left out game 1")
-    monkeypatch.setattr(Census, "store", tally)
-    index = scanned(
-        game.model_copy(
-            update = {
-                "origin": Origin(
-                    address = "https://www.pgnmentor.com/players/Kasparov.zip",
-                    place   = place
-                )
-            }
-        )
-        for place, game in enumerate(stored, start=1)
-    )
-    pages = {
-        **measured(),
-        "data/index.md": "<!-- decades -->\n<!-- /decades -->\n",
-
-        "guide/index.md": (
-            "Holds <!-- games -->0<!-- /games --> games and"
-            " <!-- undated -->?<!-- /undated --> undated.\n\n"
-            "Shares <!-- demo-run -->0<!-- /demo-run --> positions.\n"
-        ),
-
-        "guide/setup.md": (
-            "Take <!-- downloads-size -->0 bytes<!-- /downloads-size --> and"
-            " <!-- index-size -->0 bytes<!-- /index-size -->.\n"
-        ),
-
-        "reference/match.md": "Runs to <!-- link -->0<!-- /link --> characters.\n"
-    }
-    readme   = Path(".github/README.md")
-    root     = checkout(pages)
-    settings = Settings.model_construct(data=tmp_path / "data")
-
-    (settings.downloads / "players").mkdir(parents=True)
-    (settings.downloads / "players/Kasparov.zip").write_bytes(bytes(1_500))
-
-    declared = Sources.read().sources
-    manifest = Manifest.read(settings.downloads)
-
-    for source in (*declared[:3], declared[-1]):
-        manifest = manifest.recording(
-            source.address,
-            Download(etag=None, sha256="0" * 64, size_bytes=2_000)
-        )
-
-    manifest.write(settings.downloads)
-
-    outputs = Outputs.measured(index, tracked(root), readme, root, settings)
-
-    assert [(type(output), str(output.path)) for output in outputs] == [
-        (Document, "docs/.vitepress/lib/rendered/examples.json"),
-        (Document, "docs/public/matches/demo.json"),
-        (Document, "docs/.vitepress/lib/rendered/files.json"),
-        *(
-            (Document, f"docs/.vitepress/lib/rendered/{name}.json")
-            for name in ("omissions", "rules", "shared", "store", "tags", "tie")
-        ),
-        (Document, "docs/.vitepress/lib/rendered/runs.json"),
-        (Document, "docs/.vitepress/lib/rendered/disk.json"),
-        (Document, "docs/.vitepress/lib/rendered/viewer.json"),
-        (Region, ".github/README.md"),
-        (Region, "docs/pages/data/index.md"),
-        *[(Region, "docs/pages/data/lengths.md")] * 2,
-        *[(Region, "docs/pages/data/omitted.md")] * 2,
-        *[(Region, "docs/pages/data/shared.md")] * 3,
-        *[(Region, "docs/pages/data/tags.md")] * 2,
-        (Region, "docs/pages/guide/store.md"),
-        (Region, "docs/pages/identity/palette.md"),
-        (Region, "docs/pages/methods/reading.md"),
-        (Region, "docs/pages/data/tags.md"),
-        *[(Region, "docs/pages/reference/commands.md")] * len(RUNS),
-        (Region, "docs/pages/guide/matching.md"),
-        *[(Region, "docs/pages/guide/studying.md")] * len(STUDIED),
-        *((Figures, f"docs/pages/{page}") for page in sorted(pages))
-    ]
-    assert len(Outputs.shipped(app, readme, root, index, settings).root) == (
-        len(Outputs.shipped(app, readme, root).root) + len(outputs)
-    )
-
-    for output in outputs:
-        if output.path != Path(".github/README.md"):
-            output.write(root)
-
-    text = {page: (root / "docs/pages" / page).read_text() for page in pages}
-
-    assert loads((root / "docs/.vitepress/lib/rendered/store.json").read_text())[
-        "files"
-    ][0]["name"] == "Morphy"
-    assert list(
-        loads((root / "docs/.vitepress/lib/rendered/examples.json").read_text())
-    ) == ["front", "methods"]
-
-    viewer = loads((root / "docs/.vitepress/lib/rendered/viewer.json").read_text())
-
-    assert (viewer["alone"]["span"], viewer["alone"]["stored"]) == (None, None)
-    assert viewer["match"]["stored"]["headers"]["White"] == "Kasparov, Gary"
-    assert [viewer[name]["submitted"]["moves"][0] for name in ("alone", "match")] == [
-        "d4", "Nf3"
-    ]
-    assert "Holds <!-- games -->10<!-- /games --> games and" in text["guide/index.md"]
-    assert "<!-- undated -->0<!-- /undated --> undated." in text["guide/index.md"]
-    assert "<!-- demo-run -->43<!-- /demo-run -->" in text["guide/index.md"]
-    assert tally.decades in text["data/index.md"]
-    assert text["data/lengths.md"].index(tally.lengths) < text["data/lengths.md"].index(
-        tally.outcomes
-    )
-    assert tally.archives in text["guide/store.md"]
-    assert text["methods/reading.md"] == (
-        "<!-- illegal -->\n```text\nLeft out game 1\n```\n<!-- /illegal -->\n\n"
-    )
-    assert loads((root / "docs/public/matches/demo.json").read_text())["stored"][
-        "headers"
-    ]["White"] == "Kasparov, Gary"
-    assert "<!-- link -->1,766<!-- /link -->" in text["reference/match.md"]
-
-    for run in RUNS:
-        with subtests.test(run=run):
-            assert (
-                f"<!-- run-{run} -->\n```bash\nscotch {run.replace('-', ' ', 1)}"
-                in text["reference/commands.md"]
-            )
-
-    assert f"unchanged {len(declared) - 4:,} files\n" in text["reference/commands.md"]
-    assert f"result 4 fetched of {len(declared):,}, 8.0 kB\n" in text[
-        "reference/commands.md"
-    ]
-    assert " games into .cache/data/index\n" in text["reference/commands.md"]
-    assert '\n[White "Kasparov, Gary"]\n' in text["reference/commands.md"]
-    assert "index e4 ♙ 3 games\n" in text["reference/commands.md"]
-    assert "scotch show game players/Kasparov.zip:1\n" in text["reference/commands.md"]
-    assert text["guide/matching.md"].startswith(
-        "<!-- gloss -->\n1. `stored players/Kasparov.zip:1  Kasparov, Gary vs."
-        " Sosonko, Gennadi  Tilburg 1981` names the stored game as its file and"
-        " its place there"
-    )
-    assert [
-        line.split(". ", 1)[0]
-        for line in text["guide/matching.md"].split(
-            "<!-- /gloss -->"
-        )[0].splitlines()[1:]
-    ] == [str(number) for number in range(1, len(Outputs.glosses) + 1)]
-
-    for run in RUNS[2:]:
-        with subtests.test(studied=run):
-            assert text["reference/commands.md"].split(f"<!-- run-{run} -->")[1].split(
-                f"<!-- /run-{run} -->"
-            )[0] in text["guide/studying.md"]
-
-    assert (
-        f"scotch match game docs/public/games/demo.pgn --plies {Outputs.plies}\n"
-        in text["guide/studying.md"]
-    )
-    assert "\n".join(
-        text[page] for page in ("guide/matching.md", "guide/studying.md")
-    ) == snapshot
-    assert "<!-- downloads-size -->2.5 kB<!-- /downloads-size -->" in text[
-        "guide/setup.md"
-    ]
-    assert "<!-- index-size -->0 bytes<!-- /index-size -->" in text["guide/setup.md"]
+    assert tint(style) == tinted
 
 
 @mark.parametrize(
@@ -403,6 +279,240 @@ def test_each_example_run_holds_what_its_command_prints(
     )
 
     assert f"```text\n{printed}```" in pages
+
+
+def test_an_index_adds_the_files_written_from_it(
+    checkout    : Callable[..., Path],
+    monkeypatch : MonkeyPatch,
+    scanned     : Callable[[Iterable[Game]], PositionIndex],
+    snapshot    : SnapshotAssertion,
+    stored      : list[Game],
+    subtests    : Subtests,
+    tally       : Tally,
+    tmp_path    : Path
+):
+    """
+    Asserts that an index adds these files and nothing else, each rendering
+    from the index and its census:
+
+    - The examples, holding the front page's and the Methods page's alone
+    - The files the Data page lists, each beside its games by decade
+    - The store the Data pages, the store page, and the Viewer read
+    - The measures of the longest-run rule, each beside the sampled match it
+      picks, which the Methods pages read
+    - The output of each example run of the Guide, and the size of each folder
+      under the data directory
+    - The Viewer's match beside the demo game alone
+    - The example run the README and the Guide carry, naming the stored game
+      the demo line meets
+    - The tables the Data pages, the store page, and the identity page set
+      beneath their widgets, each the one its region names
+    - The line the build prints for a game left out for an illegal move,
+      set in a text block
+    - The demo game's match file
+    - The example run of each command whose output the index sets, the
+      commands page's
+    - The demo's match, each line of its report beside what it holds, then
+      the Guide's example runs of a match, one cut to its first plies, the
+      walkthrough pages holding the text their snapshot holds
+    - The measured figures of each Markdown file, each the count its marker
+      names, an example's under the example's name and the figure's, the
+      length of the demo's address, and the bytes the downloads and the
+      index take
+    """
+    monkeypatch.setattr(Census, "illegal", lambda _, downloads: "Left out game 1")
+    monkeypatch.setattr(Census, "store", tally)
+    index = scanned(
+        game.model_copy(
+            update = {
+                "origin": Origin(
+                    address = "https://www.pgnmentor.com/players/Kasparov.zip",
+                    place   = place
+                )
+            }
+        )
+        for place, game in enumerate(stored, start=1)
+    )
+    pages = {
+        **measured(),
+        "data/index.md": "<!-- decades -->\n<!-- /decades -->\n",
+
+        "guide/index.md": (
+            "Holds <!-- games -->0<!-- /games --> games and"
+            " <!-- undated -->?<!-- /undated --> undated.\n\n"
+            "Shares <!-- demo-run -->0<!-- /demo-run --> positions.\n"
+        ),
+
+        "guide/setup.md": (
+            "Take <!-- downloads-size -->0 bytes<!-- /downloads-size --> and"
+            " <!-- index-size -->0 bytes<!-- /index-size -->.\n"
+        ),
+
+        "reference/match.md": "Runs to <!-- link -->0<!-- /link --> characters.\n"
+    }
+    readme   = Path(".github/README.md")
+    root     = checkout(pages)
+    settings = Settings.model_construct(data=tmp_path / "data")
+
+    (settings.downloads / "players").mkdir(parents=True)
+    (settings.downloads / "players/Kasparov.zip").write_bytes(bytes(1_500))
+
+    declared = Sources.read().sources
+    manifest = Manifest.read(settings.downloads)
+
+    for source in (*declared[:3], declared[-1]):
+        manifest = manifest.recording(
+            source.address,
+            Download(etag=None, sha256="0" * 64, size_bytes=2_000)
+        )
+
+    manifest.write(settings.downloads)
+
+    outputs = Outputs.measured(index, tracked(root), readme, root, settings)
+
+    assert [(type(output), str(output.path)) for output in outputs] == [
+        (Document, "docs/.vitepress/lib/rendered/examples.json"),
+        (Document, "docs/public/matches/demo.json"),
+        (Document, "docs/.vitepress/lib/rendered/files.json"),
+        *(
+            (Document, f"docs/.vitepress/lib/rendered/{name}.json")
+            for name in ("omissions", "rules", "shared", "store", "tags", "tie")
+        ),
+        (Document, "docs/.vitepress/lib/rendered/runs.json"),
+        (Document, "docs/.vitepress/lib/rendered/palette.json"),
+        (Document, "docs/.vitepress/lib/rendered/disk.json"),
+        (Document, "docs/.vitepress/lib/rendered/viewer.json"),
+        (Region, ".github/README.md"),
+        (Region, "docs/pages/data/index.md"),
+        *[(Region, "docs/pages/data/lengths.md")] * 2,
+        *[(Region, "docs/pages/data/omitted.md")] * 2,
+        *[(Region, "docs/pages/data/shared.md")] * 3,
+        *[(Region, "docs/pages/data/tags.md")] * 2,
+        (Region, "docs/pages/guide/store.md"),
+        (Region, "docs/pages/identity/palette.md"),
+        (Region, "docs/pages/methods/reading.md"),
+        (Region, "docs/pages/data/tags.md"),
+        *[(Region, "docs/pages/reference/commands.md")] * len(RUNS),
+        (Region, "docs/pages/guide/matching.md"),
+        *[(Region, "docs/pages/guide/studying.md")] * len(STUDIED),
+        *((Figures, f"docs/pages/{page}") for page in sorted(pages))
+    ]
+    assert len(Outputs.shipped(app, readme, root, index, settings).root) == (
+        len(Outputs.shipped(app, readme, root).root) + len(outputs)
+    )
+
+    for output in outputs:
+        if output.path != Path(".github/README.md"):
+            output.write(root)
+
+    text = {page: (root / "docs/pages" / page).read_text() for page in pages}
+
+    assert loads((root / "docs/.vitepress/lib/rendered/store.json").read_text())[
+        "files"
+    ][0]["name"] == "Morphy"
+    assert list(
+        loads((root / "docs/.vitepress/lib/rendered/examples.json").read_text())
+    ) == ["front", "methods"]
+
+    viewer = loads((root / "docs/.vitepress/lib/rendered/viewer.json").read_text())
+
+    assert (viewer["alone"]["span"], viewer["alone"]["stored"]) == (None, None)
+    assert viewer["match"]["stored"]["headers"]["White"] == "Kasparov, Gary"
+    assert [viewer[name]["submitted"]["moves"][0] for name in ("alone", "match")] == [
+        "d4", "Nf3"
+    ]
+    assert "Holds <!-- games -->10<!-- /games --> games and" in text["guide/index.md"]
+    assert "<!-- undated -->0<!-- /undated --> undated." in text["guide/index.md"]
+    assert "<!-- demo-run -->43<!-- /demo-run -->" in text["guide/index.md"]
+    assert tally.decades in text["data/index.md"]
+    assert text["data/lengths.md"].index(tally.lengths) < text["data/lengths.md"].index(
+        tally.outcomes
+    )
+    assert tally.archives in text["guide/store.md"]
+    assert text["methods/reading.md"] == (
+        "<!-- illegal -->\n```text\nLeft out game 1\n```\n<!-- /illegal -->\n\n"
+    )
+    assert loads((root / "docs/public/matches/demo.json").read_text())["stored"][
+        "headers"
+    ]["White"] == "Kasparov, Gary"
+    assert "<!-- link -->1,766<!-- /link -->" in text["reference/match.md"]
+
+    for run in RUNS:
+        with subtests.test(run=run):
+            assert (
+                f"<!-- run-{run} -->\n```bash\nscotch {run.replace('-', ' ', 1)}"
+                in text["reference/commands.md"]
+            )
+
+    assert f"unchanged {len(declared) - 4:,} files\n" in text["reference/commands.md"]
+    assert f"result 4 fetched of {len(declared):,}, 8.0 kB\n" in text[
+        "reference/commands.md"
+    ]
+    assert " games into .cache/data/index\n" in text["reference/commands.md"]
+    assert '\n[White "Kasparov, Gary"]\n' in text["reference/commands.md"]
+    assert "index e4 ♙ 3 games\n" in text["reference/commands.md"]
+    assert "scotch show game players/Kasparov.zip:1\n" in text["reference/commands.md"]
+    assert text["guide/matching.md"].startswith(
+        "<!-- gloss -->\n1. `stored players/Kasparov.zip:1  Kasparov, Gary vs."
+        " Sosonko, Gennadi  Tilburg 1981` names the stored game as its file and"
+        " its place there"
+    )
+    assert [
+        line.split(". ", 1)[0]
+        for line in text["guide/matching.md"].split(
+            "<!-- /gloss -->"
+        )[0].splitlines()[1:]
+    ] == [str(number) for number in range(1, len(Outputs.glosses) + 1)]
+
+    for run in RUNS[2:]:
+        with subtests.test(studied=run):
+            assert text["reference/commands.md"].split(f"<!-- run-{run} -->")[1].split(
+                f"<!-- /run-{run} -->"
+            )[0] in text["guide/studying.md"]
+
+    assert (
+        f"scotch match game docs/public/games/demo.pgn --plies {Outputs.plies}\n"
+        in text["guide/studying.md"]
+    )
+    assert "\n".join(
+        text[page] for page in ("guide/matching.md", "guide/studying.md")
+    ) == snapshot
+    assert "<!-- downloads-size -->2.5 kB<!-- /downloads-size -->" in text[
+        "guide/setup.md"
+    ]
+    assert "<!-- index-size -->0 bytes<!-- /index-size -->" in text["guide/setup.md"]
+
+    runs = loads((root / "docs/.vitepress/lib/rendered/runs.json").read_text())
+
+    assert sorted(runs) == sorted(
+        (
+            *RUNS,
+            "fetch-clone", "match-demo", "match-demo-medium",
+            "match-demo-narrow", "match-front", "plies"
+        )
+    )
+
+    assert [
+        runs[name]["columns"]
+        for name in ("match-demo", "match-demo-medium", "match-demo-narrow")
+    ] == [100, 72, 38]
+
+    palette = loads((root / "docs/.vitepress/lib/rendered/palette.json").read_text())
+
+    assert palette["strong"] == {"bold": True, "color": None}
+
+    for name in ("match-demo", "match-demo-medium", "match-demo-narrow"):
+        with subtests.test(columns=name):
+            assert len(runs[name]["spans"]) == len(runs[name]["lines"])
+
+    for name in ("fetch-games", "index-games", "show-game", "show-store"):
+        with subtests.test(painted=name):
+            assert [
+                "".join(text for text, *_ in row) for row in runs[name]["spans"]
+            ] == runs[name]["lines"]
+
+    assert {"bold": True, "role": "accent"} in runs["index-games"]["styles"]
+    assert {"background": "#617b78", "color": "#ffffff"} in runs["match-game"]["styles"]
 
 
 def test_every_declared_output_renders_and_then_holds_its_rendering(
@@ -592,6 +702,20 @@ def test_shipped_declares_the_files_written_from_declarations(
         (Figures, "docs/pages/page.md"),
         (Footnotes, "docs/pages/page.md")
     ]
+
+
+def test_the_readme_example_is_a_picture_of_the_run_in_each_scheme_and_tier():
+    """
+    Asserts that the README's example shows a still to a reader asking for
+    less motion and the animation to any other, in each scheme and width
+    tier, described by the command and its output.
+    """
+    shown = terminal("scotch match game a.pgn", "  stored <a>\nnext")
+
+    assert shown.count("(prefers-reduced-motion: reduce)") == 6
+    assert shown.count('.png"') == 6
+    assert shown.count('.gif"') == 6
+    assert 'alt="$ scotch match game a.pgn&#10;  stored &lt;a&gt;&#10;next"' in shown
 
 
 def test_tracked_lists_each_markdown_file_gitignore_leaves_in_with_no_repository(

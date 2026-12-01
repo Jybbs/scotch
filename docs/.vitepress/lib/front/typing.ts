@@ -31,7 +31,7 @@ export interface Pace {
  */
 export interface Typed {
   command : string
-  out     : readonly string[]
+  out     : readonly unknown[]
 }
 
 /**
@@ -58,8 +58,7 @@ export const PACE: Pace = { enter: 480, line: 220, prompt: 640, type: 110 }
  * beat, as the Guide's session types it, then each line it prints in turn.
  */
 export function framesOf(commands: readonly Typed[]): Frame[] {
-  const blank = { figure: '', unit: '', verb: '' }
-  const beats = beatsOf(commands.map(({ command, out }) => ({ ...blank, command, out })))
+  const beats = beatsOf(commands)
   return beats.flatMap(({ done, step, typed }) => done
     ? commands[step]!.out.map((_, line) => ({ printed: line + 1, step, typed }))
     : [{ printed: 0, step, typed }])

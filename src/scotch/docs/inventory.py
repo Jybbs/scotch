@@ -7,11 +7,16 @@ from chess.svg       import PIECES
 from collections.abc import Iterable, Iterator
 from cyclopts        import App
 from functools       import cache, partial
+from html            import escape
 from pathlib         import Path
 from pydantic        import RootModel
+from rich.console    import Console, RenderableType
 from rich.filesize   import decimal
+from rich.segment    import Segment
+from rich.style      import Style
+from rich.text       import Text
 from subprocess      import run
-from typing          import ClassVar, Self
+from typing          import ClassVar, NamedTuple, Self
 
 from scotch.citations.schemas import References
 from scotch.cli.fetch         import Fetched
@@ -19,7 +24,7 @@ from scotch.cli.index         import Indexed, Tally
 from scotch.cli.match         import Pairing, Report
 from scotch.cli.settings      import Settings
 from scotch.cli.show          import Position, Store
-from scotch.cli.style         import plain
+from scotch.cli.style         import GUTTER, PALETTE, Width, gutter, plain
 from scotch.docs.census       import Census
 from scotch.docs.commands     import Commands, commands
 from scotch.docs.examples     import Example
@@ -57,12 +62,13 @@ class Outputs(RootModel[list[Output]]):
         "lists the stored game's moves from the parting move through its result",
         "counts the other stored games sharing a run as long as the match's"
     )
-    guide    : ClassVar[Path] = Path("docs/pages/guide")
-    matches  : ClassVar[Path] = Path("docs/public/matches")
-    plies    : ClassVar[int]  = 4
-    position : ClassVar[str]  = "1. d4 Nf6 2. c4 e6"
-    rendered : ClassVar[Path] = Path("docs/.vitepress/lib/rendered")
-    top      : ClassVar[int]  = 3
+    guide    : ClassVar[Path]           = Path("docs/pages/guide")
+    matches  : ClassVar[Path]           = Path("docs/public/matches")
+    plies    : ClassVar[int]            = 4
+    position : ClassVar[str]            = "1. d4 Nf6 2. c4 e6"
+    rendered : ClassVar[Path]           = Path("docs/.vitepress/lib/rendered")
+    tiers    : ClassVar[dict[str, int]] = {"medium": 72, "narrow": 38}
+    top      : ClassVar[int]            = 3
 
     demo: ClassVar[Example] = Example(path=games / "demo.pgn", shown=0)
 
@@ -135,53 +141,120 @@ class Outputs(RootModel[list[Output]]):
         submitted = cache(lambda: Outputs.demo.game(root))
         found     = cache(lambda: index.matches(submitted(), top=Outputs.top + 1))
         runs      = {
-            "match-game": lambda: (
+            "match-game": lambda: Run(
                 f"scotch match game {Outputs.demo.path} --top {Outputs.top}",
-                plain(Report(found()[0], tuple(found()[1:])))
+                Report(found()[0], tuple(found()[1:]))
             ),
 
-            "match-games": lambda: (
+            "match-games": lambda: Run(
                 f"scotch match games {Outputs.demo.path}",
-                plain(
-                    Pairing(
-                        file      = Outputs.demo.path.name,
-                        match     = found()[0],
-                        place     = 1,
-                        scale     = len(submitted().moves) + 1,
-                        submitted = submitted()
-                    )
+                Pairing(
+                    file      = Outputs.demo.path.name,
+                    match     = found()[0],
+                    place     = 1,
+                    scale     = len(submitted().moves) + 1,
+                    submitted = submitted()
                 )
             ),
 
-            "plies": lambda: (
+            "plies": lambda: Run(
                 f"scotch match game {Outputs.demo.path} --plies {Outputs.plies}",
-                plain(Report(found()[0], plies=Outputs.plies))
+                Report(found()[0], plies=Outputs.plies)
             ),
 
-            "show-game": lambda: (
+            "show-game": lambda: Run(
                 f"scotch show game {found()[0].game.origin.reference}",
                 found()[0].game.pgn
             ),
 
-            "show-position": lambda: (
+            "show-position": lambda: Run(
                 f"scotch show position {Outputs.position} --top {Outputs.top}",
-                plain(Position(index.answer(Outputs.position, Outputs.top)))
+                Position(index.answer(Outputs.position, Outputs.top))
             ),
 
-            "show-store": lambda: (
-                "scotch show store", "…",
-                plain(
-                    Store(
-                        Holding(
-                            fetched = (),
-                            folder  = Settings.model_construct().index,
-                            held    = (
-                                index.positions.games, index.positions.positions
-                            ),
-                            stale = False
-                        )
+            "show-store": lambda: Run(
+                "scotch show store",
+                Store(
+                    Holding(
+                        fetched = (),
+                        folder  = Settings.model_construct().index,
+                        held    = (index.positions.games, index.positions.positions),
+                        stale   = False
                     )
+                ),
+                elided = True
+            )
+        }
+        fetched = tuple(
+            (source, downloads[source.address])
+            for source in [*listed[:3], listed[-1]]
+            if source.address in downloads
+        )
+        front   = cache(lambda: examples["front"].game(root))
+        matched = cache(lambda: index.matches(front(), top=1))
+        bare    = {
+            "match-demo": lambda: Run(
+                f"scotch match game {Outputs.demo.path}",
+                Report(found()[0])
+            ),
+
+            **{
+                f"match-demo-{tier}": lambda columns=columns: Run(
+                    f"scotch match game {Outputs.demo.path}",
+                    Report(found()[0]),
+                    width = columns
                 )
+                for tier, columns in Outputs.tiers.items()
+            },
+
+            "match-front": lambda: Run(
+                f"scotch match game {examples['front'].path}",
+                Report(matched()[0])
+            )
+        }
+        sessions = {
+            "fetch-clone": lambda: Run(
+                "scotch fetch games",
+                gutter(
+                    ("fetched", Text("…", PALETTE["mute"])),
+                    *Fetched(
+                        tuple(
+                            (source, downloads[source.address])
+                            for source in listed
+                            if source.address in downloads
+                        ),
+                        0
+                    ).tally()
+                )
+            ),
+
+            "fetch-games": lambda: Run(
+                "scotch fetch games",
+                Fetched(fetched, len(listed) - len(fetched))
+            ),
+
+            "index-games": lambda: Run(
+                "scotch index games",
+                Indexed(
+                    Settings.model_construct().index,
+                    census.sources.floors,
+                    [census.illegal(settings.downloads)],
+                    {
+                        ledger.section: Tally(
+                            below   = ledger.below,
+                            files   = ledger.files,
+                            indexed = ledger.kept,
+                            read    = sum(
+                                getattr(ledger, reason)
+                                for reason in (*REASONS.categories, "kept")
+                            ),
+                            repeats = ledger.repeat,
+                            unread  = ledger.unread + ledger.variant
+                        )
+                        for ledger in census.omissions.sections
+                    }
+                ),
+                elided = True
             )
         }
 
@@ -216,7 +289,20 @@ class Outputs(RootModel[list[Output]]):
             ),
             Document.from_value(
                 path  = Outputs.rendered / "runs.json",
-                value = lambda: {name: printed(*run()) for name, run in runs.items()}
+                value = lambda: {
+                    name: run().painted()
+                    for name, run in {**sessions, **bare, **runs}.items()
+                }
+            ),
+            Document.from_value(
+                path  = Outputs.rendered / "palette.json",
+                value = lambda: {
+                    role: {
+                        "bold"  : style.bold or False,
+                        "color" : style.color and style.color.get_truecolor().hex
+                    }
+                    for role, style in PALETTE.items()
+                }
             ),
             Document.from_value(
                 path  = Outputs.rendered / "disk.json",
@@ -235,9 +321,9 @@ class Outputs(RootModel[list[Output]]):
             Region(
                 name   = "example",
                 path   = readme,
-                render = lambda: (
-                    f"```bash\nscotch match game {examples['demo'].path}\n```\n\n"
-                    f"```text\n{drawn()['demo'].summary}\n```"
+                render = lambda: terminal(
+                    command = f"scotch match game {examples['demo'].path}",
+                    output  = drawn()["demo"].summary
                 )
             ),
             *(
@@ -278,57 +364,20 @@ class Outputs(RootModel[list[Output]]):
                 path   = Path("docs/pages/data/tags.md"),
                 render = lambda: f"{census.tie.order}\n\n{census.tags.rated}"
             ),
-            Region(
-                name   = "run-fetch-games",
-                path   = Outputs.commands,
-                render = lambda: ran(
-                    "scotch fetch games",
-                    plain(
-                        Fetched(
-                            shown := tuple(
-                                (source, downloads[source.address])
-                                for source in [*listed[:3], listed[-1]]
-                                if source.address in downloads
-                            ),
-                            len(listed) - len(shown)
-                        )
-                    )
+            *(
+                Region(
+                    name   = f"run-{name}",
+                    path   = Outputs.commands,
+                    render = lambda run=run: ran(*run().text)
                 )
-            ),
-            Region(
-                name   = "run-index-games",
-                path   = Outputs.commands,
-                render = lambda: ran(
-                    "scotch index games",
-                    "…",
-                    plain(
-                        Indexed(
-                            Settings.model_construct().index,
-                            census.sources.floors,
-                            [census.illegal(settings.downloads)],
-                            {
-                                ledger.section: Tally(
-                                    below   = ledger.below,
-                                    files   = ledger.files,
-                                    indexed = ledger.kept,
-                                    read    = sum(
-                                        getattr(ledger, reason)
-                                        for reason in (*REASONS.categories, "kept")
-                                    ),
-                                    repeats = ledger.repeat,
-                                    unread  = ledger.unread + ledger.variant
-                                )
-                                for ledger in census.omissions.sections
-                            }
-                        )
-                    )
-                )
+                for name, run in sessions.items()
+                if name != "fetch-clone"
             ),
             *(
                 Region(
                     name   = f"run-{name}",
                     path   = Outputs.commands,
-                    render = lambda run=run: ran(*run())
+                    render = lambda run=run: ran(*run().text)
                 )
                 for name, run in runs.items()
                 if name != "plies"
@@ -348,7 +397,7 @@ class Outputs(RootModel[list[Output]]):
                 Region(
                     name   = f"run-{name}",
                     path   = Outputs.guide / "studying.md",
-                    render = lambda run=run: ran(*run())
+                    render = lambda run=run: ran(*run().text)
                 )
                 for name, run in runs.items()
             ),
@@ -592,6 +641,109 @@ class Outputs(RootModel[list[Output]]):
         )
 
 
+class Run(NamedTuple):
+    """
+    One command beside what it prints, a renderable or the text a pipe
+    receives as it stands, and whether a line of an ellipsis opens the
+    output, standing for the output the block leaves out.
+    """
+
+    command : str
+    shown   : RenderableType | str
+    elided  : bool = False
+    width   : int  = Width.WIDE
+
+    @property
+    def lines(self) -> list[str]:
+        """
+        Writes each line the command prints as the text a pipe receives.
+        """
+        return [
+            *["…"] * self.elided,
+            *(
+                self.shown
+                if isinstance(self.shown, str)
+                else plain(self.shown, self.width)
+            ).split("\n")
+        ]
+
+    @property
+    def text(self) -> tuple[str, ...]:
+        """
+        Writes the command ahead of each line it prints.
+        """
+        return self.command, *self.lines
+
+    def painted(self) -> dict[str, object]:
+        """
+        Writes the command and each line it prints in plain text, beside
+        the same lines as the runs of text a terminal colors, each a pair of
+        the text and the index of its style among `styles`, which holds the
+        color, background, and weight the console wrote it in, a run left in
+        the terminal's own color carrying no index.
+        """
+        styles = list[dict[str, bool | str]]()
+        rows   = list[list[list[int | str]]]()
+
+        for line in self.segments():
+            row = []
+
+            for segment in Segment.simplify(line):
+                if style := tint(segment.style):
+                    if style not in styles:
+                        styles.append(style)
+
+                    row.append([segment.text, styles.index(style)])
+                else:
+                    row.append([segment.text])
+
+            rows.append(row)
+
+        return {
+            "columns" : self.width,
+            "command" : self.command,
+            "hang"    : 0 if isinstance(self.shown, str) else GUTTER,
+            "lines"   : self.lines,
+            "spans"   : rows,
+            "styles"  : styles
+        }
+
+    def segments(self) -> list[list[Segment]]:
+        """
+        Writes each line the command prints as the segments of a truecolor
+        console at the width `plain` uses, leaving no trailing space that
+        draws no background.
+        """
+        head = [[Segment("…")]] if self.elided else []
+
+        if isinstance(self.shown, str):
+            return [*head, *([Segment(line)] for line in self.shown.split("\n"))]
+
+        page = Console(
+            color_system   = "truecolor",
+            force_terminal = True,
+            highlight      = False,
+            no_color       = False,
+            width          = self.width
+        )
+        lines = list[list[Segment]]()
+
+        for line in Segment.split_lines(
+            page.render(self.shown, page.options.update_width(self.width))
+        ):
+            while line and not line[-1].text.strip() and not (
+                line[-1].style and line[-1].style.bgcolor
+            ):
+                line.pop()
+
+            if line and not (line[-1].style and line[-1].style.bgcolor):
+                line[-1] = Segment(line[-1].text.rstrip(), line[-1].style)
+
+            lines.append(line)
+
+        return [*head, *lines]
+
+
 def occupied(folder: Path) -> int:
     """
     Counts the bytes the files under `folder` take, or 0 where it holds
@@ -600,20 +752,83 @@ def occupied(folder: Path) -> int:
     return sum(path.stat().st_size for path in folder.rglob("*") if path.is_file())
 
 
-def printed(command: str, *lines: str) -> dict[str, str | list[str]]:
-    """
-    Writes `command` beside each line it prints, a line holding several
-    split into each of them.
-    """
-    return {"command": command, "lines": "\n".join(lines).split("\n")}
-
-
 def ran(command: str, *lines: str) -> str:
     """
     Writes `command` above the `lines` it prints, each in a block of its
     own.
     """
     return f"```bash\n{command}\n```\n\n```text\n{'\n'.join(lines)}\n```"
+
+
+def terminal(command: str, output: str) -> str:
+    """
+    Writes the README's example as a picture of `command` typed into a
+    terminal and its `output`, one image per color scheme and width tier,
+    the finished run standing in for the animation where the reader asks for
+    less motion, and the text of the run as the picture's description.
+    """
+    wide = {
+        "medium" : " and (min-width: 768px)",
+        "narrow" : "",
+        "wide"   : " and (min-width: 1280px)"
+    }
+    images = [
+        (tier, scheme, wide[tier])
+        for tier in ("wide", "medium", "narrow")
+        for scheme in ("dark", "light")
+    ]
+    base   = "../docs/assets/readme/terminal"
+    alt    = escape(f"$ {command}\n{output}").replace("\n", "&#10;")
+    stills = [
+        f'  <source media="(prefers-reduced-motion: reduce) and '
+        f'(prefers-color-scheme: {scheme}){width}" '
+        f'srcset="{base}-{tier}-{scheme}.png">'
+        for tier, scheme, width in images
+    ]
+    films = [
+        f'  <source media="(prefers-color-scheme: {scheme}){width}" '
+        f'srcset="{base}-{tier}-{scheme}.gif">'
+        for tier, scheme, width in images[:-1]
+    ]
+
+    return "\n".join(
+        (
+            "<picture>",
+            *stills,
+            *films,
+            f'  <img src="{base}-narrow-light.gif" alt="{alt}" width="100%">',
+            "</picture>"
+        )
+    )
+
+
+def tint(style: Style | None) -> dict[str, bool | str]:
+    """
+    Reads the color, the background, and the weight of `style` as what a
+    stylesheet draws, leaving out each it leaves unset. A color `PALETTE`
+    holds is named by its role under `role`, whereas any other is its hex
+    under `color`.
+    """
+    if style is None:
+        return {}
+
+    color = style.color and style.color.get_truecolor().hex
+    roles = {
+        palette.color.get_truecolor().hex: role
+        for role, palette in reversed(PALETTE.items())
+        if palette.color
+    }
+
+    return {
+        key: value
+        for key, value in (
+            ("background", style.bgcolor and style.bgcolor.get_truecolor().hex),
+            ("bold",       style.bold or None),
+            ("color",      color if color not in roles else None),
+            ("role",       roles.get(color))
+        )
+        if value
+    }
 
 
 def tracked(root: Path) -> list[Path]:
