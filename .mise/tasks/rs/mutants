@@ -1,0 +1,23 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Report the crate's mutants no test catches, grouped by file, passing any further arguments to `cargo mutants`"
+#MISE dir         = "rust"
+
+output=../.cache/mutants
+mkdir -p "$output"
+
+code=0
+cargo mutants \
+  --cargo-arg=--locked \
+  --exclude src/arrows.rs \
+  --exclude src/python.rs \
+  --exclude src/wasm.rs \
+  --output "$output" \
+  "$@" || code=$?
+
+((code == 2 || code == 3)) || exit "$code"
+
+sort -s -t: -k1,1 "$output/mutants.out/missed.txt" |
+  awk -F: '
+    $1 != file { file = $1; print "\n" file }
+    { sub(/^[^:]*:/, ""); print "  " $0 }
+  '
