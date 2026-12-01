@@ -6,9 +6,9 @@ carries, creating it where no release carries the version, refreshing its
 notes where a draft does, and failing where a published release does. The
 notes list the pull requests merged into `main` since the latest published
 release, grouped under the categories `.github/release.yml` declares, so
-they hold every such pull request whatever happens to commit IDs. The
-script writes the path it took to the job's outputs, which the gate's
-summary reads.
+they hold every such pull request whatever happens to commit IDs. The script
+writes the path it took to the job's outputs, which the gate's summary
+reads.
 
 The shebang runs this script in the environment `uv.lock` locks, which
 carries the `pyyaml` that reads the categories, and calls the `gh` that
@@ -63,7 +63,7 @@ class Release:
     """
 
     @classmethod
-    def create(cls, version: str, notes: str) -> Self:
+    def create(cls, version: str, *, notes: str) -> Self:
         """
         Creates a draft through `gh release create` carrying `notes`, titled
         with the bare version and recording `main` as the place its tag is
@@ -81,7 +81,7 @@ class Release:
             "main",
             "--title",
             version,
-            stdin=notes
+            stdin = notes
         )
         return cls(draft=True, target="main", url=url)
 
@@ -119,7 +119,7 @@ class Release:
 
         raise SystemExit(view.stderr)
 
-    def refresh(self, version: str, notes: str) -> Self:
+    def refresh(self, version: str, *, notes: str) -> Self:
         """
         Replaces the draft's notes with `notes`, leaving its title and
         target as they are.
@@ -166,9 +166,15 @@ class Outcome:
         """
         match Release.find(version):
             case None:
-                release, state = Release.create(version, release_notes()), State.CREATED
+                release, state = Release.create(
+                    version,
+                    notes = release_notes()
+                ), State.CREATED
             case Release(draft=True) as found:
-                release, state = found.refresh(version, release_notes()), State.REFRESHED
+                release, state = found.refresh(
+                    version,
+                    notes = release_notes()
+                ), State.REFRESHED
             case found: release, state = found, State.PUBLISHED
 
         return cls(release=release, state=state, version=version)
@@ -217,8 +223,8 @@ def gh(*arguments: str, stdin: str | None = None) -> str:
 def merged_pulls(since: str | None) -> list[dict]:
     """
     Reads every pull request merged into `main` after the instant `since`,
-    or every one merged where `since` is `None`, through the search
-    endpoint at 100 a page.
+    or every one merged where `since` is `None`, through the search endpoint
+    at 100 a page.
 
     Raises:
         SystemExit: After printing an error annotation, where the search
@@ -230,6 +236,9 @@ def merged_pulls(since: str | None) -> list[dict]:
         query += f" merged:>{since}"
 
     def page(number: int) -> dict:
+        """
+        Reads page `number` of the search.
+        """
         return from_json(
             gh(
                 "api",
@@ -281,7 +290,7 @@ def release_notes() -> str:
     if latest.returncode and "HTTP 404" not in latest.stderr:
         raise SystemExit(latest.stderr)
 
-    pulls = merged_pulls(latest.stdout.strip() if latest.returncode == 0 else None)
+    pulls    = merged_pulls(latest.stdout.strip() if latest.returncode == 0 else None)
     sections = []
 
     for category in safe_load(Path(".github/release.yml").read_text())["changelog"][

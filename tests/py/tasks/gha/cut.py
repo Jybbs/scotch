@@ -17,7 +17,7 @@ from pytest_subprocess.fake_process import FakeProcess
 from types import ModuleType
 
 
-def pull(title: str, login: str, number: int, *labels: str) -> dict:
+def pull(login: str, number: int, title: str, *labels: str) -> dict:
     """
     Builds the search result of a pull request with `title` by `login`,
     carrying `labels`.
@@ -31,7 +31,7 @@ def pull(title: str, login: str, number: int, *labels: str) -> dict:
 
 
 @fixture
-def searched(fp: FakeProcess, monkeypatch: MonkeyPatch, from_root: None) -> Callable:
+def searched(fp: FakeProcess, from_root: None, monkeypatch: MonkeyPatch) -> Callable:
     """
     Builds a registrar answering the read of the latest release with
     `published`, or a not-found error where it is `None`, and each page of
@@ -40,7 +40,7 @@ def searched(fp: FakeProcess, monkeypatch: MonkeyPatch, from_root: None) -> Call
     """
     monkeypatch.setenv("GH_REPO", "owner/repo")
 
-    def register(published: str | None, merged: str, *pages: list[dict], total: int):
+    def register(merged: str, published: str | None, *pages: list[dict], total: int):
         """
         Registers the latest release and the search pages.
         """
@@ -53,10 +53,10 @@ def searched(fp: FakeProcess, monkeypatch: MonkeyPatch, from_root: None) -> Call
         for number, items in enumerate(pages, 1):
             fp.register(
                 [
-                    "gh", "api", "search/issues", "--method", "GET",
-                    "--raw-field", f"q=repo:owner/repo is:pr is:merged base:main{merged}",
-                    "--raw-field", "per_page=100",
-                    "--raw-field", f"page={number}"
+                    "gh", "api", "search/issues", "--method", "GET", "--raw-field",
+                    f"q=repo:owner/repo is:pr is:merged base:main{merged}",
+                    "--raw-field", "per_page=100", "--raw-field",
+                    f"page={number}"
                 ],
                 stdout = dumps({"items": items, "total_count": total})
             )
@@ -86,15 +86,15 @@ def test_a_draft_is_created_with_the_notes_targeting_main(
     Asserts that the draft is created with the notes it is given, titled
     with the bare version and targeting `main`, at the address `gh` prints.
     """
-    assert task.Release.create("0.2.0", "Notes") == task.Release(
+    assert task.Release.create("0.2.0", notes="Notes") == task.Release(
         draft  = True,
         target = "main",
         url    = "https://example.test/untagged-1"
     )
     assert list(fp.calls) == [
         [
-            "gh", "release", "create", "0.2.0", "--draft",
-            "--notes-file", "-", "--target", "main", "--title", "0.2.0"
+            "gh", "release", "create", "0.2.0", "--draft", "--notes-file",
+            "-", "--target", "main", "--title", "0.2.0"
         ]
     ]
 
@@ -110,13 +110,32 @@ def test_a_draft_refreshed_takes_the_notes_it_is_given(
     """
     draft = task.Release(draft=True, target="4f1c2e9", url="https://example.test/old")
 
-    assert draft.refresh("0.2.0", "Fresh notes") == task.Release(
+    assert draft.refresh("0.2.0", notes="Fresh notes") == task.Release(
         draft  = True,
         target = "4f1c2e9",
         url    = "https://example.test/untagged-2"
     )
     assert list(fp.calls) == [["gh", "release", "edit", "0.2.0", "--notes-file", "-"]]
     assert refreshed == ["Fresh notes"]
+
+
+def test_a_latest_release_read_failing_for_another_reason_stops_the_notes(
+    fp   : FakeProcess,
+    task : ModuleType
+):
+    """
+    Asserts that reading the latest release failing for any reason but its
+    absence ends the run on the message, since notes built from every merged
+    pull request would list the work of earlier releases.
+    """
+    fp.register(
+        ["gh", "api", "repos/{owner}/{repo}/releases/latest", fp.any()],
+        returncode = 1,
+        stderr     = "HTTP 502: Bad Gateway"
+    )
+
+    with raises(SystemExit, match="HTTP 502"):
+        task.release_notes()
 
 
 def test_a_published_release_fails_the_run_naming_the_bump(
@@ -163,6 +182,25 @@ def test_a_read_failing_for_another_reason_stops_the_cut(
         task.Release.find("0.2.0")
 
 
+def test_a_search_past_the_cap_fails_with_an_annotation(
+    capsys   : CaptureFixture[str],
+    searched : Callable,
+    task     : ModuleType
+):
+    """
+    Asserts that a search reporting more results than the endpoint returns
+    ends the run nonzero on an error annotation rather than writing partial
+    notes.
+    """
+    searched("", None, [], total=1001)
+
+    with raises(SystemExit) as exited:
+        task.release_notes()
+
+    assert exited.value.code == 1
+    assert capsys.readouterr().out.startswith("::error::1001 pull requests")
+
+
 def test_a_version_a_draft_carries_refreshes_its_notes(
     fp        : FakeProcess,
     refreshed : list[str],
@@ -175,7 +213,7 @@ def test_a_version_a_draft_carries_refreshes_its_notes(
     and creates none.
     """
     viewed(draft=True, target="4f1c2e9", url="https://example.test/old")
-    searched(None, "", [pull("Fix", "ada", 1, "🐞 bug")], total=1)
+    searched("", None, [pull("ada", 1, "Fix", "🐞 bug")], total=1)
 
     assert task.Outcome.cut("0.2.0") == task.Outcome(
         release = task.Release(
@@ -201,7 +239,7 @@ def test_a_version_no_release_carries_gets_a_draft(
     as not found, creates the draft and reports it.
     """
     viewed(stderr="release not found\n")
-    searched(None, "", [], total=0)
+    searched("", None, [], total=0)
 
     assert task.Outcome.cut("0.2.0") == task.Outcome(
         release = task.Release(
@@ -219,18 +257,18 @@ def test_the_notes_group_the_pulls_merged_since_the_latest_release(
     task     : ModuleType
 ):
     """
-    Asserts that the search is bounded by the latest release's publication,
-    that each pull request files under the first category of
+    Asserts that the search is bounded by the latest release's
+    publication, that each pull request files under the first category of
     `.github/release.yml` whose label it carries, that unlabeled ones fall
-    under the `*` category, that a category with none is left out, and
-    that every page of results is read.
+    under the `*` category, that a category with none is left out, and that
+    every page of results is read.
     """
     searched(
-        "2026-11-01T12:00:00Z",
         " merged:>2026-11-01T12:00:00Z",
-        [pull("Both", "ada", 1, "🗜️ build", "🐞 bug"), pull("Plain", "bo", 2)],
-        [pull("Docs", "cy", 3, "📗 docs")],
-        total=101
+        "2026-11-01T12:00:00Z",
+        [pull("ada", 1, "Both", "🗜️ build", "🐞 bug"), pull("bo", 2, "Plain")],
+        [pull("cy", 3, "Docs", "📗 docs")],
+        total = 101
     )
 
     assert task.release_notes() == "\n\n".join(
@@ -240,27 +278,6 @@ def test_the_notes_group_the_pulls_merged_since_the_latest_release(
             "## Other\n- Plain by @bo in https://example.test/pull/2"
         ]
     )
-
-
-def test_a_search_past_the_cap_fails_with_an_annotation(
-    capsys   : CaptureFixture[str],
-    searched : Callable,
-    task     : ModuleType
-):
-    """
-    Asserts that a search reporting more results than the endpoint returns
-    ends the run nonzero on an error annotation rather than writing partial
-    notes.
-    """
-    searched(None, "", [], total=1001)
-    searched_total = capsys.readouterr()
-    assert searched_total.out == ""
-
-    with raises(SystemExit) as exited:
-        task.release_notes()
-
-    assert exited.value.code == 1
-    assert capsys.readouterr().out.startswith("::error::1001 pull requests")
 
 
 def test_the_outputs_name_the_path_the_address_and_the_version(
