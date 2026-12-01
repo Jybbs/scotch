@@ -16,4 +16,7 @@ cargo mutants \
 ((code == 0 || code == 2 || code == 3)) || exit "$code"
 
 sort -s -t: -k1,1 "$output/mutants.out/missed.txt" |
-  awk -F: '$1 != file { file = $1; print "\n" file } { sub(/^[^:]*:/, ""); print "  " $0 }'
+  awk -F: '
+    $1 != file { file = $1; print "\n" file }
+    { sub(/^[^:]*:/, ""); print "  " $0 }
+  '
