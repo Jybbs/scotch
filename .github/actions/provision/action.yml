@@ -8,7 +8,7 @@ inputs:
     description: The commit the job checks out, an empty value checking out the one the event names
   save:
     default: 'false'
-    description: Whether to write the tool cache back once the install finishes on a cache miss, and the compiler cache once the job ends, which only ♟️ Warm does
+    description: Whether to write the tool cache back once the install finishes on a cache miss, and the compiler cache once a `workflow_dispatch` run ends, which only ♟️ Warm does, whereas `jdx/mr-boxington-action` writes the compiler cache after any push to `main` whatever this input holds
   tools:
     description: The tools to install, a space-separated subset of the ones `.mise/config.toml` pins
     required: true
