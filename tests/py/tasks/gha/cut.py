@@ -45,11 +45,11 @@ def searched(fp: FakeProcess, from_root: None, monkeypatch: MonkeyPatch) -> Call
         published  : str | None,
         *pages     : list[dict],
         total      : int,
-        incomplete : bool = False
+        incomplete : int | None = None
     ):
         """
-        Registers the latest release and the search pages, each reading
-        `incomplete_results` as `incomplete`.
+        Registers the latest release and the search pages, the page numbered
+        `incomplete` reading `incomplete_results` true.
         """
         fp.register(
             [
@@ -72,7 +72,7 @@ def searched(fp: FakeProcess, from_root: None, monkeypatch: MonkeyPatch) -> Call
                 ],
                 stdout = dumps(
                     {
-                        "incomplete_results" : incomplete,
+                        "incomplete_results" : number == incomplete,
                         "items"              : items,
                         "total_count"        : total
                     }
@@ -136,6 +136,33 @@ def test_a_draft_refreshed_takes_the_notes_it_is_given(
     )
     assert list(fp.calls) == [["gh", "release", "edit", "0.2.0", "--notes-file", "-"]]
     assert refreshed == ["Fresh notes"]
+
+
+def test_a_later_page_marked_incomplete_fails_naming_that_page(
+    capsys   : CaptureFixture[str],
+    searched : Callable,
+    task     : ModuleType
+):
+    """
+    Asserts that a search whose second page alone reads `incomplete_results`
+    true ends the run nonzero on an error annotation naming that page.
+    """
+    searched(
+        "",
+        None,
+        [pull("ada", 1, "Fix")] * 100,
+        [pull("ada", 1, "Fix")],
+        incomplete = 2,
+        total      = 101
+    )
+
+    with raises(SystemExit) as exited:
+        task.release_notes()
+
+    assert exited.value.code == 1
+    assert capsys.readouterr().out.startswith(
+        "::error::Page 2 of the search `repo:owner/repo"
+    )
 
 
 def test_a_latest_release_read_failing_for_another_reason_stops_the_notes(
@@ -213,6 +240,27 @@ def test_a_search_at_the_cap_reads_every_page(searched: Callable, task: ModuleTy
     assert len(task.release_notes().splitlines()) == 1001
 
 
+def test_a_search_marked_incomplete_fails_with_an_annotation(
+    capsys   : CaptureFixture[str],
+    searched : Callable,
+    task     : ModuleType
+):
+    """
+    Asserts that a search whose page reads `incomplete_results` true ends
+    the run nonzero on an error annotation, though its items match its
+    total.
+    """
+    searched("", None, [pull("ada", 1, "Fix")], incomplete=1, total=1)
+
+    with raises(SystemExit) as exited:
+        task.release_notes()
+
+    assert exited.value.code == 1
+    assert capsys.readouterr().out.startswith(
+        "::error::Page 1 of the search `repo:owner/repo"
+    )
+
+
 def test_a_search_past_the_cap_fails_with_an_annotation(
     capsys   : CaptureFixture[str],
     searched : Callable,
@@ -232,34 +280,14 @@ def test_a_search_past_the_cap_fails_with_an_annotation(
     assert capsys.readouterr().out.startswith("::error::1001 pull requests")
 
 
-def test_a_search_marked_incomplete_fails_with_an_annotation(
-    capsys   : CaptureFixture[str],
-    searched : Callable,
-    task     : ModuleType
-):
-    """
-    Asserts that a search whose page reads `incomplete_results` true ends
-    the run nonzero on an error annotation, though its items match its
-    total.
-    """
-    searched("", None, [pull("ada", 1, "Fix")], total=1, incomplete=True)
-
-    with raises(SystemExit) as exited:
-        task.release_notes()
-
-    assert exited.value.code == 1
-    output = capsys.readouterr().out
-    assert output.startswith("::error::Page 1 of the search `repo:owner/repo")
-
-
 def test_a_search_returning_fewer_items_than_its_total_fails(
     capsys   : CaptureFixture[str],
     searched : Callable,
     task     : ModuleType
 ):
     """
-    Asserts that a search whose pages hold fewer items than the first
-    page's `total_count` ends the run nonzero on an error annotation.
+    Asserts that a search whose pages hold fewer items than the first page's
+    `total_count` ends the run nonzero on an error annotation.
     """
     searched("", None, [pull("ada", 1, "Fix")], total=2)
 

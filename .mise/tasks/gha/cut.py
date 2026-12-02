@@ -228,9 +228,9 @@ def merged_pulls(since: str | None) -> list[dict]:
 
     Raises:
         SystemExit: After printing an error annotation, where the search
-                    finds more results than the endpoint returns, where any
-                    page reads `incomplete_results` true, or where the items
-                    returned number fewer than the first page's
+                    finds more results than the endpoint returns, where
+                    any page reads `incomplete_results` true, or where
+                    the items returned number fewer than the first page's
                     `total_count`, since notes built from them would leave
                     pull requests out.
     """
