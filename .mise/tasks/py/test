@@ -1,5 +1,10 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "test"
 #MISE description = "Run the test suite, passing any further arguments to pytest"
+#MISE sources     = [
+#MISE   "**",
+#MISE   "!.claude/**",
+#MISE   "!@gitignore"
+#MISE ]
 
 pytest "$@"

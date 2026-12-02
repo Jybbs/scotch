@@ -3,6 +3,19 @@
 #MISE depends     = ["site:install"]
 #MISE description = "Draw the README's preview of the Viewer and its Where to Start cards from the site's own drawings into `docs/assets/readme`"
 #MISE dir         = "docs"
+#MISE outputs     = { auto = true }
+#MISE sources     = [
+#MISE   "../.mise/config.toml",
+#MISE   "../pyproject.toml",
+#MISE   "../src/scotch/sources/sources.toml",
+#MISE   ".vitepress/**",
+#MISE   "assets/**",
+#MISE   "bun.lock",
+#MISE   "package.json",
+#MISE   "!.vitepress/.temp/**",
+#MISE   "!.vitepress/dist/**",
+#MISE   "!assets/readme/**"
+#MISE ]
 
 node --input-type=module --eval "
 import { writeReadme } from './.vitepress/lib/readme/write.ts'
