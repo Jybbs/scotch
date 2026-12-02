@@ -1606,11 +1606,12 @@ class Workflow(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=
             }
         )
 
-    def saves(self, keys: Iterable[str]) -> bool:
+    def saves(self, keys: Iterable[str], uses: str) -> bool:
         """
         Reads whether a step of the workflow runs `actions/cache/save` under
         one of `keys`, a `steps.<id>.outputs` expression in the step's key
-        reading as `steps.*.outputs`.
+        reading as `steps.*.outputs` where `<id>` names a step of the same
+        job calling `uses`.
         """
         keys = set(keys)
 
@@ -1620,7 +1621,7 @@ class Workflow(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=
                 r"steps\.([\w-]+)\.outputs",
                 lambda match: (
                     "steps.*.outputs"
-                    if match[1] in {each.id for each in job.steps if each.uses}
+                    if match[1] in {each.id for each in job.steps if each.uses == uses}
                     else match[0]
                 ),
                 str(step.inputs.get("key", ""))

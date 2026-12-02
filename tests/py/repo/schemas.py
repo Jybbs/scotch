@@ -783,6 +783,7 @@ def test_an_action_reads_the_key_its_package_cache_restores_under(sample: Sample
     """
     root   = sample.root / ".github"
     action = Action.read(root / "actions" / "provision" / "action.yml")
+    uses   = "$/.github/actions/provision"
     warm   = Workflow.read(root / "workflows" / "warm.yml")
 
     assert action.package.id == "packages"
@@ -790,9 +791,12 @@ def test_an_action_reads_the_key_its_package_cache_restores_under(sample: Sample
     assert action.package_keys == {
         "${{ steps.*.outputs.packages-key }}", "bun-${{ hashFiles('docs/bun.lock') }}"
     }
-    assert warm.saves(action.package_keys)
-    assert not Workflow.read(root / "workflows" / "ci.yml").saves(action.package_keys)
-    assert not warm.saves(())
+    assert warm.saves(action.package_keys, uses)
+    assert not (
+        Workflow.read(root / "workflows" / "ci.yml")
+                .saves(action.package_keys, uses)
+    )
+    assert not warm.saves((), uses)
     assert not action.model_copy(update={"steps": ()}).hashed
     assert not action.model_copy(update={"steps": ()}).package_keys
 

@@ -512,7 +512,7 @@ class KitCheck(Check):
             action = self.checkout.action(uses)
 
             if action.package and not any(
-                workflow.saves(action.package_keys)
+                workflow.saves(action.package_keys, uses)
                 for workflow in self.checkout.workflows
             ):
                 key = action.package.inputs["key"]
@@ -1413,7 +1413,10 @@ class WarmCheck(Check):
                 *(
                     root / name
                     for action in self.checkout.actions
-                    if workflow.saves(action.package_keys)
+                    if workflow.saves(
+                        action.package_keys,
+                        f"$/{action.path.parent.relative_to(root).as_posix()}"
+                    )
                     for name in action.hashed
                 )
             }
