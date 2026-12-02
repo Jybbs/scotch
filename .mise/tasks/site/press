@@ -8,6 +8,8 @@
 #MISE   "!.vitepress/dist/**"
 #MISE ]
 #MISE sources     = [
+#MISE   "{{exec(command='git rev-parse --git-path HEAD')}}",
+#MISE   "{{exec(command='git rev-parse --git-path $(git symbolic-ref -q HEAD || echo HEAD)')}}",
 #MISE   "../.mise/config.toml",
 #MISE   "../pyproject.toml",
 #MISE   "../src/scotch/sources/sources.toml",

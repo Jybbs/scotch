@@ -40,7 +40,7 @@ const isolated = [
   'tests/site/theme/components/reference/palette.test.ts',
   'tests/site/theme/components/reference/roles.test.ts',
   'tests/site/theme/components/reference/series.test.ts',
-  // Its playback steps time out in a shared worker, which carries state from an earlier file
+  // Its playback steps time out in a shared worker, which carries the motion choice in session storage and the root's `data-motion` that an earlier file's toggle leaves set
   'tests/site/theme/components/data/sieve.test.ts',
   // Each file mocks a module the same way
   'tests/site/lib/readme/reel.test.ts',
