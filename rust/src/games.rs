@@ -774,4 +774,273 @@ mod tests {
         assert_eq!(game.errors, ["unsupported variant: Bughouse"]);
         assert_eq!(game.keys, Vec::<u64>::new());
     }
+
+    mod generated {
+        use proptest::{collection::vec, option::weighted, prelude::*, sample::Index};
+        use shakmaty::{
+            CastlingMode, Chess, EnPassantMode, Move, Position,
+            fen::Fen, san::{San, SanPlus}, uci::UciMove, zobrist::Zobrist64,
+        };
+
+        use super::read;
+
+        const ENDINGS: [&str; 3] = ["\n", "\r", "\r\n"];
+        const SPACES: [&str; 6] = [" ", "  ", "\t", "\n", "\r", "\r\n"];
+        const GLYPHS: [&str; 9] = ["!", "!!", "!?", "?", "?!", "??", "$1", "$14", "$255"];
+        const RESULTS: [&str; 4] = ["*", "1-0", "0-1", "1/2-1/2"];
+        const NULLS: [&str; 3] = ["--", "Z0", "0000"];
+        const SKIPPED: [&str; 6] = ["hello", "Qh9", "e9", "world", "Z", "!!!"];
+        const SHAPED: [&str; 5] = ["Kd5", "Qxh7", "e4e5", "O-O-O", "Nf6"];
+        const ROSTER: [(&str, &str); 7] = [
+            ("Event", "?"), ("Site", "?"), ("Date", "????.??.??"), ("Round", "?"),
+            ("White", "?"), ("Black", "?"), ("Result", "*"),
+        ];
+        const OTHERS: [&str; 2] = ["Annotator", "Opening"];
+
+        #[derive(Clone, Debug)]
+        struct Step {
+            pick: Index,
+            null: bool,
+            uci: bool,
+            number: Option<(bool, Index)>,
+            glyph: Option<Index>,
+            variation: Option<Index>,
+            comment: Option<String>,
+            rest: Option<String>,
+            stray: Option<Index>,
+            space: Index,
+        }
+
+        fn step() -> impl Strategy<Value = Step> {
+            (
+                (any::<Index>(), weighted(0.1, Just(())), any::<bool>()),
+                weighted(0.5, (any::<bool>(), any::<Index>())),
+                weighted(0.2, any::<Index>()),
+                weighted(1.0 / 6.0, any::<Index>()),
+                weighted(1.0 / 6.0, "[^{}]{0,20}"),
+                weighted(0.1, "[^\r\n(){}]{0,20}"),
+                weighted(0.1, any::<Index>()),
+                any::<Index>(),
+            )
+                .prop_map(|((pick, null, uci), number, glyph, variation, comment, rest, stray, space)| {
+                    Step { pick, null: null.is_some(), uci, number, glyph, variation, comment, rest, stray, space }
+                })
+        }
+
+        fn tags() -> impl Strategy<Value = Vec<(String, String)>> {
+            let names: Vec<&str> = ROSTER.iter().map(|(name, _)| *name).chain(OTHERS).collect();
+
+            proptest::sample::subsequence(names, 1..=9)
+                .prop_shuffle()
+                .prop_flat_map(|names| {
+                    let count = names.len();
+                    (Just(names), vec("[^\r\n\"\\\\]{0,12}", count))
+                })
+                .prop_map(|(names, values)| names.into_iter().map(str::to_owned).zip(values).collect())
+        }
+
+        struct Expected {
+            moves: Vec<String>,
+            keys: Vec<u64>,
+            errors: Vec<String>,
+            outcome: String,
+        }
+
+        fn key(pos: &Chess) -> u64 {
+            pos.zobrist_hash::<Zobrist64>(EnPassantMode::Legal).0
+        }
+
+        fn fen(pos: &Chess, halfmoves: u64, fullmoves: u64) -> String {
+            let setup = Fen::from_position(pos, EnPassantMode::Legal).to_string();
+            let fields: Vec<&str> = setup.split(' ').take(4).collect();
+            format!("{} {halfmoves} {fullmoves}", fields.join(" "))
+        }
+
+        fn legal(pos: &Chess, word: &str) -> bool {
+            word.parse::<San>().is_ok_and(|san| {
+                let captured = match san {
+                    San::Normal { role, file, rank, capture, to, promotion } => {
+                        San::Normal { role, file, rank, capture: !capture, to, promotion }
+                    }
+                    other => other,
+                };
+                san.to_move(pos).is_ok() || captured.to_move(pos).is_ok()
+            })
+                || word.parse::<UciMove>().is_ok_and(|uci| uci.to_move(pos).is_ok())
+        }
+
+        fn written(
+            tags: &[(String, String)],
+            steps: &[Step],
+            result: &Index,
+            endings: &[Index],
+        ) -> (String, Expected) {
+            let ending = |at: usize| ENDINGS[endings[at % endings.len()].index(ENDINGS.len())];
+            let mut pos = Chess::default();
+            let (mut halfmoves, mut fullmoves) = (0_u64, 1_u64);
+            let mut words: Vec<(String, usize)> = Vec::new();
+            let mut moves = Vec::new();
+            let mut keys = vec![key(&pos)];
+            let mut errors = Vec::new();
+            let mut stopped = false;
+
+            for step in steps {
+                let legal_moves = pos.legal_moves();
+                let null = step.null && !pos.is_check();
+
+                if legal_moves.is_empty() && !null {
+                    break;
+                }
+
+                let space = step.space.index(SPACES.len());
+                let (mut word, played, alternatives): (String, Option<Move>, Vec<Move>) = if null {
+                    (NULLS[step.pick.index(NULLS.len())].to_owned(), None, legal_moves.to_vec())
+                } else {
+                    let m = *step.pick.get(&legal_moves);
+                    let word = if step.uci {
+                        m.to_uci(CastlingMode::Standard).to_string()
+                    } else {
+                        SanPlus::from_move(pos.clone(), m).to_string()
+                    };
+                    (word, Some(m), legal_moves.iter().copied().filter(|other| *other != m).collect())
+                };
+
+                if let Some((white, gap)) = &step.number {
+                    let dots = if *white { "." } else { "..." };
+                    word = format!("{fullmoves}{dots}{}{word}", SPACES[gap.index(SPACES.len())]);
+                }
+                if let Some(glyph) = &step.glyph {
+                    word.push_str(GLYPHS[glyph.index(GLYPHS.len())]);
+                }
+                words.push((word, space));
+
+                if let (Some(pick), false) = (&step.variation, alternatives.is_empty()) {
+                    let other = *pick.get(&alternatives);
+                    words.push((format!("({})", SanPlus::from_move(pos.clone(), other)), space));
+                }
+
+                let black = pos.turn().is_black();
+                let uci = match played {
+                    Some(m) => {
+                        halfmoves = if m.is_zeroing() { 0 } else { halfmoves + 1 };
+                        pos.play_unchecked(m);
+                        m.to_uci(CastlingMode::Standard).to_string()
+                    }
+                    None => {
+                        halfmoves += 1;
+                        pos = pos.swap_turn().expect("a side not in check passes");
+                        "0000".to_owned()
+                    }
+                };
+                if black {
+                    fullmoves += 1;
+                }
+                if !stopped {
+                    moves.push(uci);
+                    keys.push(key(&pos));
+                }
+
+                if let Some(comment) = &step.comment {
+                    words.push((format!("{{{comment}}}"), space));
+                }
+                if let Some(rest) = &step.rest {
+                    words.push((format!("; {rest}"), space));
+                }
+                if let Some(pick) = &step.stray {
+                    let shaped: Vec<&str> = SHAPED.iter().copied().filter(|w| !legal(&pos, w)).collect();
+                    let pool: Vec<&str> = SKIPPED
+                        .iter()
+                        .copied()
+                        .filter(|w| !legal(&pos, w))
+                        .chain(shaped.iter().copied())
+                        .collect();
+                    let stray = *pick.get(&pool);
+
+                    if shaped.contains(&stray) && !stopped {
+                        let at = fen(&pos, halfmoves, fullmoves);
+                        let ambiguous = stray.parse::<San>().is_ok_and(|san| {
+                            matches!(san.to_move(&pos), Err(shakmaty::san::SanError::AmbiguousSan))
+                        });
+                        errors.push(if stray == "e4e5" {
+                            format!("no matching legal move for e4e5 (e4 -> e5) in {at}")
+                        } else if ambiguous {
+                            format!("ambiguous san: '{stray}' in {at}")
+                        } else {
+                            format!("illegal san: '{stray}' in {at}")
+                        });
+                        stopped = true;
+                    }
+                    words.push((stray.to_owned(), space));
+                }
+            }
+
+            let result = RESULTS[result.index(RESULTS.len())];
+            words.push((result.to_owned(), 0));
+
+            let head: String = tags
+                .iter()
+                .enumerate()
+                .map(|(at, (name, value))| format!("[{name} \"{value}\"]{}", ending(at)))
+                .collect();
+            let body: String = words
+                .iter()
+                .enumerate()
+                .map(|(at, (word, space))| {
+                    let after = if word.starts_with(';') { ending(at + 1) } else { SPACES[*space] };
+                    format!("{word}{after}")
+                })
+                .collect();
+            let tagged = tags.iter().find(|(name, _)| name == "Result").map(|(_, value)| value.as_str());
+            let outcome = match tagged {
+                Some(value) if value != "*" => value.to_owned(),
+                _ if stopped => "*".to_owned(),
+                _ => result.to_owned(),
+            };
+
+            (
+                format!("{head}{}{body}{}", ending(0), ending(1)),
+                Expected { moves, keys, errors, outcome },
+            )
+        }
+
+        proptest! {
+            #![proptest_config(ProptestConfig {
+                cases: 256,
+                failure_persistence: None,
+                ..ProptestConfig::default()
+            })]
+
+            #[test]
+            fn a_generated_game_reads_back_its_tags_moves_keys_and_errors(
+                tags in tags(),
+                steps in vec(step(), 0..=40),
+                result in any::<Index>(),
+                endings in vec(any::<Index>(), 1..=4),
+            ) {
+                let (text, expected) = written(&tags, &steps, &result, &endings);
+                let games = read(&text);
+
+                prop_assert_eq!(games.len(), 1, "{:?}", text);
+                let game = &games[0];
+                let roster = ROSTER.iter().map(|(name, placeholder)| {
+                    let value = if *name == "Result" {
+                        expected.outcome.clone()
+                    } else {
+                        tags.iter()
+                            .find(|(tag, _)| tag == name)
+                            .map_or(*placeholder, |(_, value)| value.as_str())
+                            .to_owned()
+                    };
+                    ((*name).to_owned(), value)
+                });
+                let others = tags.iter().filter(|(name, _)| OTHERS.contains(&name.as_str())).cloned();
+                let wanted: Vec<(String, String)> = roster.chain(others).collect();
+
+                prop_assert_eq!(&game.tags, &wanted, "{:?}", text);
+                prop_assert_eq!(&game.moves, &expected.moves, "{:?}", text);
+                prop_assert_eq!(&game.keys, &expected.keys, "{:?}", text);
+                prop_assert_eq!(&game.errors, &expected.errors, "{:?}", text);
+            }
+        }
+    }
 }
