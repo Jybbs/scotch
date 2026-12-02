@@ -1,5 +1,10 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE description = "Report every place the repository's configuration drifts from itself, as annotations under GitHub Actions"
+#MISE sources     = [
+#MISE   "**",
+#MISE   "!.claude/**",
+#MISE   "!@gitignore"
+#MISE ]
 
 format=text
 [[ -z "${GITHUB_ACTIONS:-}" ]] || format=github

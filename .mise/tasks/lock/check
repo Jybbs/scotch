@@ -1,6 +1,16 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lockfile"
 #MISE description = "Verify every lockfile is in sync with its manifest"
+#MISE sources     = [
+#MISE   ".mise/**",
+#MISE   "docs/bun.lock",
+#MISE   "docs/bunfig.toml",
+#MISE   "docs/package.json",
+#MISE   "pyproject.toml",
+#MISE   "rust/Cargo.lock",
+#MISE   "rust/Cargo.toml",
+#MISE   "uv.lock"
+#MISE ]
 
 source "$MISE_PROJECT_ROOT/.mise/lib/scripts.bash"
 

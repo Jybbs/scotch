@@ -3,6 +3,15 @@
 #MISE depends     = ["rs:wasm", "site:install"]
 #MISE description = "Type-check the site's TypeScript, failing on a single-file component `tsc` cannot read, and passing any further arguments to `tsc`"
 #MISE dir         = "docs"
+#MISE sources     = [
+#MISE   "../.mise/config.toml",
+#MISE   "../tests/site/**",
+#MISE   ".vitepress/**",
+#MISE   "bun.lock",
+#MISE   "package.json",
+#MISE   "!.vitepress/.temp/**",
+#MISE   "!.vitepress/dist/**"
+#MISE ]
 
 component=$(find .vitepress ../tests/site -name '*.vue' -print -quit)
 if [[ -n "$component" ]]; then
