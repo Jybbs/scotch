@@ -9,7 +9,7 @@ jobs:
       - name: Install the tools
         uses: $/.github/actions/provision
         with:
-          shared-key: ${{ matrix.shared-key }}
+          cache: ${{ matrix.cache }}
           tools: ${{ matrix.tools }}
       - name: Run the task
         run: mise run ${{ matrix.task }}
@@ -20,7 +20,7 @@ jobs:
             task: lock:check
             tools: python uv
           - name: Coverage
-            shared-key: scotch-python
+            cache: 'true'
             task: py:coverage
             tools: python uv
   scoresheet:
