@@ -53,3 +53,7 @@
     overflow-x : auto;
   }
 }
+
+.vp-doc math.tml-display {
+  overflow-x : auto;
+}
