@@ -21,16 +21,19 @@ const isolated = [
   // Each file mocks a module the same way
   'tests/site/lib/readme/reel.test.ts',
   'tests/site/lib/viewer/matcher.test.ts',
+  'tests/site/theme/components/colophon.test.ts',
   'tests/site/theme/components/figure.test.ts',
   'tests/site/theme/components/viewer/controls.test.ts',
-  'tests/site/theme/index.test.ts',
-  'tests/site/theme/layout.test.ts',
-  // Each file calls `enableAutoUnmount`, directly or through `clearAfterEach`, which `@vue/test-utils` allows once per module registry, so a shared worker fails the second file to call it
-  'tests/site/theme/components/colophon.test.ts',
-  'tests/site/theme/components/notes.test.ts',
   'tests/site/theme/components/viewer/tool/address.test.ts',
   'tests/site/theme/components/viewer/tool/focus.test.ts',
-  'tests/site/theme/components/viewer/tool/rendered.test.ts'
+  'tests/site/theme/components/viewer/tool/rendered.test.ts',
+  'tests/site/theme/index.test.ts',
+  'tests/site/theme/layout.test.ts',
+  // Each file imports a module again under a mock, which stays loaded against the mock for the next file once the case unmocks it
+  'tests/site/lib/cards/draw.test.ts',
+  'tests/site/lib/methods/passes.test.ts',
+  'tests/site/lib/methods/stepping.test.ts',
+  'tests/site/lib/motion/control.test.ts'
 ]
 
 export default defineConfig({
