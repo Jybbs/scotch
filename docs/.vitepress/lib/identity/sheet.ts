@@ -19,23 +19,31 @@ export const SHEET = 'virtual:scotch-identity.css'
 
 /**
  * Writes the families a face falls back through, led by the family its
- * Fontsource package declares, which names a variable face with ` Variable`
- * behind the family's own name, as a canvas's `font` and a stylesheet both read
- * them.
+ * Fontsource package declares and the metric-matched fallback written for it,
+ * as a canvas's `font` and a stylesheet both read them.
  */
 export function familyOf({ family, stack }: { family: string, stack: string }): string {
-  return `"${family} Variable", ${stack}`
+  return `"${family} Variable", "${fallbackName(family)}", ${stack}`
 }
 
 /**
- * Serves the identity's stylesheet, its roles', and the motion's as one module
- * the theme imports, so no stylesheet restates a hex, a family name, a
- * duration, or a curve.
+ * Names the metric-matched fallback written for a face's variable family.
  */
-export function identityPlugin(): Plugin {
+export function fallbackName(family: string): string {
+  return `${family} Variable fallback`
+}
+
+/**
+ * Serves the identity's stylesheet, its roles', its faces' fallbacks', and the
+ * motion's as one module the theme imports, so no stylesheet restates a hex, a
+ * family name, a duration, or a curve.
+ */
+export function identityPlugin(fallbacks: () => Promise<string> = () => Promise.resolve('')): Plugin {
   const resolved = `\0${SHEET}`
   return {
-    load      : id => id === resolved ? identitySheet() + rolesSheet() + motionSheet() : undefined,
+    load      : async id => id === resolved
+      ? await fallbacks() + identitySheet() + rolesSheet() + motionSheet()
+      : undefined,
     name      : 'scotch-identity',
     resolveId : id => id === SHEET ? resolved : undefined
   }
