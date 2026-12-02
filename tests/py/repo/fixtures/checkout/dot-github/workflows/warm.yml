@@ -17,18 +17,34 @@ jobs:
     needs: kit
     runs-on: ubuntu-26.04
     steps:
-      - name: Install the tools and restore the Cargo cache
+      - name: Install the tools and restore the compiler cache
         uses: $/.github/actions/provision
         with:
+          cache: 'true'
           save: 'true'
-          shared-key: scotch-python
           tools: python uv
+  packages:
+    needs: kit
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Install the tools and restore the package cache
+        id: provision
+        uses: $/.github/actions/provision
+        with:
+          packages: 'true'
+          tools: python uv
+      - name: Save the package cache
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: ${{ steps.provision.outputs.packages-key }}
+          path: .cache/bun
   scoresheet:
     if: ${{ always() }}
     name: 🖋️ Scoresheet
     needs:
       - cargo
       - kit
+      - packages
     runs-on: ubuntu-26.04
     steps:
       - name: Write the summary
@@ -41,5 +57,6 @@ on:
       - .github/workflows/warm.yml
       - .mise/config.toml
       - .mise/mise.lock
+      - docs/bun.lock
       - rust/Cargo.lock
       - rust/Cargo.toml

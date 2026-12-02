@@ -8,6 +8,12 @@ import { VIEWER } from '../../../docs/.vitepress/lib/viewer/page.ts'
 import { Figure } from '../../../docs/.vitepress/theme/components/figure.ts'
 import theme      from '../../../docs/.vitepress/theme/index.ts'
 
+const sheets = vi.hoisted(() => [] as string[])
+
+vi.mock('temml/dist/Temml-Local.css', () => {
+  sheets.push('temml')
+  return {}
+})
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: 'DefaultLayout' } }))
 vi.mock('../../../docs/.vitepress/theme/layout.ts', () => ({ Layout: 'ScotchLayout' }))
 vi.mock('../../../docs/.vitepress/theme/components/figure.ts', () => ({ Figure: {} }))
@@ -18,6 +24,10 @@ vi.mock('../../../docs/.vitepress/theme/components/viewer/tool.ts', () => ({
 describe('the theme', () => {
   it('extends the default theme without its bundled faces', async () => {
     expect(theme.extends).toBe((await import('vitepress/theme-without-fonts')).default)
+  })
+
+  it("loads Temml's local sheet from the site's own build", () => {
+    expect(sheets).toEqual(['temml'])
   })
 
   it("lays every page out through the site's own layout", () => {

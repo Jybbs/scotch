@@ -86,6 +86,25 @@ def legally(board: Board) -> int:
     return zobrist_hash(board)
 
 
+def mainlines(text: str) -> list[list]:
+    """
+    Reads `text` through python-chess's reader under `Mainline`, each game
+    as its tags, its moves in UCI, its keys, and its errors, in the form the
+    crate's `read` returns them.
+    """
+    handle = StringIO(text, newline=None)
+
+    return [
+        [
+            list(game.headers.items()),
+            [move.uci() for move in game.mainline_moves()],
+            hashed(game),
+            list(map(str, game.errors))
+        ]
+        for game in iter(partial(read_game, handle, Visitor=Mainline), None)
+    ]
+
+
 def test_a_known_game_reads_and_keys_as_python_chess_reads_and_keys_it(replayed: Game):
     """
     Asserts that each known game python-chess exports reads back through
@@ -257,6 +276,16 @@ def test_keys_reads_a_key_for_each_position_it_can_reach(
         ),
         param("1. e2e4 e7-e5 2. Ng1f3 *\n", id="long-algebraic"),
         param("1. e4 d5 2. d5 *\n", id="pawn-push-naming-a-capture"),
+        param("1. e4 d5 2. exd5 Qd5 *\n", id="capture-written-without-its-x"),
+        param("1. Nxf3 *\n", id="move-written-with-an-x-it-does-not-need"),
+        param(
+            "1. e4 Qh5 ; )\n e5 *\n",
+            id = "close-in-a-rest-of-line-comment-past-an-illegal-move-stays-skipped"
+        ),
+        param(
+            "1. e4 (1. d4 ; {\n d5) e5 *\n",
+            id = "brace-in-a-rest-of-line-comment-inside-a-variation-opens-no-comment"
+        ),
         param(
             '[FEN "8/P7/8/8/8/8/8/k6K w - - 0 1"]\n\n1. a7a8 *\n',
             id = "missing-promotion-piece"
@@ -335,17 +364,7 @@ def test_each_quirk_of_the_reader_reads_as_python_chess_reads_it(text: str):
     blank line, and every spelling of a move python-chess accepts split and
     read alike.
     """
-    handle = StringIO(text, newline=None)
-
-    assert list(map(list, read(text))) == [
-        [
-            list(game.headers.items()),
-            [move.uci() for move in game.mainline_moves()],
-            hashed(game),
-            list(map(str, game.errors))
-        ]
-        for game in iter(partial(read_game, handle, Visitor=Mainline), None)
-    ]
+    assert list(map(list, read(text))) == mainlines(text)
 
 
 @mark.parametrize(

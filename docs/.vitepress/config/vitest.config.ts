@@ -1,5 +1,6 @@
 import path from 'node:path'
 
+import { playwright }                    from '@vitest/browser-playwright'
 import { configDefaults, defineConfig } from 'vitest/config'
 
 import { identityPlugin }     from '../lib/identity/sheet.ts'
@@ -9,13 +10,20 @@ import { cacheDir, repoRoot } from '../lib/site/paths.ts'
 const { gate } = projectFacts(import.meta.url)
 const root     = repoRoot(import.meta.url)
 
+/** Files that draw on a canvas, which run in Chromium so each reads what the browser's canvas holds. */
+const canvas = [
+  'tests/site/lib/front/layer.test.ts',
+  'tests/site/lib/front/sprites.test.ts',
+  'tests/site/lib/viewer/track.test.ts',
+  'tests/site/theme/components/viewer/track.test.ts'
+]
+
 /** Files that keep their own environment, each group beside the state a shared worker would carry between it and another file. */
 const isolated = [
   // A renderer built with VitePress's markdown plugins keeps its rules and caches between files
   'tests/site/lib/markdown/**/*.test.ts',
   // Each file mocks a module, which never reaches a module an earlier file in the worker already imported with the real one
   'tests/site/lib/front/drive.test.ts',
-  'tests/site/lib/front/layer.test.ts',
   'tests/site/theme/components/data/crowding.test.ts',
   'tests/site/theme/components/data/dated.test.ts',
   'tests/site/theme/components/data/decades.test.ts',
@@ -82,8 +90,22 @@ export default defineConfig({
     fsModuleCachePath   : cacheDir(import.meta.url, 'vitest/modules'),
     pool                : 'threads',
     projects            : [
-      { extends: true, test: { include: ['tests/site/**/*.test.ts'], exclude: isolated, isolate: false, name: 'shared' } },
-      { extends: true, test: { include: isolated, isolate: true, name: 'isolated' } }
+      { extends: true, test: { include: ['tests/site/**/*.test.ts'], exclude: [...isolated, ...canvas], isolate: false, name: 'shared' } },
+      { extends: true, test: { include: isolated, exclude: canvas, isolate: true, name: 'isolated' } },
+      {
+        extends : true,
+        test    : {
+          browser : {
+            enabled            : true,
+            headless           : true,
+            instances          : [{ browser: 'chromium' }],
+            provider           : playwright({ launchOptions: { args: ['--mute-audio'] } }),
+            screenshotFailures : false
+          },
+          include : canvas,
+          name    : 'canvas'
+        }
+      }
     ],
     resolveSnapshotPath : (testPath, extension) => testPath + extension,
     restoreMocks        : true,

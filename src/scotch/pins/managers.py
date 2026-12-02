@@ -83,17 +83,23 @@ class ActionPins(Pins):
         """
         steps = [(path, step) for path, step in self.tree.checkout.steps if step.pin]
 
+        releases: dict[str, tuple[dict[str, str], str]] = {}
+
         for action in sorted({step.action for _, step in steps}):
             repository = "/".join(action.split("/")[:2])
-            latest     = Published.model_validate_json(
-                self.tree.read(
-                    "gh",
-                    "api",
-                    f"repos/{repository}/releases/latest"
-                ).stdout
-            )
-            tags   = self.tags(repository)
-            newest = tags[latest.tag]
+
+            if repository not in releases:
+                latest = Published.model_validate_json(
+                    self.tree.read(
+                        "gh",
+                        "api",
+                        f"repos/{repository}/releases/latest"
+                    ).stdout
+                )
+                tags                 = self.tags(repository)
+                releases[repository] = (tags, tags[latest.tag])
+
+            tags, newest = releases[repository]
 
             for path, pin in sorted(
                 {(path, step.pin) for path, step in steps if step.action == action}

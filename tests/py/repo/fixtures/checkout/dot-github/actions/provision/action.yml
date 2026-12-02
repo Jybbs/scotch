@@ -1,15 +1,22 @@
 description: Installs the tools a job runs
 inputs:
+  cache:
+    default: 'false'
+    description: Whether to restore the compiler cache
+  packages:
+    default: 'false'
+    description: Whether to restore the site's package cache
   save:
     default: 'false'
     description: Whether to write the tool cache back
-  shared-key:
-    default: ''
-    description: The Cargo cache to restore
   tools:
     description: The tools to install
     required: true
 name: Provision
+outputs:
+  packages-key:
+    description: The key the package cache restored under
+    value: ${{ steps.packages.outputs.cache-primary-key }}
 runs:
   steps:
     - name: Install the tools
@@ -17,4 +24,16 @@ runs:
       with:
         cache_save: ${{ inputs.save }}
         install_args: ${{ inputs.tools }}
+    - name: Restore the compiler cache
+      if: ${{ inputs.cache == 'true' }}
+      uses: jdx/mr-boxington-action@b3ef673bd77c5426927fe8836c6185cdae04c2dd
+      with:
+        save-on-workflow-dispatch: ${{ inputs.save }}
+    - name: Restore the site's package cache
+      id: packages
+      if: ${{ inputs.packages == 'true' }}
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        key: bun-${{ hashFiles('docs/bun.lock') }}
+        path: .cache/bun
   using: composite
