@@ -280,7 +280,7 @@ def test_keys_reads_a_key_for_each_position_it_can_reach(
         param("1. Nxf3 *\n", id="move-written-with-an-x-it-does-not-need"),
         param(
             "1. e4 Qh5 ; )\n e5 *\n",
-            id = "stray-close-in-a-rest-of-line-comment-resumes-the-mainline"
+            id = "close-in-a-rest-of-line-comment-past-an-illegal-move-stays-skipped"
         ),
         param(
             '[FEN "8/P7/8/8/8/8/8/k6K w - - 0 1"]\n\n1. a7a8 *\n',

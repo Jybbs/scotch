@@ -828,7 +828,7 @@ mod tests {
                 weighted(0.2, any::<Index>()),
                 weighted(1.0 / 6.0, any::<Index>()),
                 weighted(1.0 / 6.0, "[^{}]{0,20}"),
-                weighted(0.1, "[^\r\n(){}]{0,20}"),
+                weighted(0.1, "([(){}]|[^\r\n]){0,20}"),
                 weighted(0.1, any::<Index>()),
                 any::<Index>(),
             )
@@ -857,7 +857,7 @@ mod tests {
                 .prop_shuffle()
                 .prop_flat_map(|names| {
                     let count = names.len();
-                    (Just(names), vec("[^\r\n\"\\\\]{0,12}", count))
+                    (Just(names), vec("([\"\\\\]|[^\r\n]){0,12}", count))
                 })
                 .prop_map(|(names, values)| {
                     names.into_iter().map(str::to_owned).zip(values).collect()
