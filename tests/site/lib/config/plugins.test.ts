@@ -20,7 +20,7 @@ describe('fallbackSheet', () => {
   it('writes one fallback per face and style, sized over its Latin file', async () => {
     const written = await fallbackSheet(import.meta.url)
     const rules   = [...written.matchAll(/@font-face\s*\{([^}]*)\}/gu)]
-      .map(([, block = '']) => block.replace(/\s+/gu, ' ').trim())
+      .map(([, block = '']) => block.replaceAll(/\s+/gu, ' ').trim())
     expect(rules).toMatchInlineSnapshot(`
       [
         "font-family: "Petrona Variable fallback"; src: local("Georgia"), local("Georgia Regular"), local("Georgia-Regular"); size-adjust: 97.3529%; ascent-override: 88.133%; descent-override: 27.7341%; line-gap-override: 0%; font-style: normal; font-weight: 100 900;",
