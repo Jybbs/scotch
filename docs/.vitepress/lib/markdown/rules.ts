@@ -18,7 +18,7 @@ const ruled = new WeakSet<MarkdownRenderer>()
  * marks, the widgets each page places, the front page's entries, which hold the
  * widgets placed after their headings, the link on each term's first use, the
  * removal of each comment inside a line of prose, the setting of every `$…$`
- * and `$$…$$` as MathML through Temml, and the reading of math written in
+ * and `$$…$$` as MathML through markdown-it-math and Temml, and the reading of math written in
  * GitHub's form. The rules go on each renderer once, since VitePress hands one
  * renderer to this call twice, as the local search's and the pages' are built,
  * and a rule wrapping the one before it would otherwise wrap itself.

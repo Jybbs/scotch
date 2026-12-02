@@ -27,7 +27,7 @@ describe('readGitHubMath', () => {
 })
 
 describe('markdownItMath', () => {
-  it.each(['keys', 'reading'])('sets every expression of a methods page as MathML', page => {
+  it.each(['keys', 'reading'])('sets every expression of the %s methods page as MathML', page => {
     const source = pageText(`methods/${page}.md`)
     const html  = md.render(source)
     const count = [...source.matchAll(/\$\$[^]*?\$\$|\$[^$\n]+\$/gu)].length

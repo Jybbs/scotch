@@ -23,4 +23,8 @@ describe('page.css', () => {
   it('selects no class a component writes, leaving each to its utilities', () => {
     expect(sheet).not.toMatch(/\.sc-/u)
   })
+
+  it('scrolls a display expression sideways where it outruns the column', () => {
+    expect(sheet).toMatch(/math\.tml-display\s*\{[^}]*overflow-x\s*:\s*auto/u)
+  })
 })
