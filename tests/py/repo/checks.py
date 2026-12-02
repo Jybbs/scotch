@@ -93,7 +93,7 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
             [
                 (
                     ".github/actions/provision/action.yml",
-                    12,
+                    9,
                     "The manifest carries a YAML anchor or alias, which GitHub's "
                     "action-manifest parser rejects"
                 )
@@ -679,157 +679,6 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
                 )
             ],
             id = "compiler-saved-alone"
-        ),
-        param(
-            KitCheck,
-            [(
-                ".github/workflows/warm.yml",
-                "key: ${{ steps.provision.outputs.packages-key }}",
-                "key: bun"
-            )],
-            [
-                (
-                    f".github/workflows/{workflow}.yml",
-                    None,
-                    "No step saves the package cache `bun-${{ hashFiles("
-                    "'docs/bun.lock') }}`, which this workflow restores"
-                )
-                for workflow in ("site", "warm")
-            ],
-            id = "package-key-unsaved"
-        ),
-        param(
-            KitCheck,
-            [(
-                ".github/workflows/warm.yml",
-                "key: ${{ steps.provision.outputs.packages-key }}",
-                "key: bun-${{ hashFiles('docs/bun.lock') }}"
-            )],
-            [],
-            id = "package-key-restored-literally"
-        ),
-        param(
-            KitCheck,
-            [(
-                ".github/workflows/warm.yml", "actions/cache/save@55cc",
-                "actions/cache/restore@55cc"
-            )],
-            [
-                (
-                    f".github/workflows/{workflow}.yml",
-                    None,
-                    "No step saves the package cache `bun-${{ hashFiles("
-                    "'docs/bun.lock') }}`, which this workflow restores"
-                )
-                for workflow in ("site", "warm")
-            ],
-            id = "package-save-restores-only"
-        ),
-        param(
-            KitCheck,
-            [(".github/workflows/warm.yml", "        id: provision\n", "")],
-            [
-                (
-                    f".github/workflows/{workflow}.yml",
-                    None,
-                    "No step saves the package cache `bun-${{ hashFiles("
-                    "'docs/bun.lock') }}`, which this workflow restores"
-                )
-                for workflow in ("site", "warm")
-            ],
-            id = "package-key-names-no-step"
-        ),
-        *[
-            param(
-                KitCheck,
-                edits,
-                [
-                    (
-                        f".github/workflows/{workflow}.yml",
-                        None,
-                        "No step saves the package cache `bun-${{ hashFiles("
-                        "'docs/bun.lock') }}`, which this workflow restores"
-                    )
-                    for workflow in ("site", "warm")
-                ],
-                id = f"package-key-names-{kind}"
-            )
-            for kind, edits in (
-                (
-                    "another-job",
-                    [
-                        (".github/workflows/warm.yml", "        id: provision\n", ""),
-                        (
-                            ".github/workflows/warm.yml",
-                            "restore the compiler cache\n",
-                            "restore the compiler cache\n        id: provision\n"
-                        )
-                    ]
-                ),
-                (
-                    "another-action",
-                    [
-                        (".github/workflows/warm.yml", "        id: provision\n", ""),
-                        (
-                            ".github/workflows/warm.yml",
-                            "      - name: Save the package cache\n",
-                            "      - name: Check out\n        id: provision\n"
-                            "        uses: actions/checkout@3d3c\n"
-                            "      - name: Save the package cache\n"
-                        )
-                    ]
-                )
-            )
-        ],
-        param(
-            KitCheck,
-            [
-                (
-                    ".github/workflows/site.yml",
-                    "          tools: python uv\n      - name: Build the site",
-                    "          packages: 'true'\n          tools: python uv\n"
-                    "      - name: Build the site"
-                ),
-                (
-                    ".github/workflows/warm.yml",
-                    "key: ${{ steps.provision.outputs.packages-key }}",
-                    "key: bun"
-                )
-            ],
-            [
-                (
-                    f".github/workflows/{workflow}.yml",
-                    None,
-                    "No step saves the package cache `bun-${{ hashFiles("
-                    "'docs/bun.lock') }}`, which this workflow restores"
-                )
-                for workflow in ("site", "warm")
-            ],
-            id = "package-key-unsaved-once"
-        ),
-        param(
-            KitCheck,
-            [
-                (
-                    ".github/workflows/site.yml", "          packages: 'true'\n",
-                    "          packages: ${{ contains(matrix.tools, 'bun') }}\n"
-                ),
-                (
-                    ".github/workflows/warm.yml",
-                    "key: ${{ steps.provision.outputs.packages-key }}",
-                    "key: bun"
-                )
-            ],
-            [
-                (
-                    f".github/workflows/{workflow}.yml",
-                    None,
-                    "No step saves the package cache `bun-${{ hashFiles("
-                    "'docs/bun.lock') }}`, which this workflow restores"
-                )
-                for workflow in ("site", "warm")
-            ],
-            id = "package-expression-restores"
         ),
         param(
             LabelCheck,
@@ -1892,19 +1741,6 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             WarmCheck,
-            [(".github/workflows/warm.yml", "      - docs/bun.lock\n", "")],
-            [
-                (
-                    ".github/workflows/warm.yml",
-                    None,
-                    "The `push` filter leaves out `docs/bun.lock`, which the cache "
-                    "key depends on"
-                )
-            ],
-            id = "push-filter-packages"
-        ),
-        param(
-            WarmCheck,
             [
                 (
                     ".github/workflows/warm.yml",
@@ -1914,19 +1750,6 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
             ],
             [],
             id = "push-filter-compiler-hashes-none"
-        ),
-        param(
-            WarmCheck,
-            [
-                (".github/workflows/warm.yml", "      - docs/bun.lock\n", ""),
-                (
-                    ".github/workflows/warm.yml",
-                    "key: ${{ steps.provision.outputs.packages-key }}",
-                    "key: bun"
-                )
-            ],
-            [],
-            id = "push-filter-packages-unsaved"
         ),
         param(
             WrapperCheck,

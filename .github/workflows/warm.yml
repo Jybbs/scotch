@@ -44,32 +44,10 @@ jobs:
       - name: Build the crate for Python
         run: mise x -- uv sync
     timeout-minutes: 20
-  packages:
-    name: 🥡 Packages
-    needs: kit
-    runs-on: ubuntu-26.04
-    steps:
-      - name: Install the tools and restore the package cache
-        id: provision
-        uses: $/.github/actions/provision
-        with:
-          packages: 'true'
-          tools: bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
-      - name: Install the site's packages
-        if: ${{ steps.provision.outputs.packages-hit != 'true' }}
-        run: mise run site:install
-      - name: Save the package cache
-        if: ${{ steps.provision.outputs.packages-hit != 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          key: ${{ steps.provision.outputs.packages-key }}
-          path: .cache/bun
-    timeout-minutes: 10
   prune:
     name: 🧹 Prune
     needs:
       - cargo
-      - packages
       - kit
     permissions:
       actions: write
@@ -93,7 +71,6 @@ jobs:
     needs:
       - cargo
       - kit
-      - packages
       - prune
     runs-on: ubuntu-26.04
     steps:
@@ -116,7 +93,6 @@ on:
       - .github/workflows/warm.yml
       - .mise/config.toml
       - .mise/mise.lock
-      - docs/bun.lock
       - rust/Cargo.lock
       - rust/Cargo.toml
   workflow_dispatch:
