@@ -492,9 +492,36 @@ class InputCheck(Check):
 class KitCheck(Check):
     """
     Fails where the caches the workflows restore differ from the ones a step
-    saving a cache restores, since each tool subset and each Cargo cache key
-    is a cache archive of its own.
+    saving a cache restores, since each tool subset is a cache archive of
+    its own, and where a workflow restores the package cache and no job
+    saves it under the key the provisioning action restores it under.
     """
+
+    def packages(self) -> Iterator[Finding]:
+        """
+        Yields a finding at each workflow restoring the package cache where
+        no workflow saves it under the key its action restores it under.
+        """
+        restores = unique_everseen(
+            (path, step.uses)
+            for path, step in self.checkout.provisions
+            if step.packages
+        )
+
+        for path, uses in restores:
+            action = self.checkout.action(uses)
+
+            if action.package and not any(
+                workflow.saves(action.package_keys)
+                for workflow in self.checkout.workflows
+            ):
+                yield Finding(
+                    message = (
+                        f"No step saves the package cache `{action.package.inputs['key']}`, "
+                        "which this workflow restores"
+                    ),
+                    path = path
+                )
 
     def scan(self) -> Iterator[Finding]:
         """
@@ -511,16 +538,19 @@ class KitCheck(Check):
         for path, step in provisions:
             for cache, name in step.caches.items():
                 if (not step.saves, cache, name) not in seen:
+                    named = f"{cache} `{name}`" if name else str(cache)
                     yield Finding(
                         message = (
-                            f"No other step restores the {cache} `{name}`, "
+                            f"No other step restores the {named}, "
                             "which this workflow saves"
                             if step.saves
-                            else f"No step saves the {cache} `{name}`, "
+                            else f"No step saves the {named}, "
                             "which this workflow restores"
                         ),
                         path = path
                     )
+
+        yield from self.packages()
 
 
 class LabelCheck(Check):
@@ -1363,33 +1393,38 @@ class WarmCheck(Check):
     - For the tool cache, the mise config and lockfile `jdx/mise-action`
       hashes, and the provisioning action's manifest and the workflow
       itself, which set the mise version and the tools the key carries
-    - For the Cargo cache, the crate's manifest and lockfile
-      `Swatinem/rust-cache` hashes
+    - For the package cache, each file the key the provisioning action
+      restores it under hashes
+
+    The compiler cache's generated key covers the operating system, the
+    architecture, and the compiler, and hashes no file of the repository.
     """
 
     def scan(self) -> Iterator[Finding]:
         """
         Yields a finding for each file the filter leaves out.
         """
-        crate  = self.checkout.crate
-        root   = self.checkout.root
-        inputs = {
-            Cache.TOOLS : self.checkout.toolchain,
-            Cache.CARGO : {crate.lockfile, crate.path}
-        }
+        root = self.checkout.root
 
         for workflow in self.checkout.workflows:
-            if saved := workflow.saved:
-                keyed = set().union(*(inputs[cache] for cache in saved))
+            keyed = {
+                *(self.checkout.toolchain if Cache.TOOLS in workflow.saved else ()),
+                *(
+                    root / name
+                    for action in self.checkout.actions
+                    if workflow.saves(action.package_keys)
+                    for name in action.hashed
+                )
+            }
 
-                for path in workflow.unfiltered(keyed, root):
-                    yield Finding(
-                        message = (
-                            f"The `push` filter leaves out `{path}`, "
-                            "which the cache key depends on"
-                        ),
-                        path = workflow.path
-                    )
+            for path in workflow.unfiltered(keyed, root) if keyed else ():
+                yield Finding(
+                    message = (
+                        f"The `push` filter leaves out `{path}`, "
+                        "which the cache key depends on"
+                    ),
+                    path = workflow.path
+                )
 
 
 class WrapperCheck(Check):

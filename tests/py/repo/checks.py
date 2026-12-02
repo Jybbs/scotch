@@ -93,7 +93,7 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
             [
                 (
                     ".github/actions/provision/action.yml",
-                    9,
+                    12,
                     "The manifest carries a YAML anchor or alias, which GitHub's "
                     "action-manifest parser rejects"
                 )
@@ -658,27 +658,78 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             KitCheck,
-            [
-                (
-                    ".github/workflows/ci.yml", "shared-key: scotch-python",
-                    "shared-key: scotch-crate"
-                )
-            ],
+            [(".github/workflows/warm.yml", "          cache: 'true'\n", "")],
             [
                 (
                     ".github/workflows/ci.yml",
                     None,
-                    "No step saves the Cargo cache `scotch-crate`, which this "
-                    "workflow restores"
-                ),
+                    "No step saves the compiler cache, which this workflow restores"
+                )
+            ],
+            id = "compiler-unsaved"
+        ),
+        param(
+            KitCheck,
+            [(".github/workflows/ci.yml", "            cache: 'true'\n", "")],
+            [
                 (
                     ".github/workflows/warm.yml",
                     None,
-                    "No other step restores the Cargo cache `scotch-python`, which "
-                    "this workflow saves"
+                    "No other step restores the compiler cache, which this "
+                    "workflow saves"
                 )
             ],
-            id = "cargo-key-unsaved"
+            id = "compiler-saved-alone"
+        ),
+        param(
+            KitCheck,
+            [(
+                ".github/workflows/warm.yml",
+                "key: ${{ steps.provision.outputs.packages-key }}",
+                "key: bun"
+            )],
+            [
+                (
+                    f".github/workflows/{workflow}.yml",
+                    None,
+                    "No step saves the package cache `bun-${{ hashFiles("
+                    "'docs/bun.lock') }}`, which this workflow restores"
+                )
+                for workflow in ("site", "warm")
+            ],
+            id = "package-key-unsaved"
+        ),
+        param(
+            KitCheck,
+            [(
+                ".github/workflows/warm.yml",
+                "key: ${{ steps.provision.outputs.packages-key }}",
+                "key: bun-${{ hashFiles('docs/bun.lock') }}"
+            )],
+            [],
+            id = "package-key-restored-literally"
+        ),
+        param(
+            KitCheck,
+            [(
+                ".github/workflows/site.yml",
+                "          packages: 'true'\n",
+                "          packages: ${{ contains(matrix.tools, 'bun') }}\n"
+            ), (
+                ".github/workflows/warm.yml",
+                "key: ${{ steps.provision.outputs.packages-key }}",
+                "key: bun"
+            )],
+            [
+                (
+                    f".github/workflows/{workflow}.yml",
+                    None,
+                    "No step saves the package cache `bun-${{ hashFiles("
+                    "'docs/bun.lock') }}`, which this workflow restores"
+                )
+                for workflow in ("site", "warm")
+            ],
+            id = "package-expression-restores"
         ),
         param(
             LabelCheck,
@@ -1741,25 +1792,20 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             WarmCheck,
-            [(".github/workflows/warm.yml", "      - rust/Cargo.lock\n", "")],
+            [(".github/workflows/warm.yml", "      - docs/bun.lock\n", "")],
             [
                 (
                     ".github/workflows/warm.yml",
                     None,
-                    "The `push` filter leaves out `rust/Cargo.lock`, which the cache "
+                    "The `push` filter leaves out `docs/bun.lock`, which the cache "
                     "key depends on"
                 )
             ],
-            id = "push-filter-crate"
+            id = "push-filter-packages"
         ),
         param(
             WarmCheck,
             [
-                (
-                    ".github/workflows/warm.yml",
-                    "          shared-key: scotch-python\n",
-                    ""
-                ),
                 (
                     ".github/workflows/warm.yml",
                     "      - rust/Cargo.lock\n      - rust/Cargo.toml\n",
@@ -1767,7 +1813,20 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
                 )
             ],
             [],
-            id = "push-filter-tools-alone"
+            id = "push-filter-compiler-hashes-none"
+        ),
+        param(
+            WarmCheck,
+            [
+                (".github/workflows/warm.yml", "      - docs/bun.lock\n", ""),
+                (
+                    ".github/workflows/warm.yml",
+                    "key: ${{ steps.provision.outputs.packages-key }}",
+                    "key: bun"
+                )
+            ],
+            [],
+            id = "push-filter-packages-unsaved"
         ),
         param(
             WrapperCheck,
