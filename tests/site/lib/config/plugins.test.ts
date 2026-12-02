@@ -10,21 +10,26 @@ it('serves the identity’s sheet ahead of every plugin Tailwind adds', () => {
 })
 
 describe('fallbackSheet', () => {
-  const faces = Object.values(IDENTITY.faces)
+  it('serves the fallback sheet through the identity plugin', async () => {
+    const [identity] = sitePlugins()
+    const load       = identity!.load as unknown as (id: string) => Promise<string>
+    expect(await load('\0virtual:scotch-identity.css'))
+      .toContain(await fallbackSheet(import.meta.url))
+  })
 
-  it.each([
-    ['Petrona', 2],
-    ['Hedvig Letters Serif', 1],
-    ['JetBrains Mono', 2]
-  ])('writes %s one fallback per style, sized over a family its stack names', async (family, count) => {
+  it('writes one fallback per face and style, sized over its Latin file', async () => {
     const written = await fallbackSheet(import.meta.url)
-    const rules   = written.split('@font-face').filter(rule => rule.includes(`"${family} Variable fallback"`))
-    expect(rules).toHaveLength(count)
-    const { fallbacks } = faces.find(face => face.family === family)!
-    for (const rule of rules) {
-      expect(fallbacks.some(name => rule.includes(`local("${name}")`))).toBe(true)
-      expect(rule).toMatch(/size-adjust: \d/u)
-    }
+    const rules   = [...written.matchAll(/@font-face\s*\{([^}]*)\}/gu)]
+      .map(([, block = '']) => block.replace(/\s+/gu, ' ').trim())
+    expect(rules).toMatchInlineSnapshot(`
+      [
+        "font-family: "Petrona Variable fallback"; src: local("Georgia"), local("Georgia Regular"), local("Georgia-Regular"); size-adjust: 97.3529%; ascent-override: 88.133%; descent-override: 27.7341%; line-gap-override: 0%; font-style: normal; font-weight: 100 900;",
+        "font-family: "Petrona Variable fallback"; src: local("Georgia"), local("Georgia Regular"), local("Georgia-Regular"); size-adjust: 90.3991%; ascent-override: 94.9124%; descent-override: 29.8675%; line-gap-override: 0%; font-style: italic; font-weight: 100 900;",
+        "font-family: "JetBrains Mono Variable fallback"; src: local("Menlo"), local("Menlo Regular"), local("Menlo-Regular"); size-adjust: 99.6594%; ascent-override: 102.3486%; descent-override: 30.1025%; line-gap-override: 0%; font-style: normal; font-weight: 100 800;",
+        "font-family: "JetBrains Mono Variable fallback"; src: local("Menlo"), local("Menlo Regular"), local("Menlo-Regular"); size-adjust: 99.6594%; ascent-override: 102.3486%; descent-override: 30.1025%; line-gap-override: 0%; font-style: italic; font-weight: 100 800;",
+        "font-family: "Hedvig Letters Serif Variable fallback"; src: local("Georgia"), local("Georgia Regular"), local("Georgia-Regular"); size-adjust: 103.6337%; ascent-override: 98.4235%; descent-override: 30.878%; line-gap-override: 0%; font-style: normal; font-weight: 400;",
+      ]
+    `)
   })
 
   it('writes no fallback for a face whose stack names no family the metrics cover', async () => {
@@ -33,4 +38,3 @@ describe('fallbackSheet', () => {
     expect(await fallbackSheet(import.meta.url, bare as typeof IDENTITY)).toBe('')
   })
 })
-
