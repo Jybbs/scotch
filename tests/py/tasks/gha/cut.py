@@ -40,9 +40,16 @@ def searched(fp: FakeProcess, from_root: None, monkeypatch: MonkeyPatch) -> Call
     """
     monkeypatch.setenv("GH_REPO", "owner/repo")
 
-    def register(merged: str, published: str | None, *pages: list[dict], total: int):
+    def register(
+        merged     : str,
+        published  : str | None,
+        *pages     : list[dict],
+        total      : int,
+        incomplete : bool = False
+    ):
         """
-        Registers the latest release and the search pages.
+        Registers the latest release and the search pages, each reading
+        `incomplete_results` as `incomplete`.
         """
         fp.register(
             [
@@ -63,7 +70,13 @@ def searched(fp: FakeProcess, from_root: None, monkeypatch: MonkeyPatch) -> Call
                     "--raw-field", "per_page=100", "--raw-field",
                     f"page={number}"
                 ],
-                stdout = dumps({"items": items, "total_count": total})
+                stdout = dumps(
+                    {
+                        "incomplete_results" : incomplete,
+                        "items"              : items,
+                        "total_count"        : total
+                    }
+                )
             )
 
     return register
@@ -195,9 +208,9 @@ def test_a_search_at_the_cap_reads_every_page(searched: Callable, task: ModuleTy
     Asserts that a search reporting exactly as many results as the endpoint
     returns reads all ten pages rather than failing.
     """
-    searched("", None, *[[]] * 10, total=1000)
+    searched("", None, *[[pull("ada", 1, "Fix")] * 100] * 10, total=1000)
 
-    assert task.release_notes() == ""
+    assert len(task.release_notes().splitlines()) == 1001
 
 
 def test_a_search_past_the_cap_fails_with_an_annotation(
@@ -217,6 +230,46 @@ def test_a_search_past_the_cap_fails_with_an_annotation(
 
     assert exited.value.code == 1
     assert capsys.readouterr().out.startswith("::error::1001 pull requests")
+
+
+def test_a_search_marked_incomplete_fails_with_an_annotation(
+    capsys   : CaptureFixture[str],
+    searched : Callable,
+    task     : ModuleType
+):
+    """
+    Asserts that a search whose page reads `incomplete_results` true ends
+    the run nonzero on an error annotation, though its items match its
+    total.
+    """
+    searched("", None, [pull("ada", 1, "Fix")], total=1, incomplete=True)
+
+    with raises(SystemExit) as exited:
+        task.release_notes()
+
+    assert exited.value.code == 1
+    output = capsys.readouterr().out
+    assert output.startswith("::error::Page 1 of the search `repo:owner/repo")
+
+
+def test_a_search_returning_fewer_items_than_its_total_fails(
+    capsys   : CaptureFixture[str],
+    searched : Callable,
+    task     : ModuleType
+):
+    """
+    Asserts that a search whose pages hold fewer items than the first
+    page's `total_count` ends the run nonzero on an error annotation.
+    """
+    searched("", None, [pull("ada", 1, "Fix")], total=2)
+
+    with raises(SystemExit) as exited:
+        task.release_notes()
+
+    assert exited.value.code == 1
+    output = capsys.readouterr().out
+    assert "`repo:owner/repo is:pr is:merged base:main`" in output
+    assert "returned 1" in output
 
 
 def test_a_version_a_draft_carries_refreshes_its_notes(
@@ -285,7 +338,11 @@ def test_the_notes_group_the_pulls_merged_since_the_latest_release(
     searched(
         " merged:>2026-11-01T12:00:00Z",
         "2026-11-01T12:00:00Z",
-        [pull("ada", 1, "Both", "🗜️ build", "🐞 bug"), pull("bo", 2, "Plain")],
+        [
+            pull("ada", 1, "Both", "🗜️ build", "🐞 bug"),
+            pull("bo", 2, "Plain"),
+            *[pull("di", 4, "Same")] * 98
+        ],
         [pull("cy", 3, "Docs", "📗 docs")],
         total = 101
     )
@@ -294,7 +351,8 @@ def test_the_notes_group_the_pulls_merged_since_the_latest_release(
         [
             "## 🐞 Bugs\n- Both by @ada in https://example.test/pull/1",
             "## 📗 Documentation\n- Docs by @cy in https://example.test/pull/3",
-            "## Other\n- Plain by @bo in https://example.test/pull/2"
+            "## Other\n- Plain by @bo in https://example.test/pull/2\n"
+            + "\n".join(["- Same by @di in https://example.test/pull/4"] * 98)
         ]
     )
 

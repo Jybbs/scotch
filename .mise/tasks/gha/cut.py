@@ -228,8 +228,11 @@ def merged_pulls(since: str | None) -> list[dict]:
 
     Raises:
         SystemExit: After printing an error annotation, where the search
-                    finds more results than the endpoint returns, since
-                    notes built from them would leave pull requests out.
+                    finds more results than the endpoint returns, where any
+                    page reads `incomplete_results` true, or where the items
+                    returned number fewer than the first page's
+                    `total_count`, since notes built from them would leave
+                    pull requests out.
     """
     query = f"repo:{environ['GH_REPO']} is:pr is:merged base:main"
     if since:
@@ -267,14 +270,34 @@ def merged_pulls(since: str | None) -> list[dict]:
         )
         raise SystemExit(1)
 
-    return [
-        *first["items"],
+    pages = [
+        first,
         *(
-            item
+            page(number)
             for number in range(2, ceil(first["total_count"] / PAGE_SIZE) + 1)
-            for item in page(number)["items"]
         )
     ]
+
+    for number, result in enumerate(pages, 1):
+        if result["incomplete_results"]:
+            print(
+                f"::error::Page {number} of the search `{query}` timed out "
+                "before it finished, so the notes would leave some pull "
+                "requests out"
+            )
+            raise SystemExit(1)
+
+    items = [item for result in pages for item in result["items"]]
+
+    if len(items) < first["total_count"]:
+        print(
+            f"::error::The search `{query}` reports {first['total_count']} "
+            f"pull requests but its pages returned {len(items)}, so the notes "
+            "would leave some out"
+        )
+        raise SystemExit(1)
+
+    return items
 
 
 def release_notes() -> str:
