@@ -22,11 +22,12 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
     """
     Asserts that every entry but the newest of its ref and tool subset, or
     of its ref and Cargo cache, or of its ref and runner platform for an
-    `mbx` cache, or of its ref and deploy, download, batch, site, store, or
-    total cache, is deleted, in the order the listing gives them, an older
-    entry naming another mise version, runner image, toolchain, crate
-    lockfile, commit, or dispatch run included, while a tool subset, a Cargo cache, or a ref
-    of its own keeps its one entry, and an entry another action saved stays.
+    `mbx` cache, or of its ref and deploy, download, batch, site, store,
+    or total cache, is deleted, in the order the listing gives them, an
+    older entry naming another mise version, runner image, toolchain, crate
+    lockfile, commit, or dispatch run included, while a tool subset, a Cargo
+    cache, or a ref of its own keeps its one entry, and an entry another
+    action saved stays.
     """
     listing(
         (

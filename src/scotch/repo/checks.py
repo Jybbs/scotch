@@ -491,9 +491,9 @@ class InputCheck(Check):
 
 class KitCheck(Check):
     """
-    Fails where the caches the workflows restore differ from the ones a
-    step saving a cache restores, since each tool subset is a cache archive
-    of its own.
+    Fails where the caches the workflows restore differ from the ones a step
+    saving a cache restores, since each tool subset is a cache archive of
+    its own.
     """
 
     def scan(self) -> Iterator[Finding]:
@@ -1376,9 +1376,10 @@ class WarmCheck(Check):
         root = self.checkout.root
 
         for workflow in self.checkout.workflows:
-            keyed = self.checkout.toolchain if Cache.TOOLS in workflow.saved else ()
+            if Cache.TOOLS not in workflow.saved:
+                continue
 
-            for path in workflow.unfiltered(keyed, root) if keyed else ():
+            for path in workflow.unfiltered(self.checkout.toolchain, root):
                 yield Finding(
                     message = (
                         f"The `push` filter leaves out `{path}`, "
