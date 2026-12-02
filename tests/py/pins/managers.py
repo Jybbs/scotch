@@ -42,33 +42,27 @@ def crossing(outdated: Callable[..., None], releases: Callable[..., None]):
     )
 
 
+def current_release(commit: str, fp: FakeProcess, repository: str, tag: str):
+    """
+    Registers the latest release of the GitHub repository `repository` as
+    the tag `tag`, naming the commit `commit`.
+    """
+    fp.register(
+        ["gh", "api", f"repos/{repository}/releases/latest"],
+        stdout = dumps({"published_at": "2026-10-01T00:00:00Z", "tag_name": tag})
+    )
+    fp.register(
+        ["git", "ls-remote", "--tags", f"https://github.com/{repository}"],
+        stdout = f"{commit}\trefs/tags/{tag}\n"
+    )
+
+
 def target(process: FakePopen) -> Path:
     """
     Reads the scratch project a stand-in `uv` command names after
     `--project`.
     """
     return Path(process.args[process.args.index("--project") + 1])
-
-
-def test_a_bun_answer_that_is_no_json_fails_naming_bun_info(
-    fp   : FakeProcess,
-    tree : Tree
-):
-    """
-    Asserts that `bun info` printing something other than JSON raises the
-    validation error titled `bun info`, which `scotch lift pins` exits with.
-    """
-    fp.register(
-        [
-            "mise", "-C", tree.root, "exec", "--", "bun", "info",
-            f"--cwd={tree.root / 'docs'}",
-            "wrangler", "version", "--json"
-        ],
-        stdout = "error: no such package\n"
-    )
-
-    with raises(ValidationError, match=r"^1 validation error for bun info\n"):
-        BunPins(tree=tree).info("version", "wrangler")
 
 
 @mark.parametrize(
@@ -129,6 +123,27 @@ def test_node_stops_inside_the_major_of_the_newest_types(
     assert list(NodeTypesCheck(checkout=sample.checkout).scan()) == []
 
 
+def test_a_bun_answer_that_is_no_json_fails_naming_bun_info(
+    fp   : FakeProcess,
+    tree : Tree
+):
+    """
+    Asserts that `bun info` printing something other than JSON raises the
+    validation error titled `bun info`, which `scotch lift pins` exits with.
+    """
+    fp.register(
+        [
+            "mise", "-C", tree.root, "exec", "--", "bun", "info",
+            f"--cwd={tree.root / 'docs'}",
+            "wrangler", "version", "--json"
+        ],
+        stdout = "error: no such package\n"
+    )
+
+    with raises(ValidationError, match=r"^1 validation error for bun info\n"):
+        BunPins(tree=tree).info("version", "wrangler")
+
+
 def test_a_cargo_deny_exit_other_than_one_raises(fp: FakeProcess, tree: Tree):
     """
     Asserts that `cargo-deny` exiting with a status other than 0 and 1
@@ -145,32 +160,6 @@ def test_a_cargo_deny_exit_other_than_one_raises(fp: FakeProcess, tree: Tree):
 
     with raises(CalledProcessError):
         CargoPins(tree=tree).audit(tree.root / "rust")
-
-
-def test_a_crate_at_its_newest_release_lifts_nothing(
-    fp     : FakeProcess,
-    sample : Sample,
-    tree   : Tree
-):
-    """
-    Asserts that a crate whose requirement names the release `cargo
-    search` reports as its newest yields no lift, an operator opening the
-    requirement included.
-    """
-    sample.edit(
-        "rust/Cargo.toml",
-        new = 'shakmaty = "=0.30.2"\n',
-        old = 'shakmaty = "0.30.2"\n'
-    )
-    fp.register(
-        [
-            "mise", "-C", tree.root, "exec", "--",
-            "cargo", "search", "shakmaty", "--limit", "1"
-        ],
-        stdout = 'shakmaty = "0.30.2"    # Chess and chess variant rules\n'
-    )
-
-    assert list(CargoPins(tree=tree).lifts()) == []
 
 
 @mark.parametrize(
@@ -218,6 +207,32 @@ def test_the_floor_lifts_to_the_newest_release_of_mise(
     )
 
     assert list(MisePins(tree=tree).lifts()) == ([floor] if lifted else [])
+
+
+def test_a_crate_at_its_newest_release_lifts_nothing(
+    fp     : FakeProcess,
+    sample : Sample,
+    tree   : Tree
+):
+    """
+    Asserts that a crate whose requirement names the release `cargo
+    search` reports as its newest yields no lift, an operator opening the
+    requirement included.
+    """
+    sample.edit(
+        "rust/Cargo.toml",
+        new = 'shakmaty = "=0.30.2"\n',
+        old = 'shakmaty = "0.30.2"\n'
+    )
+    fp.register(
+        [
+            "mise", "-C", tree.root, "exec", "--",
+            "cargo", "search", "shakmaty", "--limit", "1"
+        ],
+        stdout = 'shakmaty = "0.30.2"    # Chess and chess variant rules\n'
+    )
+
+    assert list(CargoPins(tree=tree).lifts()) == []
 
 
 def test_a_crate_inside_the_window_is_held_or_lifted_through_its_exemption(
@@ -438,6 +453,18 @@ def test_the_actions_lift_to_the_commit_of_their_latest_release(
         ".github/workflows/warm.yml",
         new = f"checkout@{warm}",
         old = f"checkout@{checkout}"
+    )
+    current_release(
+        commit     = "55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+        fp         = fp,
+        repository = "actions/cache",
+        tag        = "v5.0.0"
+    )
+    current_release(
+        commit     = "b3ef673bd77c5426927fe8836c6185cdae04c2dd",
+        fp         = fp,
+        repository = "jdx/mr-boxington-action",
+        tag        = "v1.0.0"
     )
     fp.register(
         ["gh", "api", "repos/actions/checkout/releases/latest"],
@@ -817,19 +844,21 @@ def test_an_action_in_a_repository_folder_reads_that_repository(
         "name: Scan\non:\n  push:\n"
     )
     pinned = {
+        "actions/cache"        : ("v5.0.0", "55cc8345863c7cc4c66a329aec7e433d2d1c52a9"),
         "actions/checkout"     : ("v7.0.1", "3d3c42e5aac5ba805825da76410c181273ba90b1"),
         "github/codeql-action" : ("v4.1.0", "2" * 40),
-        "jdx/mise-action"      : ("v5.0.1", "7a4e45a543138629540c9a1616d08632b893e492")
+        "jdx/mise-action"      : ("v5.0.1", "7a4e45a543138629540c9a1616d08632b893e492"),
+        "jdx/mr-boxington-action": (
+            "v1.0.0", "b3ef673bd77c5426927fe8836c6185cdae04c2dd"
+        )
     }
 
     for repository, (tag, commit) in pinned.items():
-        fp.register(
-            ["gh", "api", f"repos/{repository}/releases/latest"],
-            stdout = dumps({"published_at": "2026-10-01T00:00:00Z", "tag_name": tag})
-        )
-        fp.register(
-            ["git", "ls-remote", "--tags", f"https://github.com/{repository}"],
-            stdout = f"{commit}\trefs/tags/{tag}\n"
+        current_release(
+            commit     = commit,
+            fp         = fp,
+            repository = repository,
+            tag        = tag
         )
 
     assert [
