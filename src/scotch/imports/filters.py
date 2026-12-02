@@ -45,6 +45,14 @@ EAGER = frozendict(
         ),
         issue        = "https://github.com/pytest-dev/pytest/issues/14632",
         reproduction = "import pytest, sys; sys.exit(pytest.main(['--help']))"
+    ),
+    hypothesis = Eager(
+        defect = (
+            "`hypothesis.strategies` checks its exports against the names its "
+            "namespace holds while it is importing, which finds none where each "
+            "of its imports waits, and raises `AssertionError`"
+        ),
+        reproduction = "import hypothesis.strategies as st; st.integers()"
     )
 )
 

@@ -1,71 +1,88 @@
-// @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { Mosaic }                        from '../../../../docs/.vitepress/lib/front/mosaic.ts'
 import { SPRITE_TUNING, glyphsOf, spritesOf } from '../../../../docs/.vitepress/lib/front/sprites.ts'
 import { DRAWINGS, type Piece }               from '../../../../docs/.vitepress/lib/site/pieces.ts'
-import { context }                            from '../../common/canvas.ts'
 
 const INK    = { glyph: 0.5, page: 'white', stored: 'blue', strength: 0.25, submitted: 'red' }
 const WHOLE  = { angle: 0, at: 0, black: 'q', cut: false, drift: 0, left: 0, light: true, top: 0, white: 'K' }
 const CUT    = { ...WHOLE, cut: true, light: false, outside: [8, 8], within: [2, 2] }
 const BOX    = { height: 10, width: 10, x: 0, y: 0 }
-const GLYPHS = Object.fromEntries(Object.keys(DRAWINGS).map(name => [name, new Image()]))
 const MOSAIC = { box: BOX, cells: [WHOLE, CUT], path: 'M0 0H10V10Z', rings: [], size: 10 }
+const PAD    = 3
+const RATIO  = 2
+const SCALE  = 3
+const SIDE   = 10 * SCALE
+
+const TINTED = { blue: [191, 191, 255, 255], red: [255, 191, 191, 255] }
+
+let glyphs: Record<Piece, HTMLImageElement>
 
 /**
- * Draws the stand-in mosaic's sprites into stand-in contexts and returns them
- * beside the drawing each canvas took.
+ * Reads a pixel of a sprite from a point in its cell, in the cell's own pixels
+ * before the device ratio.
  */
-function drawn(): { drawings: CanvasRenderingContext2D[], made: ReturnType<typeof spritesOf> } {
-  const drawings = [] as CanvasRenderingContext2D[]
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
-    drawings.push(context())
-    return drawings.at(-1) as never
-  })
-  vi.stubGlobal('Path2D', class {
-    readonly path: string
-
-    constructor(path: string) {
-      this.path = path
-    }
-  })
-  const glyphs = GLYPHS as Record<Piece, HTMLImageElement>
-  return { drawings, made: spritesOf(glyphs, INK, MOSAIC as unknown as Mosaic, 2, 3) }
+function pixelAt(canvas: HTMLCanvasElement, x: number, y: number): number[] {
+  return [...canvas.getContext('2d')!.getImageData((PAD + x) * RATIO, (PAD + y) * RATIO, 1, 1).data]
 }
+
+/**
+ * Counts the pixels across a box of a sprite, in the cell's own pixels, that
+ * differ from the plain tint of the cell around it.
+ */
+function drawnOver(canvas: HTMLCanvasElement, tint: number[], box: [number, number, number, number]): number {
+  const [left, top, width, height] = box
+  const { data } = canvas.getContext('2d')!
+    .getImageData((PAD + left) * RATIO, (PAD + top) * RATIO, width * RATIO, height * RATIO)
+  let found = 0
+  for (let at = 0; at < data.length; at += 4) {
+    if (data.slice(at, at + 4).some((channel, offset) => Math.abs(channel - tint[offset]!) > 2)) found++
+  }
+  return found
+}
+
+/**
+ * Draws the mosaic's sprites.
+ */
+function drawn(): ReturnType<typeof spritesOf> {
+  return spritesOf(glyphs, INK, MOSAIC as unknown as Mosaic, RATIO, SCALE)
+}
+
+beforeAll(async () => {
+  glyphs = await glyphsOf()
+})
 
 describe('spritesOf', () => {
   it('sizes each sprite to its cell at the drawing scale, beside a margin for its corners', () => {
-    const { made } = drawn()
-    expect(made.map(({ pad, side }) => [pad, side])).toEqual([[3, 30], [3, 30]])
+    const made = drawn()
+    expect(made.map(({ pad, side }) => [pad, side])).toEqual([[PAD, SIDE], [PAD, SIDE]])
     expect(made[0]!.canvas.width).toBe(72)
   })
 
-  it('fills a whole cell in the game its shade names and sets its piece in the middle', () => {
-    const { drawings } = drawn()
-    const whole        = drawings[0]!
-    expect(whole.fillRect).toHaveBeenCalledTimes(2)
-    const size         = 30 * SPRITE_TUNING.whole
-    expect(whole.drawImage).toHaveBeenCalledWith(GLYPHS.K, 15 - size / 2, 15 - size / 2, size, size)
-    expect(whole.clip).toHaveBeenCalledTimes(1)
+  it('fills a whole cell in the game its shade names, rounded within its margin, and sets its piece in the middle', () => {
+    const { canvas } = drawn()[0]!
+    const size       = SIDE * SPRITE_TUNING.whole
+    expect(canvas.getContext('2d')!.getImageData(0, 0, 1, 1).data[3]).toBe(0)
+    expect(pixelAt(canvas, 1, 1)[3]).toBe(0)
+    expect(pixelAt(canvas, SIDE / 2, 3)).toEqual(TINTED.red)
+    expect(drawnOver(canvas, TINTED.red, [(SIDE - size) / 2, (SIDE - size) / 2, size, size])).toBeGreaterThan(0)
   })
 
   it("clips a cut cell along the mark's outline, its white piece within and its black outside", () => {
-    const { drawings } = drawn()
-    const cut          = drawings[1]!
-    const size         = 30 * SPRITE_TUNING.cut
-    expect(cut.fillRect).toHaveBeenCalledTimes(4)
-    expect(cut.clip).toHaveBeenLastCalledWith(expect.objectContaining({ path: MOSAIC.path }), 'nonzero')
-    expect(cut.drawImage).toHaveBeenNthCalledWith(1, GLYPHS.q, 24 - size / 2, 24 - size / 2, size, size)
-    expect(cut.drawImage).toHaveBeenNthCalledWith(2, GLYPHS.K, 6 - size / 2, 6 - size / 2, size, size)
+    const { canvas } = drawn()[1]!
+    const size       = SIDE * SPRITE_TUNING.cut
+    expect(pixelAt(canvas, 24, 6)).toEqual(TINTED.blue)
+    expect(pixelAt(canvas, 6, 24)).toEqual(TINTED.red)
+    expect(drawnOver(canvas, TINTED.blue, [16, 8, 10, 6])).toBe(0)
+    expect(drawnOver(canvas, TINTED.blue, [2 * SCALE - size / 2 + 8, 2 * SCALE - size / 2, size - 8, size - 8])).toBeGreaterThan(0)
+    expect(drawnOver(canvas, TINTED.red, [8 * SCALE - size / 2, 8 * SCALE - size / 2 + 6, size - 6, size - 6])).toBeGreaterThan(0)
   })
 })
 
 describe('glyphsOf', () => {
-  it("decodes each piece's drawing as an image a canvas draws", async () => {
-    vi.spyOn(HTMLImageElement.prototype, 'decode').mockResolvedValue()
-    const glyphs = await glyphsOf()
+  it("decodes each piece's drawing as an image a canvas draws", () => {
     expect(Object.keys(glyphs).toSorted()).toEqual(Object.keys(DRAWINGS).toSorted())
     expect(glyphs.K.src).toMatch(/^data:image\/svg\+xml,/u)
+    expect(Object.values(glyphs).map(({ complete, naturalWidth }) => [complete, naturalWidth > 0])).toAllEqual([true, true])
   })
 })
