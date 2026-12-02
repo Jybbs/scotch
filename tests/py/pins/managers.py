@@ -400,6 +400,21 @@ def test_a_package_inside_the_window_clearing_no_advisory_stays_where_it_stands(
     )
 
 
+def current_release(fp: FakeProcess, repository: str, tag: str, commit: str):
+    """
+    Registers the latest release of the GitHub repository `repository`
+    as the tag `tag`, naming the commit `commit`.
+    """
+    fp.register(
+        ["gh", "api", f"repos/{repository}/releases/latest"],
+        stdout = dumps({"published_at": "2026-10-01T00:00:00Z", "tag_name": tag})
+    )
+    fp.register(
+        ["git", "ls-remote", "--tags", f"https://github.com/{repository}"],
+        stdout = f"{commit}\trefs/tags/{tag}\n"
+    )
+
+
 @mark.parametrize(
     ("warm", "expected"),
     [
@@ -438,6 +453,18 @@ def test_the_actions_lift_to_the_commit_of_their_latest_release(
         ".github/workflows/warm.yml",
         new = f"checkout@{warm}",
         old = f"checkout@{checkout}"
+    )
+    current_release(
+        fp,
+        "actions/cache",
+        "v5.0.0",
+        "55cc8345863c7cc4c66a329aec7e433d2d1c52a9"
+    )
+    current_release(
+        fp,
+        "jdx/mr-boxington-action",
+        "v1.0.0",
+        "b3ef673bd77c5426927fe8836c6185cdae04c2dd"
     )
     fp.register(
         ["gh", "api", "repos/actions/checkout/releases/latest"],
@@ -817,20 +844,15 @@ def test_an_action_in_a_repository_folder_reads_that_repository(
         "name: Scan\non:\n  push:\n"
     )
     pinned = {
-        "actions/checkout"     : ("v7.0.1", "3d3c42e5aac5ba805825da76410c181273ba90b1"),
-        "github/codeql-action" : ("v4.1.0", "2" * 40),
-        "jdx/mise-action"      : ("v5.0.1", "7a4e45a543138629540c9a1616d08632b893e492")
+        "actions/cache"           : ("v5.0.0", "55cc8345863c7cc4c66a329aec7e433d2d1c52a9"),
+        "actions/checkout"        : ("v7.0.1", "3d3c42e5aac5ba805825da76410c181273ba90b1"),
+        "github/codeql-action"    : ("v4.1.0", "2" * 40),
+        "jdx/mise-action"         : ("v5.0.1", "7a4e45a543138629540c9a1616d08632b893e492"),
+        "jdx/mr-boxington-action" : ("v1.0.0", "b3ef673bd77c5426927fe8836c6185cdae04c2dd")
     }
 
     for repository, (tag, commit) in pinned.items():
-        fp.register(
-            ["gh", "api", f"repos/{repository}/releases/latest"],
-            stdout = dumps({"published_at": "2026-10-01T00:00:00Z", "tag_name": tag})
-        )
-        fp.register(
-            ["git", "ls-remote", "--tags", f"https://github.com/{repository}"],
-            stdout = f"{commit}\trefs/tags/{tag}\n"
-        )
+        current_release(fp, repository, tag, commit)
 
     assert [
         (str(lift.path), lift.name, lift.current, lift.newest, lift.edits)
