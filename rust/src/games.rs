@@ -779,8 +779,13 @@ mod tests {
         use proptest::{collection::vec, option::weighted, prelude::*, sample::Index};
         use shakmaty::{
             CastlingMode, Chess, EnPassantMode, Move, Position,
-            fen::Fen, san::{San, SanPlus}, uci::UciMove, zobrist::Zobrist64,
+            fen::Fen,
+            san::{San, SanPlus},
+            uci::UciMove,
+            zobrist::Zobrist64,
         };
+
+        use std::fmt::Write;
 
         use super::read;
 
@@ -792,8 +797,13 @@ mod tests {
         const SKIPPED: [&str; 6] = ["hello", "Qh9", "e9", "world", "Z", "!!!"];
         const SHAPED: [&str; 5] = ["Kd5", "Qxh7", "e4e5", "O-O-O", "Nf6"];
         const ROSTER: [(&str, &str); 7] = [
-            ("Event", "?"), ("Site", "?"), ("Date", "????.??.??"), ("Round", "?"),
-            ("White", "?"), ("Black", "?"), ("Result", "*"),
+            ("Event", "?"),
+            ("Site", "?"),
+            ("Date", "????.??.??"),
+            ("Round", "?"),
+            ("White", "?"),
+            ("Black", "?"),
+            ("Result", "*"),
         ];
         const OTHERS: [&str; 2] = ["Annotator", "Opening"];
 
@@ -822,9 +832,22 @@ mod tests {
                 weighted(0.1, any::<Index>()),
                 any::<Index>(),
             )
-                .prop_map(|((pick, null, uci), number, glyph, variation, comment, rest, stray, space)| {
-                    Step { pick, null: null.is_some(), uci, number, glyph, variation, comment, rest, stray, space }
-                })
+                .prop_map(
+                    |((pick, null, uci), number, glyph, variation, comment, rest, stray, space)| {
+                        Step {
+                            pick,
+                            null: null.is_some(),
+                            uci,
+                            number,
+                            glyph,
+                            variation,
+                            comment,
+                            rest,
+                            stray,
+                            space,
+                        }
+                    },
+                )
         }
 
         fn tags() -> impl Strategy<Value = Vec<(String, String)>> {
@@ -836,7 +859,9 @@ mod tests {
                     let count = names.len();
                     (Just(names), vec("[^\r\n\"\\\\]{0,12}", count))
                 })
-                .prop_map(|(names, values)| names.into_iter().map(str::to_owned).zip(values).collect())
+                .prop_map(|(names, values)| {
+                    names.into_iter().map(str::to_owned).zip(values).collect()
+                })
         }
 
         struct Expected {
@@ -858,149 +883,224 @@ mod tests {
 
         fn legal(pos: &Chess, word: &str) -> bool {
             word.parse::<San>().is_ok_and(|san| {
-                let captured = match san {
-                    San::Normal { role, file, rank, capture, to, promotion } => {
-                        San::Normal { role, file, rank, capture: !capture, to, promotion }
+                let flipped = if let San::Normal {
+                    role,
+                    file,
+                    rank,
+                    capture,
+                    to,
+                    promotion,
+                } = san
+                {
+                    San::Normal {
+                        role,
+                        file,
+                        rank,
+                        capture: !capture,
+                        to,
+                        promotion,
                     }
-                    other => other,
+                } else {
+                    san
                 };
-                san.to_move(pos).is_ok() || captured.to_move(pos).is_ok()
-            })
-                || word.parse::<UciMove>().is_ok_and(|uci| uci.to_move(pos).is_ok())
+                san.to_move(pos).is_ok() || flipped.to_move(pos).is_ok()
+            }) || word
+                .parse::<UciMove>()
+                .is_ok_and(|uci| uci.to_move(pos).is_ok())
         }
 
-        fn written(
-            tags: &[(String, String)],
-            steps: &[Step],
-            result: &Index,
-            endings: &[Index],
-        ) -> (String, Expected) {
-            let ending = |at: usize| ENDINGS[endings[at % endings.len()].index(ENDINGS.len())];
-            let mut pos = Chess::default();
-            let (mut halfmoves, mut fullmoves) = (0_u64, 1_u64);
-            let mut words: Vec<(String, usize)> = Vec::new();
-            let mut moves = Vec::new();
-            let mut keys = vec![key(&pos)];
-            let mut errors = Vec::new();
-            let mut stopped = false;
+        struct Writer {
+            pos: Chess,
+            halfmoves: u64,
+            fullmoves: u64,
+            words: Vec<(String, usize)>,
+            expected: Expected,
+            stopped: bool,
+        }
 
-            for step in steps {
-                let legal_moves = pos.legal_moves();
-                let null = step.null && !pos.is_check();
+        impl Writer {
+            fn new() -> Self {
+                let pos = Chess::default();
+                let keys = vec![key(&pos)];
+                Self {
+                    pos,
+                    halfmoves: 0,
+                    fullmoves: 1,
+                    words: Vec::new(),
+                    expected: Expected {
+                        moves: Vec::new(),
+                        keys,
+                        errors: Vec::new(),
+                        outcome: String::new(),
+                    },
+                    stopped: false,
+                }
+            }
+
+            fn play(&mut self, step: &Step) -> bool {
+                let legal_moves = self.pos.legal_moves();
+                let null = step.null && !self.pos.is_check();
 
                 if legal_moves.is_empty() && !null {
-                    break;
+                    return false;
                 }
 
                 let space = step.space.index(SPACES.len());
                 let (mut word, played, alternatives): (String, Option<Move>, Vec<Move>) = if null {
-                    (NULLS[step.pick.index(NULLS.len())].to_owned(), None, legal_moves.to_vec())
+                    (
+                        NULLS[step.pick.index(NULLS.len())].to_owned(),
+                        None,
+                        legal_moves.to_vec(),
+                    )
                 } else {
                     let m = *step.pick.get(&legal_moves);
                     let word = if step.uci {
                         m.to_uci(CastlingMode::Standard).to_string()
                     } else {
-                        SanPlus::from_move(pos.clone(), m).to_string()
+                        SanPlus::from_move(self.pos.clone(), m).to_string()
                     };
-                    (word, Some(m), legal_moves.iter().copied().filter(|other| *other != m).collect())
+                    (
+                        word,
+                        Some(m),
+                        legal_moves
+                            .iter()
+                            .copied()
+                            .filter(|other| *other != m)
+                            .collect(),
+                    )
                 };
 
                 if let Some((white, gap)) = &step.number {
                     let dots = if *white { "." } else { "..." };
-                    word = format!("{fullmoves}{dots}{}{word}", SPACES[gap.index(SPACES.len())]);
+                    let gap = SPACES[gap.index(SPACES.len())];
+                    word = format!("{}{dots}{gap}{word}", self.fullmoves);
                 }
                 if let Some(glyph) = &step.glyph {
                     word.push_str(GLYPHS[glyph.index(GLYPHS.len())]);
                 }
-                words.push((word, space));
+                self.words.push((word, space));
 
                 if let (Some(pick), false) = (&step.variation, alternatives.is_empty()) {
                     let other = *pick.get(&alternatives);
-                    words.push((format!("({})", SanPlus::from_move(pos.clone(), other)), space));
+                    let word = format!("({})", SanPlus::from_move(self.pos.clone(), other));
+                    self.words.push((word, space));
                 }
 
-                let black = pos.turn().is_black();
-                let uci = match played {
-                    Some(m) => {
-                        halfmoves = if m.is_zeroing() { 0 } else { halfmoves + 1 };
-                        pos.play_unchecked(m);
-                        m.to_uci(CastlingMode::Standard).to_string()
-                    }
-                    None => {
-                        halfmoves += 1;
-                        pos = pos.swap_turn().expect("a side not in check passes");
-                        "0000".to_owned()
-                    }
-                };
-                if black {
-                    fullmoves += 1;
-                }
-                if !stopped {
-                    moves.push(uci);
-                    keys.push(key(&pos));
-                }
+                self.advance(played);
 
                 if let Some(comment) = &step.comment {
-                    words.push((format!("{{{comment}}}"), space));
+                    self.words.push((format!("{{{comment}}}"), space));
                 }
                 if let Some(rest) = &step.rest {
-                    words.push((format!("; {rest}"), space));
+                    self.words.push((format!("; {rest}"), space));
                 }
                 if let Some(pick) = &step.stray {
-                    let shaped: Vec<&str> = SHAPED.iter().copied().filter(|w| !legal(&pos, w)).collect();
-                    let pool: Vec<&str> = SKIPPED
-                        .iter()
-                        .copied()
-                        .filter(|w| !legal(&pos, w))
-                        .chain(shaped.iter().copied())
-                        .collect();
-                    let stray = *pick.get(&pool);
+                    self.stray(*pick, space);
+                }
+                true
+            }
 
-                    if shaped.contains(&stray) && !stopped {
-                        let at = fen(&pos, halfmoves, fullmoves);
-                        let ambiguous = stray.parse::<San>().is_ok_and(|san| {
-                            matches!(san.to_move(&pos), Err(shakmaty::san::SanError::AmbiguousSan))
-                        });
-                        errors.push(if stray == "e4e5" {
-                            format!("no matching legal move for e4e5 (e4 -> e5) in {at}")
-                        } else if ambiguous {
-                            format!("ambiguous san: '{stray}' in {at}")
-                        } else {
-                            format!("illegal san: '{stray}' in {at}")
-                        });
-                        stopped = true;
-                    }
-                    words.push((stray.to_owned(), space));
+            fn advance(&mut self, played: Option<Move>) {
+                let black = self.pos.turn().is_black();
+                let uci = if let Some(m) = played {
+                    self.halfmoves = if m.is_zeroing() {
+                        0
+                    } else {
+                        self.halfmoves + 1
+                    };
+                    self.pos.play_unchecked(m);
+                    m.to_uci(CastlingMode::Standard).to_string()
+                } else {
+                    self.halfmoves += 1;
+                    self.pos = self
+                        .pos
+                        .clone()
+                        .swap_turn()
+                        .expect("a side not in check passes");
+                    "0000".to_owned()
+                };
+                if black {
+                    self.fullmoves += 1;
+                }
+                if !self.stopped {
+                    self.expected.moves.push(uci);
+                    self.expected.keys.push(key(&self.pos));
+                }
+            }
+
+            fn stray(&mut self, pick: Index, space: usize) {
+                let pos = &self.pos;
+                let shaped: Vec<&str> = SHAPED.iter().copied().filter(|w| !legal(pos, w)).collect();
+                let pool: Vec<&str> = SKIPPED
+                    .iter()
+                    .copied()
+                    .filter(|w| !legal(pos, w))
+                    .chain(shaped.iter().copied())
+                    .collect();
+                let stray = *pick.get(&pool);
+
+                if shaped.contains(&stray) && !self.stopped {
+                    let at = fen(pos, self.halfmoves, self.fullmoves);
+                    let ambiguous = stray.parse::<San>().is_ok_and(|san| {
+                        matches!(san.to_move(pos), Err(shakmaty::san::SanError::AmbiguousSan))
+                    });
+                    self.expected.errors.push(if stray == "e4e5" {
+                        format!("no matching legal move for e4e5 (e4 -> e5) in {at}")
+                    } else if ambiguous {
+                        format!("ambiguous san: '{stray}' in {at}")
+                    } else {
+                        format!("illegal san: '{stray}' in {at}")
+                    });
+                    self.stopped = true;
+                }
+                self.words.push((stray.to_owned(), space));
+            }
+        }
+
+        fn written(
+            tags: &[(String, String)],
+            steps: &[Step],
+            result: Index,
+            endings: &[Index],
+        ) -> (String, Expected) {
+            let ending = |at: usize| ENDINGS[endings[at % endings.len()].index(ENDINGS.len())];
+            let mut writer = Writer::new();
+
+            for step in steps {
+                if !writer.play(step) {
+                    break;
                 }
             }
 
             let result = RESULTS[result.index(RESULTS.len())];
-            words.push((result.to_owned(), 0));
+            writer.words.push((result.to_owned(), 0));
 
-            let head: String = tags
+            let mut text = String::new();
+            for (at, (name, value)) in tags.iter().enumerate() {
+                write!(text, "[{name} \"{value}\"]{}", ending(at)).expect("a String takes a write");
+            }
+            text.push_str(ending(0));
+            for (at, (word, space)) in writer.words.iter().enumerate() {
+                let after = if word.starts_with(';') {
+                    ending(at + 1)
+                } else {
+                    SPACES[*space]
+                };
+                write!(text, "{word}{after}").expect("a String takes a write");
+            }
+            text.push_str(ending(1));
+
+            let tagged = tags
                 .iter()
-                .enumerate()
-                .map(|(at, (name, value))| format!("[{name} \"{value}\"]{}", ending(at)))
-                .collect();
-            let body: String = words
-                .iter()
-                .enumerate()
-                .map(|(at, (word, space))| {
-                    let after = if word.starts_with(';') { ending(at + 1) } else { SPACES[*space] };
-                    format!("{word}{after}")
-                })
-                .collect();
-            let tagged = tags.iter().find(|(name, _)| name == "Result").map(|(_, value)| value.as_str());
-            let outcome = match tagged {
+                .find(|(name, _)| name == "Result")
+                .map(|(_, value)| value.as_str());
+            writer.expected.outcome = match tagged {
                 Some(value) if value != "*" => value.to_owned(),
-                _ if stopped => "*".to_owned(),
+                _ if writer.stopped => "*".to_owned(),
                 _ => result.to_owned(),
             };
 
-            (
-                format!("{head}{}{body}{}", ending(0), ending(1)),
-                Expected { moves, keys, errors, outcome },
-            )
+            (text, writer.expected)
         }
 
         proptest! {
@@ -1017,7 +1117,7 @@ mod tests {
                 result in any::<Index>(),
                 endings in vec(any::<Index>(), 1..=4),
             ) {
-                let (text, expected) = written(&tags, &steps, &result, &endings);
+                let (text, expected) = written(&tags, &steps, result, &endings);
                 let games = read(&text);
 
                 prop_assert_eq!(games.len(), 1, "{:?}", text);
