@@ -20,20 +20,21 @@ python-chess reads and keys, the store's own reader before the crate:
   count as the same share a key
 - Each game generated from legal moves, comments, variations, glyphs, and
   words naming no move, which reads alike through the crate and
-  python-chess's reader once a null move played from check, the one
-  exception the crate's documentation lists there, stays out
+  python-chess's reader once the exceptions the crate's documentation
+  lists stay out, a null move played from check among them
 """
 
-from chess          import Board, Move
-from chess.pgn      import Game as PgnGame, GameBuilder, SKIP, SkipType, read_game
-from chess.polyglot import zobrist_hash
-from functools      import partial
-from hypothesis     import given, strategies as st
-from io             import StringIO
-from pathlib        import Path
-from pytest         import Subtests, mark, param
-from sys            import get_int_max_str_digits, maxunicode
-from unicodedata    import category
+from chess           import Board, Move
+from chess.pgn       import Game as PgnGame, GameBuilder, SKIP, SkipType, read_game
+from chess.polyglot  import zobrist_hash
+from collections.abc import Callable
+from functools       import partial
+from hypothesis      import given, strategies as st
+from io              import StringIO
+from pathlib         import Path
+from pytest          import Subtests, mark, param
+from sys             import get_int_max_str_digits, maxunicode
+from unicodedata     import category
 
 from scotch.games.readers import STANDARD, keys, read, scored, trails
 from scotch.games.schemas import Game
@@ -41,8 +42,11 @@ from scotch.games.schemas import Game
 ENDINGS = ["\n", "\r", "\r\n"]
 GLYPHS  = ["!", "!!", "!?", "?", "?!", "??", "$1", "$14", "$255"]
 RESULTS = ["*", "1-0", "0-1", "1/2-1/2"]
-STRAYS  = ["hello", "Qh9", "e9", "world", "Z", "!!!"]
-TAGS    = [
+STRAYS  = [
+    "hello", "Qh9", "e9", "world", "Z", "!!!",
+    "Kd5", "Qxh7", "e4e5", "O-O-O", "Nf6"
+]
+TAGS = [
     "Annotator", "Black", "Date", "Event", "Opening",
     "Result", "Round", "Site", "White"
 ]
@@ -74,6 +78,17 @@ class Mainline(GameBuilder):
         self.game.errors.append(error)
 
 
+def _legal(parse: Callable[[str], Move], word: str) -> bool:
+    """
+    Returns whether `parse` reads `word` as a legal move.
+    """
+    try:
+        parse(word)
+    except ValueError:
+        return False
+    return True
+
+
 def hashed(game: PgnGame) -> list[int]:
     """
     Keys each position of the mainline of `game` through python-chess's
@@ -100,6 +115,20 @@ def legally(board: Board) -> int:
     return zobrist_hash(board)
 
 
+ENTRIES = st.text(
+    st.characters(blacklist_categories=["Cs"], blacklist_characters="\r\n"),
+    max_size = 12
+)
+REMARKS = st.text(
+    st.characters(blacklist_categories=["Cs"], blacklist_characters="{}"),
+    max_size = 20
+)
+REST = st.text(
+    st.characters(blacklist_categories=["Cs"], blacklist_characters="\r\n"),
+    max_size = 20
+)
+
+
 def mainlines(text: str) -> list[list]:
     """
     Reads `text` through python-chess's reader under `Mainline`, each game
@@ -119,14 +148,15 @@ def mainlines(text: str) -> list[list]:
     ]
 
 
-ENTRIES = st.text(
-    st.characters(blacklist_categories=["Cc", "Cs"], blacklist_characters='"\\]'),
-    max_size = 12
-)
-REMARKS = st.text(
-    st.characters(blacklist_categories=["Cc", "Cs"], blacklist_characters="{}"),
-    max_size = 20
-)
+def unplayed(board: Board) -> list[str]:
+    """
+    Returns each word of `STRAYS` that is no legal move in SAN or UCI on
+    `board`, which each reader skips with an error.
+    """
+    return [
+        word for word in STRAYS
+        if not _legal(board.parse_san, word) and not _legal(board.parse_uci, word)
+    ]
 
 
 def one_in(odds: int) -> st.SearchStrategy[bool]:
@@ -165,7 +195,7 @@ def games(draw: st.DrawFn) -> str:
             word         = draw(st.sampled_from([board.san(move), move.uci()]))
             alternatives = [other for other in legal if other != move]
 
-        if board.turn or draw(st.booleans()):
+        if draw(st.booleans()):
             dots = "." if board.turn else "..."
             word = f"{board.fullmove_number}{dots}{draw(space)}{word}"
 
@@ -177,16 +207,16 @@ def games(draw: st.DrawFn) -> str:
         if alternatives and draw(one_in(6)):
             words.append(f"({board.san(draw(st.sampled_from(alternatives)))})")
 
+        board.push(Move.null() if null else move)
+
         if draw(one_in(6)):
             words.append(f"{{{draw(REMARKS)}}}")
 
         if draw(one_in(10)):
-            words.append(f"; {draw(REMARKS)}")
+            words.append(f"; {draw(REST)}")
 
         if draw(one_in(10)):
-            words.append(draw(st.sampled_from(STRAYS)))
-
-        board.push(Move.null() if null else move)
+            words.append(draw(st.sampled_from(unplayed(board))))
 
     names = draw(
         st.lists(st.sampled_from(TAGS), min_size=1, unique=True, max_size=len(TAGS))
@@ -209,8 +239,8 @@ def test_a_generated_game_reads_through_the_crate_as_python_chess_reads_it(text:
     and words naming no move, under each line ending Python's universal
     newlines read, reads through the crate with the tags, the moves in UCI,
     the keys, and the errors python-chess's reader gives it, leaving out
-    only a null move played from check, which the crate's documentation
-    lists as an exception.
+    only the exceptions the crate's documentation lists, a null move played
+    from check among them.
     """
     assert list(map(list, read(text))) == mainlines(text)
 
