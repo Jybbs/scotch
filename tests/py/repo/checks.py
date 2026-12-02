@@ -661,8 +661,7 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
             [(".github/workflows/warm.yml", "          cache: 'true'\n", "")],
             [
                 (
-                    ".github/workflows/ci.yml",
-                    None,
+                    ".github/workflows/ci.yml", None,
                     "No step saves the compiler cache, which this workflow restores"
                 )
             ],
@@ -711,15 +710,17 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             KitCheck,
-            [(
-                ".github/workflows/site.yml",
-                "          packages: 'true'\n",
-                "          packages: ${{ contains(matrix.tools, 'bun') }}\n"
-            ), (
-                ".github/workflows/warm.yml",
-                "key: ${{ steps.provision.outputs.packages-key }}",
-                "key: bun"
-            )],
+            [
+                (
+                    ".github/workflows/site.yml", "          packages: 'true'\n",
+                    "          packages: ${{ contains(matrix.tools, 'bun') }}\n"
+                ),
+                (
+                    ".github/workflows/warm.yml",
+                    "key: ${{ steps.provision.outputs.packages-key }}",
+                    "key: bun"
+                )
+            ],
             [
                 (
                     f".github/workflows/{workflow}.yml",

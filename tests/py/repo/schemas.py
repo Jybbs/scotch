@@ -408,10 +408,10 @@ def test_a_step_reads_the_tasks_tools_and_summary_its_inputs_and_script_name():
     """
     Asserts that a step reads the tasks its script runs through `mise run`,
     reading past a flag ahead of a task's name, the tools its `tools` input
-    names as a set, the cache each of its `tools` and `cache` inputs
-    names, whether it saves them, whether it restores the package cache
-    through a fixed or a computed `packages` input, and whether its script
-    names the step summary.
+    names as a set, the cache each of its `tools` and `cache` inputs names,
+    whether it saves them, whether it restores the package cache through a
+    fixed or a computed `packages` input, and whether its script names the
+    step summary.
     """
     step = Step.model_validate(
         {
@@ -784,16 +784,14 @@ def test_an_action_reads_the_key_its_package_cache_restores_under(sample: Sample
     root   = sample.root / ".github"
     action = Action.read(root / "actions" / "provision" / "action.yml")
     warm   = Workflow.read(root / "workflows" / "warm.yml")
-    ci     = Workflow.read(root / "workflows" / "ci.yml")
 
     assert action.package.id == "packages"
     assert action.hashed == ("docs/bun.lock",)
     assert action.package_keys == {
-        "bun-${{ hashFiles('docs/bun.lock') }}",
-        "${{ steps.*.outputs.packages-key }}"
+        "${{ steps.*.outputs.packages-key }}", "bun-${{ hashFiles('docs/bun.lock') }}"
     }
     assert warm.saves(action.package_keys)
-    assert not ci.saves(action.package_keys)
+    assert not Workflow.read(root / "workflows" / "ci.yml").saves(action.package_keys)
     assert not warm.saves(())
     assert not action.model_copy(update={"steps": ()}).hashed
     assert not action.model_copy(update={"steps": ()}).package_keys

@@ -491,9 +491,9 @@ class InputCheck(Check):
 
 class KitCheck(Check):
     """
-    Fails where the caches the workflows restore differ from the ones a step
-    saving a cache restores, since each tool subset is a cache archive of
-    its own, and where a workflow restores the package cache and no job
+    Fails where the caches the workflows restore differ from the ones a
+    step saving a cache restores, since each tool subset is a cache archive
+    of its own, and where a workflow restores the package cache and no job
     saves it under the key the provisioning action restores it under.
     """
 
@@ -515,9 +515,10 @@ class KitCheck(Check):
                 workflow.saves(action.package_keys)
                 for workflow in self.checkout.workflows
             ):
+                key = action.package.inputs["key"]
                 yield Finding(
                     message = (
-                        f"No step saves the package cache `{action.package.inputs['key']}`, "
+                        f"No step saves the package cache `{key}`, "
                         "which this workflow restores"
                     ),
                     path = path

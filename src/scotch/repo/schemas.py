@@ -1082,9 +1082,9 @@ class Step(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True
     def caches(self) -> dict[Cache, str]:
         """
         Names each cache the step restores through the provisioning action,
-        the tool cache by the tools `tools` names and the compiler cache, which
-        every job turning its `cache` input on shares, by an empty name,
-        leaving out a cache the step restores none of.
+        the tool cache by the tools `tools` names and the compiler cache,
+        which every job turning its `cache` input on shares, by an empty
+        name, leaving out a cache the step restores none of.
         """
         names = {Cache.TOOLS: " ".join(sorted(self.tools))} if self.tools else {}
 
@@ -1104,8 +1104,8 @@ class Step(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True
     def packages(self) -> bool:
         """
         Reads whether the step turns the provisioning action's `packages`
-        input on, whether it passes `'true'` or an expression that
-        resolves at run time.
+        input on, whether it passes `'true'` or an expression that resolves
+        at run time.
         """
         return self.enabled("packages")
 
@@ -1229,8 +1229,8 @@ class Action(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=Tr
     @property
     def package(self) -> Step | None:
         """
-        Finds the step restoring the package cache, the `actions/cache/restore`
-        step the `packages` input gates.
+        Finds the step restoring the package cache, the
+        `actions/cache/restore` step the `packages` input gates.
 
         Returns:
             The step, or `None` where the action restores no package cache.
@@ -1239,7 +1239,7 @@ class Action(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=Tr
             (
                 step
                 for step in self.steps
-                if step.action == "actions/cache/restore"
+                if step.action        == "actions/cache/restore"
                 and "inputs.packages" in step.condition
             ),
             None
@@ -1612,11 +1612,15 @@ class Workflow(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=
         one of `keys`, a `steps.<id>.outputs` expression in the step's key
         reading as `steps.*.outputs`.
         """
+        keys = set(keys)
+
         return any(
             step.action == "actions/cache/save"
-            and sub(r"steps\.[\w-]+\.outputs", "steps.*.outputs", str(
-                step.inputs.get("key", "")
-            )) in set(keys)
+            and sub(
+                r"steps\.[\w-]+\.outputs",
+                "steps.*.outputs",
+                str(step.inputs.get("key", ""))
+            ) in keys
             for job in self.jobs
             for step in job.steps
         )
