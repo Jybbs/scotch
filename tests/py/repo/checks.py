@@ -710,6 +710,37 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             KitCheck,
+            [(
+                ".github/workflows/warm.yml", "actions/cache/save@55cc",
+                "actions/cache/restore@55cc"
+            )],
+            [
+                (
+                    f".github/workflows/{workflow}.yml",
+                    None,
+                    "No step saves the package cache `bun-${{ hashFiles("
+                    "'docs/bun.lock') }}`, which this workflow restores"
+                )
+                for workflow in ("site", "warm")
+            ],
+            id = "package-save-restores-only"
+        ),
+        param(
+            KitCheck,
+            [(".github/workflows/warm.yml", "        id: provision\n", "")],
+            [
+                (
+                    f".github/workflows/{workflow}.yml",
+                    None,
+                    "No step saves the package cache `bun-${{ hashFiles("
+                    "'docs/bun.lock') }}`, which this workflow restores"
+                )
+                for workflow in ("site", "warm")
+            ],
+            id = "package-key-names-no-step"
+        ),
+        param(
+            KitCheck,
             [
                 (
                     ".github/workflows/site.yml", "          packages: 'true'\n",

@@ -1617,8 +1617,12 @@ class Workflow(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=
         return any(
             step.action == "actions/cache/save"
             and sub(
-                r"steps\.[\w-]+\.outputs",
-                "steps.*.outputs",
+                r"steps\.([\w-]+)\.outputs",
+                lambda match: (
+                    "steps.*.outputs"
+                    if match[1] in {each.id for each in job.steps if each.uses}
+                    else match[0]
+                ),
                 str(step.inputs.get("key", ""))
             ) in keys
             for job in self.jobs
