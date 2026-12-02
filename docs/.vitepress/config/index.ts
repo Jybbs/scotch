@@ -25,7 +25,7 @@ export default defineConfig<chrome.SiteTheme>({
   description       : facts.description,
   head              : head.siteHead(TITLE),
   lang              : 'en-US',
-  markdown          : { config: markdownRules, math: true },
+  markdown          : { config: markdownRules },
   sitemap           : { hostname: facts.homepage },
   srcDir            : paths.pagesDir(import.meta.url),
   title             : TITLE,
