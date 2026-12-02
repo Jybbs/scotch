@@ -1,13 +1,10 @@
-import { readFileSync }           from 'node:fs'
 import { createMarkdownRenderer } from 'vitepress'
 import { describe, expect, it }   from 'vitest'
 
 import { markdownRules } from '../../../../docs/.vitepress/lib/markdown/rules.ts'
+import { pageText }      from '../../common/pages.ts'
 
 const md = await createMarkdownRenderer('/tmp', { config: markdownRules })
-
-const sourceOf = (page: string) =>
-  readFileSync(new URL(`../../../../docs/pages/methods/${page}.md`, import.meta.url), 'utf8')
 
 /**
  * Renders `source` and returns the text of each formula's MathML.
@@ -31,12 +28,17 @@ describe('readGitHubMath', () => {
 
 describe('markdownItMath', () => {
   it.each(['keys', 'reading'])('sets every expression of a methods page as MathML', page => {
-    const source = sourceOf(page)
+    const source = pageText(`methods/${page}.md`)
     const html  = md.render(source)
     const count = [...source.matchAll(/\$\$[^]*?\$\$|\$[^$\n]+\$/gu)].length
     expect(count).toBeGreaterThan(0)
     expect(html.match(/<math[\s>]/gu)).toHaveLength(count)
-    expect(html).not.toMatch(/<mjx-|<svg|class="temml-error"|\$/u)
+    expect(html).not.toMatch(/<mjx-|<svg|class="temml-error"|color:#b22222|\$/u)
+  })
+
+  it('keeps a {{…}} in an expression as written', () => {
+    expect(read('Is $\\text{\\{\\{a\\}\\}}$.\n')).toEqual(['{{a}}'])
+    expect(md.render('$x$\n')).toContain('<math v-pre')
   })
 
   it('sets a display expression as block MathML', () => {

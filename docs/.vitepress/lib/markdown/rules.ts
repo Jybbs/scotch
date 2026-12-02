@@ -4,7 +4,7 @@ import type { MarkdownRenderer } from 'vitepress'
 import { citeMark }       from './citing.ts'
 import { dropComments }   from './comments.ts'
 import { frontPage }      from './front.ts'
-import { readGitHubMath } from './math.ts'
+import { holdMathText, readGitHubMath } from './math.ts'
 import { placeFigures }   from './placing.ts'
 import { linkTerms }      from './terms.ts'
 
@@ -30,6 +30,7 @@ export function markdownRules(md: MarkdownRenderer): void {
   if (ruled.has(md)) return
   ruled.add(md)
   md.use(markdownItMath)
+  holdMathText(md)
   citeMark(md)
   placeFigures(md)
   frontPage(md)
