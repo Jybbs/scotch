@@ -5,7 +5,9 @@
 //! A game's movetext ends at its result, which the PGN standard, section
 //! 8.2.6, sets last in each movetext, blank lines after the tags leave the
 //! game whole, and text past the first game holding no tag pair yields no
-//! game.
+//! game. A null move played from check reads as an illegal move, whereas
+//! python-chess reads it as `0000`, since `shakmaty` sets up no position
+//! whose side not to move is in check.
 
 use core::convert::identity;
 

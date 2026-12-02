@@ -3,13 +3,14 @@ Registers the `common.isolation` plugin and defines the fixtures tests
 across the suite share, each described where it is defined.
 """
 
-from collections.abc  import Callable, Iterable, Iterator
-from common.games     import FIXTURES
-from common.isolation import CLEARED, PINNED
-from common.sample    import Sample
-from os               import environ
-from pathlib          import Path
-from pytest           import MonkeyPatch, TempPathFactory, fixture
+from collections.abc          import Callable, Iterable, Iterator
+from common.games             import FIXTURES
+from common.isolation         import CLEARED, PINNED
+from common.sample            import Sample
+from hypothesis.configuration import set_hypothesis_home_dir
+from os      import environ
+from pathlib import Path
+from pytest  import MonkeyPatch, TempPathFactory, fixture
 from pytest_subprocess.fake_process import FakeProcess
 from responses            import RequestsMock
 from responses.registries import OrderedRegistry
@@ -22,6 +23,8 @@ from scotch.index.tables      import PositionIndex
 from scotch.repo.checkout     import Checkout
 
 pytest_plugins = ["common.isolation"]
+
+set_hypothesis_home_dir(Path(__file__).parents[2] / ".cache" / "hypothesis")
 
 
 @fixture(autouse=True)
