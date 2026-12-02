@@ -289,7 +289,7 @@ def test_a_search_returning_fewer_items_than_its_total_fails(
     Asserts that a search whose pages hold fewer items than the first page's
     `total_count` ends the run nonzero on an error annotation.
     """
-    searched("", None, [pull("ada", 1, "Fix")], total=2)
+    searched("", None, [pull("ada", 1, "Fix")] * 100, [], total=101)
 
     with raises(SystemExit) as exited:
         task.release_notes()
@@ -297,7 +297,27 @@ def test_a_search_returning_fewer_items_than_its_total_fails(
     assert exited.value.code == 1
     output = capsys.readouterr().out
     assert "`repo:owner/repo is:pr is:merged base:main`" in output
-    assert "returned 1" in output
+    assert "returned 100," in output
+
+
+def test_a_search_returning_more_items_than_its_total_passes(
+    searched : Callable,
+    task     : ModuleType
+):
+    """
+    Asserts that a pull request merged between two page reads, which leaves
+    the pages holding more items than the first page's `total_count`, still
+    builds the notes.
+    """
+    searched(
+        "",
+        None,
+        [pull("ada", 1, "Fix")] * 100,
+        [pull("ada", 1, "Fix")] * 2,
+        total = 101
+    )
+
+    assert len(task.release_notes().splitlines()) == 103
 
 
 def test_a_version_a_draft_carries_refreshes_its_notes(
