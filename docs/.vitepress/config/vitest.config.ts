@@ -15,8 +15,16 @@ const isolated = [
   'tests/site/lib/markdown/**/*.test.ts',
   // Each folder holds files that mock a module, which never reaches a module an earlier file in the worker already imported with the real one
   'tests/site/lib/front/**/*.test.ts',
+  'tests/site/theme/components/data/**/*.test.ts',
   'tests/site/theme/components/front/**/*.test.ts',
   'tests/site/theme/components/reference/**/*.test.ts',
+  // Each file mocks a module the same way
+  'tests/site/lib/readme/reel.test.ts',
+  'tests/site/lib/viewer/matcher.test.ts',
+  'tests/site/theme/components/figure.test.ts',
+  'tests/site/theme/components/viewer/controls.test.ts',
+  'tests/site/theme/index.test.ts',
+  'tests/site/theme/layout.test.ts',
   // Each file calls `enableAutoUnmount`, directly or through `clearAfterEach`, which `@vue/test-utils` allows once per module registry, so a shared worker fails the second file to call it
   'tests/site/theme/components/colophon.test.ts',
   'tests/site/theme/components/notes.test.ts',
