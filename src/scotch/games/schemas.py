@@ -442,7 +442,7 @@ class Game(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         lines after its tags leave it whole, and text past the first game
         holding no tag pair yields no game. A null move played from check
         reads as an illegal move, whereas python-chess reads it as `0000`,
-        since `shakmaty` sets up no position whose side not to move is in
+        since shakmaty sets up no position whose side not to move is in
         check. A game rated below `floor`, as `rated` reads its tags, holds
         no moves, since nothing reads them.
         """
