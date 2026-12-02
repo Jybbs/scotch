@@ -440,7 +440,10 @@ class Game(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         variation, each move a variation holds left unread, save that each
         set of tags opens one game. A game's moves end at its result, blank
         lines after its tags leave it whole, and text past the first game
-        holding no tag pair yields no game. A game rated below `floor`, as
+        holding no tag pair yields no game. A null move played from check
+        reads as an illegal move, whereas python-chess reads it as `0000`,
+        since `shakmaty` sets up no position whose side not to move is in
+        check. A game rated below `floor`, as
         `rated` reads its tags, holds no moves, since nothing reads them.
         """
         for pairs, moves, keys, errors in readers.read(text):
