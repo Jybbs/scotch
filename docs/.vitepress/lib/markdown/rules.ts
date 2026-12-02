@@ -1,12 +1,12 @@
 import markdownItMath            from 'markdown-it-math/temml'
 import type { MarkdownRenderer } from 'vitepress'
 
-import { citeMark }       from './citing.ts'
-import { dropComments }   from './comments.ts'
-import { frontPage }      from './front.ts'
+import { citeMark }                     from './citing.ts'
+import { dropComments }                 from './comments.ts'
+import { frontPage }                    from './front.ts'
 import { holdMathText, readGitHubMath } from './math.ts'
-import { placeFigures }   from './placing.ts'
-import { linkTerms }      from './terms.ts'
+import { placeFigures }                 from './placing.ts'
+import { linkTerms }                    from './terms.ts'
 
 /**
  * The renderers the rules are already on.

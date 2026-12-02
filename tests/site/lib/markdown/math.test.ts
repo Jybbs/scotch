@@ -39,6 +39,7 @@ describe('markdownItMath', () => {
   it('keeps a {{…}} in an expression as written', () => {
     expect(read('Is $\\text{\\{\\{a\\}\\}}$.\n')).toEqual(['{{a}}'])
     expect(md.render('$x$\n')).toContain('<math v-pre')
+    expect(md.render('$$\nx\n$$\n')).toContain('<math v-pre')
   })
 
   it('sets a display expression as block MathML', () => {
