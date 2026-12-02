@@ -283,6 +283,10 @@ def test_keys_reads_a_key_for_each_position_it_can_reach(
             id = "close-in-a-rest-of-line-comment-past-an-illegal-move-stays-skipped"
         ),
         param(
+            "1. e4 (1. d4 ; {\n d5) e5 *\n",
+            id = "brace-in-a-rest-of-line-comment-inside-a-variation-opens-no-comment"
+        ),
+        param(
             '[FEN "8/P7/8/8/8/8/8/k6K w - - 0 1"]\n\n1. a7a8 *\n',
             id = "missing-promotion-piece"
         ),
