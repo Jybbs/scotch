@@ -6,9 +6,8 @@ import { markdownRules } from '../../../../docs/.vitepress/lib/markdown/rules.ts
 
 const md = await createMarkdownRenderer('/tmp', { config: markdownRules })
 
-const METHODS = ['keys', 'reading'].map(page =>
+const sourceOf = (page: string) =>
   readFileSync(new URL(`../../../../docs/pages/methods/${page}.md`, import.meta.url), 'utf8')
-)
 
 /**
  * Renders `source` and returns the text of each formula's MathML.
@@ -31,7 +30,8 @@ describe('readGitHubMath', () => {
 })
 
 describe('markdownItMath', () => {
-  it.each(METHODS)('sets every expression of a methods page as MathML', source => {
+  it.each(['keys', 'reading'])('sets every expression of a methods page as MathML', page => {
+    const source = sourceOf(page)
     const html  = md.render(source)
     const count = [...source.matchAll(/\$\$[^]*?\$\$|\$[^$\n]+\$/gu)].length
     expect(count).toBeGreaterThan(0)
