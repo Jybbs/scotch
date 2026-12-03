@@ -542,7 +542,7 @@ class MisePins(Pins):
                     newest   = lifted.version,
                     path     = path,
                     released = lifted.created
-                )
+                ).holding(self.now, (), self.window)
             elif (
                 (not tool or young.latest != tool.latest)
                 and (held := self.newest(listed, name, young)).created

@@ -168,6 +168,32 @@ def test_a_cargo_deny_exit_other_than_one_raises(fp: FakeProcess, tree: Tree):
         CargoPins(tree=tree).audit(tree.root / "rust")
 
 
+def test_a_crate_at_its_newest_release_lifts_nothing(
+    fp     : FakeProcess,
+    sample : Sample,
+    tree   : Tree
+):
+    """
+    Asserts that a crate whose requirement names the release `cargo
+    search` reports as its newest yields no lift, an operator opening the
+    requirement included.
+    """
+    sample.edit(
+        "rust/Cargo.toml",
+        new = 'shakmaty = "=0.30.2"\n',
+        old = 'shakmaty = "0.30.2"\n'
+    )
+    fp.register(
+        [
+            "mise", "-C", tree.root, "exec", "--",
+            "cargo", "search", "shakmaty", "--limit", "1"
+        ],
+        stdout = 'shakmaty = "0.30.2"    # Chess and chess variant rules\n'
+    )
+
+    assert list(CargoPins(tree=tree).lifts()) == []
+
+
 @mark.parametrize(
     ("floor", "lifted"),
     [
@@ -213,32 +239,6 @@ def test_the_floor_lifts_to_the_newest_release_of_mise(
     )
 
     assert list(MisePins(tree=tree).lifts()) == ([floor] if lifted else [])
-
-
-def test_a_crate_at_its_newest_release_lifts_nothing(
-    fp     : FakeProcess,
-    sample : Sample,
-    tree   : Tree
-):
-    """
-    Asserts that a crate whose requirement names the release `cargo
-    search` reports as its newest yields no lift, an operator opening the
-    requirement included.
-    """
-    sample.edit(
-        "rust/Cargo.toml",
-        new = 'shakmaty = "=0.30.2"\n',
-        old = 'shakmaty = "0.30.2"\n'
-    )
-    fp.register(
-        [
-            "mise", "-C", tree.root, "exec", "--",
-            "cargo", "search", "shakmaty", "--limit", "1"
-        ],
-        stdout = 'shakmaty = "0.30.2"    # Chess and chess variant rules\n'
-    )
-
-    assert list(CargoPins(tree=tree).lifts()) == []
 
 
 def test_a_crate_inside_the_window_is_held_or_lifted_through_its_exemption(
@@ -421,6 +421,90 @@ def test_a_package_inside_the_window_clearing_no_advisory_stays_where_it_stands(
     )
 
 
+def test_a_package_inside_the_window_is_held_or_exempted_by_its_clearing_an_advisory(
+    answered : Sample,
+    fp       : FakeProcess,
+    locks    : Callable[..., None],
+    tree     : Tree
+):
+    """
+    Asserts that `uv lock --upgrade` runs with the window lifted to now,
+    that a newest release younger than the window leaves the pin where it
+    stands and names the instant the window ends, and that one clearing
+    an advisory lifts carrying an exemption admitting the release and none
+    uploaded after it, written into `pyproject.toml`, and into the script's
+    file for a pin the script declares.
+    """
+    stamps = []
+
+    def upgrade(process: FakePopen):
+        """
+        Notes the instant the lock lifts the window to, and writes a
+        lockfile moving `minijinja` to a release uploaded in the window.
+        """
+        stamps.append(process.args[process.args.index("--exclude-newer") + 1])
+        (target(process) / "uv.lock").write_text(
+            '[[package]]\nname = "minijinja"\nversion = "3.0.3"\n'
+            'sdist = { upload-time = "2026-10-23T08:00:00.500Z" }\n\n'
+            '[[package]]\nname = "sample"\nsource = { editable = "." }\n'
+        )
+
+    def resolve(process: FakePopen):
+        """
+        Writes the lockfile of the scratch project, its pins unmoved.
+        """
+        (target(process) / "uv.lock").write_text(
+            '[[package]]\nname = "hatchling"\nversion = "1.32.4"\n\n'
+            '[[package]]\nname = "setuptools"\nversion = "84.0.0"\n'
+        )
+
+    locks(resolve, upgrade)
+    audit = [
+        "mise", "-C", tree.root, "exec",
+        "--", "uv", "audit", "--frozen",
+        "--output-format", "json", "--preview-features", "audit-command,json-output"
+    ]
+    fp.register(
+        [*audit, "--project", tree.root],
+        returncode = 1,
+        stdout     = dumps(
+            {"vulnerabilities": [{"id": "GHSA-m", "dependency": {"name": "minijinja"}}]}
+        )
+    )
+    fp.register(
+        [*audit, "--script", fp.any(max=1, min=1)],
+        stdout = dumps({"vulnerabilities": []})
+    )
+    fp.register(
+        [*audit, "--project", fp.any(max=1, min=1)],
+        occurrences = 2,
+        stdout      = dumps({"vulnerabilities": []})
+    )
+
+    package, script = list(UvPins(now=NOW, tree=tree).lifts())
+
+    assert stamps == ["2026-10-24T00:00:00Z"]
+    assert (package.name, package.path, package.upgraded) == (
+        "minijinja",
+        Path("uv.lock"),
+        True
+    )
+    assert package.pardons == (
+        Pardon(
+            kind  = Exemption.UV,
+            name  = "minijinja",
+            path  = Path("pyproject.toml"),
+            value = "2026-10-23T08:00:01Z"
+        ),
+    )
+    assert (package.held, script.path, script.held) == (
+        None,
+        Path(".mise/tasks/gha/scoresheet"),
+        None
+    )
+    assert script.pardons[0].path == Path(".mise/tasks/gha/scoresheet")
+
+
 @mark.parametrize(
     ("warm", "expected"),
     [
@@ -510,88 +594,69 @@ def test_the_actions_lift_to_the_commit_of_their_latest_release(
     )
 
 
-def test_a_package_inside_the_window_is_held_or_exempted_by_its_clearing_an_advisory(
+def test_a_pin_follows_uv_lock_only_from_a_script_and_only_where_it_resolves(
     answered : Sample,
     fp       : FakeProcess,
     locks    : Callable[..., None],
     tree     : Tree
 ):
     """
-    Asserts that `uv lock --upgrade` runs with the window lifted to now,
-    that a newest release younger than the window leaves the pin where it
-    stands and names the instant the window ends, and that one clearing
-    an advisory lifts carrying an exemption admitting the release and none
-    uploaded after it, written into `pyproject.toml`, and into the script's
-    file for a pin the script declares.
+    Asserts that a build constraint resolves through the scratch project
+    even where `uv.lock` resolves its package, that a task script's pin of
+    a package `uv.lock` resolves nowhere resolves there too, and that a task
+    script's pin of a package `uv.lock` resolves follows `uv.lock`.
     """
-    stamps = []
+    answered.edit(
+        "pyproject.toml",
+        new = '["minijinja==2.24.0", "setuptools==84.0.0"]',
+        old = '["setuptools==84.0.0"]'
+    )
+    answered.edit(
+        ".mise/tasks/gha/scoresheet",
+        new = '["minijinja==2.24.0", "rich==13.0.0"]',
+        old = '["minijinja==2.24.0"]'
+    )
 
     def upgrade(process: FakePopen):
         """
-        Notes the instant the lock lifts the window to, and writes a
-        lockfile moving `minijinja` to a release uploaded in the window.
+        Writes the lockfile `uv lock --upgrade` would, moving `minijinja`.
         """
-        stamps.append(process.args[process.args.index("--exclude-newer") + 1])
         (target(process) / "uv.lock").write_text(
             '[[package]]\nname = "minijinja"\nversion = "3.0.3"\n'
-            'sdist = { upload-time = "2026-10-23T08:00:00.500Z" }\n\n'
-            '[[package]]\nname = "sample"\nsource = { editable = "." }\n'
         )
 
     def resolve(process: FakePopen):
         """
-        Writes the lockfile of the scratch project, its pins unmoved.
+        Asserts that the scratch project depends on the build's pins and on
+        the script's pin `uv.lock` resolves nowhere, and writes the lockfile
+        resolving each to a release of its own.
         """
+        assert loads((target(process) / "pyproject.toml").read_text())["project"][
+            "dependencies"
+        ] == ["hatchling", "minijinja", "rich", "setuptools"]
+
         (target(process) / "uv.lock").write_text(
             '[[package]]\nname = "hatchling"\nversion = "1.32.4"\n\n'
+            '[[package]]\nname = "minijinja"\nversion = "3.1.0"\n\n'
+            '[[package]]\nname = "rich"\nversion = "14.0.0"\n\n'
             '[[package]]\nname = "setuptools"\nversion = "84.0.0"\n'
         )
 
     locks(resolve, upgrade)
-    audit = [
-        "mise", "-C", tree.root, "exec",
-        "--", "uv", "audit", "--frozen",
-        "--output-format", "json", "--preview-features", "audit-command,json-output"
-    ]
     fp.register(
-        [*audit, "--project", tree.root],
-        returncode = 1,
-        stdout     = dumps(
-            {"vulnerabilities": [{"id": "GHSA-m", "dependency": {"name": "minijinja"}}]}
-        )
-    )
-    fp.register(
-        [*audit, "--script", fp.any(max=1, min=1)],
-        stdout = dumps({"vulnerabilities": []})
-    )
-    fp.register(
-        [*audit, "--project", fp.any(max=1, min=1)],
-        occurrences = 2,
+        ["mise", "-C", tree.root, "exec", "--", "uv", "audit", fp.any()],
+        occurrences = 4,
         stdout      = dumps({"vulnerabilities": []})
     )
 
-    package, script = list(UvPins(now=NOW, tree=tree).lifts())
-
-    assert stamps == ["2026-10-24T00:00:00Z"]
-    assert (package.name, package.path, package.upgraded) == (
-        "minijinja",
-        Path("uv.lock"),
-        True
-    )
-    assert package.pardons == (
-        Pardon(
-            kind  = Exemption.UV,
-            name  = "minijinja",
-            path  = Path("pyproject.toml"),
-            value = "2026-10-23T08:00:01Z"
-        ),
-    )
-    assert (package.held, script.path, script.held) == (
-        None,
-        Path(".mise/tasks/gha/scoresheet"),
-        None
-    )
-    assert script.pardons[0].path == Path(".mise/tasks/gha/scoresheet")
+    assert [
+        (str(lift.path), lift.name, lift.newest) for lift in UvPins(tree=tree).lifts()
+    ] == [
+        ("uv.lock", "minijinja", "3.0.3"),
+        ("pyproject.toml", "minijinja", "3.1.0"),
+        (".mise/tasks/gha/scoresheet", "minijinja", "3.0.3"),
+        (".mise/tasks/gha/scoresheet", "rich", "14.0.0")
+    ]
 
 
 @mark.parametrize(
@@ -727,71 +792,6 @@ def test_the_python_packages_lift_through_uv_with_the_advisories_they_clear(
     ]
 
 
-def test_a_pin_follows_uv_lock_only_from_a_script_and_only_where_it_resolves(
-    answered : Sample,
-    fp       : FakeProcess,
-    locks    : Callable[..., None],
-    tree     : Tree
-):
-    """
-    Asserts that a build constraint resolves through the scratch project
-    even where `uv.lock` resolves its package, that a task script's pin of
-    a package `uv.lock` resolves nowhere resolves there too, and that a task
-    script's pin of a package `uv.lock` resolves follows `uv.lock`.
-    """
-    answered.edit(
-        "pyproject.toml",
-        new = '["minijinja==2.24.0", "setuptools==84.0.0"]',
-        old = '["setuptools==84.0.0"]'
-    )
-    answered.edit(
-        ".mise/tasks/gha/scoresheet",
-        new = '["minijinja==2.24.0", "rich==13.0.0"]',
-        old = '["minijinja==2.24.0"]'
-    )
-
-    def upgrade(process: FakePopen):
-        """
-        Writes the lockfile `uv lock --upgrade` would, moving `minijinja`.
-        """
-        (target(process) / "uv.lock").write_text(
-            '[[package]]\nname = "minijinja"\nversion = "3.0.3"\n'
-        )
-
-    def resolve(process: FakePopen):
-        """
-        Asserts that the scratch project depends on the build's pins and on
-        the script's pin `uv.lock` resolves nowhere, and writes the lockfile
-        resolving each to a release of its own.
-        """
-        assert loads((target(process) / "pyproject.toml").read_text())["project"][
-            "dependencies"
-        ] == ["hatchling", "minijinja", "rich", "setuptools"]
-
-        (target(process) / "uv.lock").write_text(
-            '[[package]]\nname = "hatchling"\nversion = "1.32.4"\n\n'
-            '[[package]]\nname = "minijinja"\nversion = "3.1.0"\n\n'
-            '[[package]]\nname = "rich"\nversion = "14.0.0"\n\n'
-            '[[package]]\nname = "setuptools"\nversion = "84.0.0"\n'
-        )
-
-    locks(resolve, upgrade)
-    fp.register(
-        ["mise", "-C", tree.root, "exec", "--", "uv", "audit", fp.any()],
-        occurrences = 4,
-        stdout      = dumps({"vulnerabilities": []})
-    )
-
-    assert [
-        (str(lift.path), lift.name, lift.newest) for lift in UvPins(tree=tree).lifts()
-    ] == [
-        ("uv.lock", "minijinja", "3.0.3"),
-        ("pyproject.toml", "minijinja", "3.1.0"),
-        (".mise/tasks/gha/scoresheet", "minijinja", "3.0.3"),
-        (".mise/tasks/gha/scoresheet", "rich", "14.0.0")
-    ]
-
-
 def test_a_site_lagging_nowhere_relocks_and_audits_nothing(
     fp     : FakeProcess,
     sample : Sample,
@@ -862,9 +862,6 @@ def test_a_tool_whose_newest_release_the_window_holds_stays_where_it_stands(
     )
 
 
-NOW = datetime(2026, 10, 24, tzinfo=UTC)
-
-
 def test_an_action_in_a_repository_folder_reads_that_repository(
     fp     : FakeProcess,
     sample : Sample,
@@ -917,6 +914,9 @@ def test_an_action_in_a_repository_folder_reads_that_repository(
             )
         )
     ]
+
+
+NOW = datetime(2026, 10, 24, tzinfo=UTC)
 
 
 def test_an_npm_package_the_window_holds_back_is_held_or_exempted(
@@ -979,6 +979,44 @@ def test_an_npm_package_the_window_holds_back_is_held_or_exempted(
             value = "5.1.0"
         ),
     )
+
+
+def test_node_inside_the_major_of_the_newest_types_waits_out_the_window(
+    fp       : FakeProcess,
+    outdated : Callable[..., None],
+    releases : Callable[..., None],
+    tree     : Tree
+):
+    """
+    Asserts that a release of `node` inside the major the newest
+    `@types/node` carries, dated inside the window, lifts held with no
+    edits, so its `bump` never reaches `mise lock`.
+    """
+    outdated(node=("26.11.1", "28.1.0"))
+    pins = MisePins(tree=tree)
+    releases(
+        "node",
+        {"version": "26.11.1"},
+        {
+            "created_at" : (pins.now - timedelta(days=1)).isoformat(),
+            "version"    : "27.2.0"
+        },
+        {"created_at": "2026-10-21T00:00:00Z", "version": "28.1.0"}
+    )
+    fp.register(
+        [
+            "mise", "-C", tree.root, "exec", "--", "bun", "info",
+            f"--cwd={tree.root / 'docs'}",
+            "@types/node", "version", "--json"
+        ],
+        stdout = dumps("27.0.3")
+    )
+
+    (lift,) = pins.lifts()
+
+    assert lift.newest == "27.2.0"
+    assert lift.held == lift.released + timedelta(days=3)
+    assert not lift.edits
 
 
 def test_node_lifts_to_its_newest_release_where_the_site_pins_no_types(

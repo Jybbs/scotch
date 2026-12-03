@@ -223,8 +223,8 @@ def test_a_lift_sets_each_tool_it_names_through_mise_lock(
 ):
     """
     Asserts that a lift carrying the tools `mise lock` writes names them to
-    one `mise lock`, which sets their pins and relocks `.mise/mise.lock`,
-    ahead of the install.
+    one `mise lock` that sets their pins, then a bare `mise lock` that locks
+    every tool the config pins, ahead of the install.
     """
     fp.register([fp.any()], occurrences=20)
     lifts = [
@@ -241,8 +241,9 @@ def test_a_lift_sets_each_tool_it_names_through_mise_lock(
     with (tmp_path / "log").open("w") as handle:
         assert tree.lift(handle, lifts) is None
 
-    assert called(fp)[:2] == [
+    assert called(fp)[:3] == [
         ["mise", "-C", str(tree.root), "lock", "node@26.12.1", "uv@0.13.5"],
+        ["mise", "-C", str(tree.root), "lock"],
         ["mise", "-C", str(tree.root), "install"]
     ]
 
