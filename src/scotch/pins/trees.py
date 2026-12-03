@@ -280,8 +280,6 @@ class Tree(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         for lift in lifts:
             lift.write(self.root)
 
-        bumps = [lift.bump for lift in lifts if lift.bump]
-
         upgrades = [
             *("--upgrade-package", lift.name)
             for lift in lifts
@@ -302,7 +300,7 @@ class Tree(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
 
         return self.steps(
             handle,
-            ("lock", *bumps),
+            ("lock", *(lift.bump for lift in lifts if lift.bump)),
             ("install",),
             ("exec", "--", "uv", "lock", "--no-locked", *upgrades),
             *exempted,
