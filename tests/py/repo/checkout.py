@@ -206,8 +206,8 @@ def test_the_steps_pair_with_the_file_declaring_them(sample: Sample):
         *[Path("workflows/ci.yml")] * 5,
         *[Path("workflows/deploy.yml")] * 5,
         *[Path("workflows/site.yml")] * 9,
-        *[Path("workflows/warm.yml")] * 6,
-        *[Path("actions/provision/action.yml")] * 3
+        *[Path("workflows/warm.yml")] * 4,
+        *[Path("actions/provision/action.yml")] * 2
     ]
     assert [(path.name, step.caches) for path, step in checkout.provisions] == [
         ("ci.yml", {Cache.TOOLS: "python uv"}),
@@ -218,8 +218,7 @@ def test_the_steps_pair_with_the_file_declaring_them(sample: Sample):
         ("site.yml", {Cache.TOOLS: "python uv"}),
         ("site.yml", {Cache.TOOLS: "python uv"}),
         ("warm.yml", {Cache.TOOLS: "python uv"}),
-        ("warm.yml", {Cache.COMPILER: "", Cache.TOOLS: "python uv"}),
-        ("warm.yml", {Cache.TOOLS: "python uv"})
+        ("warm.yml", {Cache.COMPILER: "", Cache.TOOLS: "python uv"})
     ]
 
 
