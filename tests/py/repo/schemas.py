@@ -409,9 +409,7 @@ def test_a_step_reads_the_tasks_tools_and_summary_its_inputs_and_script_name():
     Asserts that a step reads the tasks its script runs through `mise run`,
     reading past a flag ahead of a task's name, the tools its `tools` input
     names as a set, the cache each of its `tools` and `cache` inputs names,
-    whether it saves them, whether it restores the package cache through a
-    fixed or a computed `packages` input, and whether its script names the
-    step summary.
+    whether it saves them, and whether its script names the step summary.
     """
     step = Step.model_validate(
         {
@@ -434,12 +432,6 @@ def test_a_step_reads_the_tasks_tools_and_summary_its_inputs_and_script_name():
         Cache.COMPILER: ""
     }
     assert Step.model_validate({"with": {"cache": "false"}}).caches == {}
-    assert Step.model_validate({"with": {"packages": "true"}}).packages
-    assert Step.model_validate(
-        {"with": {"packages": "${{ contains(matrix.tools, 'bun') }}"}}
-    ).packages
-    assert not Step.model_validate({"with": {"packages": False}}).packages
-    assert not Step().packages
     assert Step().tools == frozenset()
     assert Step().caches == {}
 
@@ -769,36 +761,10 @@ def test_an_action_reads_its_inputs_steps_and_anchors(sample: Sample):
     )
     action = Action.read(path)
 
-    assert action.inputs == ("cache", "packages", "save", "again", "tools")
+    assert action.inputs == ("cache", "save", "again", "tools")
     assert action.provisions
-    assert action.anchors == (9, 12)
+    assert action.anchors == (6, 9)
     assert not action.model_copy(update={"steps": ()}).provisions
-
-
-def test_an_action_reads_the_key_its_package_cache_restores_under(sample: Sample):
-    """
-    Asserts that a composite action finds the step restoring the package
-    cache, the files its key hashes, and the keys a step saves the cache
-    under to match it, and that a workflow saves it only under one of them.
-    """
-    root   = sample.root / ".github"
-    action = Action.read(root / "actions" / "provision" / "action.yml")
-    uses   = "$/.github/actions/provision"
-    warm   = Workflow.read(root / "workflows" / "warm.yml")
-
-    assert action.package.id == "packages"
-    assert action.hashed == ("docs/bun.lock",)
-    assert action.package_keys == {
-        "${{ steps.*.outputs.packages-key }}", "bun-${{ hashFiles('docs/bun.lock') }}"
-    }
-    assert warm.saves(action.package_keys, uses)
-    assert not (
-        Workflow.read(root / "workflows" / "ci.yml")
-                .saves(action.package_keys, uses)
-    )
-    assert not warm.saves((), uses)
-    assert not action.model_copy(update={"steps": ()}).hashed
-    assert not action.model_copy(update={"steps": ()}).package_keys
 
 
 def test_an_issue_reads_as_one_sentence():

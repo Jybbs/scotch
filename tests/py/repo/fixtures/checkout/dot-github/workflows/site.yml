@@ -9,7 +9,6 @@ jobs:
       - name: Install the tools
         uses: $/.github/actions/provision
         with:
-          packages: 'true'
           tools: python uv
       - name: Install the site's packages
         run: mise run site:install
