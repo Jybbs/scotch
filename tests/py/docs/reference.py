@@ -227,8 +227,7 @@ def test_the_pieces_tables_hold_the_board_the_license_and_each_reach(
 ):
     """
     Asserts that the first table holds each square's color and the set's
-    license, and the second a row per piece stating its
-    reach.
+    license, and the second a row per piece stating its reach.
     """
     assert "| Pieces | Colin M.L. Burnett's set | Wikimedia Commons | BSD |" in (
         reference.pieces

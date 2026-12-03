@@ -3,20 +3,20 @@ Holds `Outputs`, every file `scotch render docs` writes, which the command
 and the audit's `RenderCheck` both read, so the list is declared once.
 """
 
-from collections.abc import Iterable, Iterator
-from cyclopts        import App
-from functools       import cache, partial
-from html            import escape
+from collections.abc     import Iterable, Iterator
+from cyclopts            import App
+from functools           import cache, partial
+from html                import escape
 from importlib.resources import files
-from pathlib         import Path
-from pydantic        import RootModel
-from rich.console    import Console, RenderableType
-from rich.filesize   import decimal
-from rich.segment    import Segment
-from rich.style      import Style
-from rich.text       import Text
-from subprocess      import run
-from typing          import ClassVar, NamedTuple, Self
+from pathlib             import Path
+from pydantic            import RootModel
+from rich.console        import Console, RenderableType
+from rich.filesize       import decimal
+from rich.segment        import Segment
+from rich.style          import Style
+from rich.text           import Text
+from subprocess          import run
+from typing              import ClassVar, NamedTuple, Self
 
 from scotch.citations.schemas import References
 from scotch.cli.fetch         import Fetched
@@ -746,10 +746,10 @@ class Run(NamedTuple):
 
 def drawings() -> dict[str, str]:
     """
-    Reads the drawing of each piece from the SVG file of Colin M.L. Burnett's
-    set that `scotch.docs` carries for it, as its group of paths without the
-    `svg` element around it, keyed by the piece's symbol in Forsyth–Edwards
-    Notation and sorted by it.
+    Reads the drawing of each piece from the SVG file of Colin M.L.
+    Burnett's set that `scotch.docs` carries for it, as its group of paths
+    without the `svg` element around it, keyed by the piece's symbol in
+    Forsyth–Edwards Notation and sorted by it.
     """
     return dict(
         sorted(

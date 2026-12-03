@@ -185,20 +185,17 @@ def test_a_game_hashes_by_its_fields(read: Callable[..., list[Game]]):
     assert len({first, replayed, retagged}) == 3
 
 
-def test_a_game_python_chess_writes_reads_back_whole(
-    read     : Callable[..., list[Game]],
-    replayed : Game
-):
+def test_a_game_holds_its_fen_and_variant_tags_as_the_setup_the_readers_take():
     """
-    Asserts that each known game python-chess exports reads back with the
-    same tags and the same moves and with no error.
+    Asserts that `setup` holds the `FEN` and `Variant` tags, each as `None`
+    where the game carries none.
     """
-    exported    = PgnGame.from_board(replay(replayed))
-    [read_back] = read(str(exported))
-
-    assert read_back.errors == ()
-    assert read_back.moves == tuple(move.uci() for move in exported.mainline_moves())
-    assert read_back.tags == dict(exported.headers)
+    assert Game(errors=(), moves=(), tags={}).setup == {"fen": None, "variant": None}
+    assert Game(
+        errors = (),
+        moves  = (),
+        tags   = {"FEN": "8/8/8/8/8/8/8/K6k w - - 0 1", "Variant": "Atomic"}
+    ).setup == {"fen": "8/8/8/8/8/8/8/K6k w - - 0 1", "variant": "Atomic"}
 
 
 @mark.parametrize(
@@ -254,6 +251,22 @@ def test_a_variant_tag_adds_one_problem_for_any_variant_but_standard(
 
     assert game.errors == errors
     assert game.problems == problems
+
+
+def test_a_game_python_chess_writes_reads_back_whole(
+    read     : Callable[..., list[Game]],
+    replayed : Game
+):
+    """
+    Asserts that each known game python-chess exports reads back with the
+    same tags and the same moves and with no error.
+    """
+    exported    = PgnGame.from_board(replay(replayed))
+    [read_back] = read(str(exported))
+
+    assert read_back.errors == ()
+    assert read_back.moves == tuple(move.uci() for move in exported.mainline_moves())
+    assert read_back.tags == dict(exported.headers)
 
 
 def test_a_game_rated_below_the_floor_holds_no_moves_and_keeps_its_tags():
@@ -677,23 +690,6 @@ def test_an_illegal_move_is_recorded_without_being_logged(
     assert caplog.records == []
 
 
-def test_fens_writes_the_position_at_the_start_and_after_each_move():
-    """
-    Asserts that `fens` writes one position per point of the mainline, the
-    starting position first, as python-chess writes each.
-    """
-    played = line("e4", "e5")
-    board  = Board()
-
-    assert played.fens == (
-        board.fen(),
-        *(
-            board.push(Move.from_uci(uci)) or board.fen()
-            for uci in ("e2e4", "e7e5")
-        )
-    )
-
-
 def test_every_frame_draws_its_position_under_numbers_kept_from_the_first(
     replayed : Game,
     subtests : Subtests
@@ -745,6 +741,19 @@ def test_every_position_yields_a_key_and_a_placement_and_every_move_a_san(
         replayed.moves
     )
     assert replayed.placements[-1] == replay.board_fen()
+
+
+def test_fens_writes_the_position_at_the_start_and_after_each_move():
+    """
+    Asserts that `fens` writes one position per point of the mainline, the
+    starting position first, as python-chess writes each.
+    """
+    board = Board()
+
+    assert line("e4", "e5").fens == (
+        board.fen(),
+        *(board.push(Move.from_uci(uci)) or board.fen() for uci in ("e2e4", "e7e5"))
+    )
 
 
 def test_first_reads_the_first_game_a_file_holds(pgn: Callable[..., Path]):

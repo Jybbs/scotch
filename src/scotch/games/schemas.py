@@ -4,8 +4,8 @@ read into, beside the `Origin` naming the file of the store's sources it was
 read from and the `Frame` each position of its mainline is drawn as.
 """
 
-from collections.abc import Iterable, Iterator, Mapping
-from functools       import cached_property
+from collections.abc         import Iterable, Iterator, Mapping
+from functools               import cached_property
 from importlib.resources.abc import Traversable
 from itertools               import islice
 from operator                import itemgetter
@@ -13,7 +13,7 @@ from pydantic                import BaseModel, Field, PositiveInt
 from typing       import Self
 from urllib.parse import unquote, urlsplit
 
-from scotch.games import readers
+from scotch.games        import readers
 from scotch.games.boards import NULL, TAG_ROSTER, fullmove, parse_square, pieces, white
 
 
@@ -69,12 +69,12 @@ class Frame(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         san     : str | None = None
     ) -> Self:
         """
-        Reads each piece of `board`, the symbol each square holds, beside the
-        number `numbers` holds for its square, after the move `move` names in
-        UCI notation, written as `san`, reached it.
+        Reads each piece of `board`, the symbol each square holds, beside
+        the number `numbers` holds for its square, after the move `move`
+        names in UCI notation, written as `san`, reached it.
         """
         return cls(
-            move   = (
+            move = (
                 (parse_square(move[:2]), parse_square(move[2:4]))
                 if move and move != NULL
                 else None
@@ -189,8 +189,7 @@ class Game(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         """
         return readers.encoded(
             self.moves,
-            fen     = self.tags.get("FEN"),
-            variant = self.tags.get("Variant")
+            **self.setup
         )
 
     @cached_property
@@ -204,8 +203,7 @@ class Game(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         return tuple(
             readers.fens(
                 self.moves,
-                fen     = self.tags.get("FEN"),
-                variant = self.tags.get("Variant")
+                **self.setup
             )
         )
 
@@ -213,10 +211,10 @@ class Game(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     def frames(self) -> tuple[Frame, ...]:
         """
         Draws each position of the mainline `fens` writes, numbering each
-        piece by the square it stands on at the first position and moving its
-        number with it, the rook's along with the king's where a move castles,
-        so a drawing can follow one piece from position to position. A pawn
-        promoting keeps its number under its new symbol.
+        piece by the square it stands on at the first position and moving
+        its number with it, the rook's along with the king's where a
+        move castles, so a drawing can follow one piece from position to
+        position. A pawn promoting keeps its number under its new symbol.
         """
         if not self.fens:
             return ()
@@ -241,8 +239,7 @@ class Game(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         return readers.pgn(
             list(self.tags.items()),
             self.moves,
-            fen     = self.tags.get("FEN"),
-            variant = self.tags.get("Variant")
+            **self.setup
         )
 
     @cached_property
@@ -306,10 +303,18 @@ class Game(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         return tuple(
             readers.scored(
                 self.moves,
-                fen     = self.tags.get("FEN"),
-                variant = self.tags.get("Variant")
+                **self.setup
             )[0]
         )
+
+    @property
+    def setup(self) -> dict[str, str | None]:
+        """
+        Holds the `FEN` and `Variant` tags as the `fen` and `variant`
+        arguments the readers take to set up the position the mainline
+        starts from.
+        """
+        return {"fen": self.tags.get("FEN"), "variant": self.tags.get("Variant")}
 
     @property
     def standard(self) -> bool:
@@ -423,7 +428,7 @@ class Game(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         moved[end] = moved.pop(start)
 
         if board[start] in "Kk" and abs(start % 8 - end % 8) == 2:
-            rook, to = (7, 5) if end > start else (0, 3)
+            rook, to             = (7, 5) if end > start else (0, 3)
             moved[8 * rank + to] = moved.pop(8 * rank + rook)
 
         return moved
@@ -432,10 +437,10 @@ class Game(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         """
         Writes at most `plies` of the moves played from the position at
         `ply` in SAN, or every one where `plies` is `None`, and nothing
-        where the game ends there. Each of White's moves and a first move
-        of Black's follow their move number as python-chess's
-        `Board.variation_san` writes them (`22. Bc2`, `13...Bxa1`), and a null
-        move reads `--`, which that call refuses as illegal.
+        where the game ends there. Each of White's moves and a first
+        move of Black's follow their move number as python-chess's
+        `Board.variation_san` writes them (`22. Bc2`, `13...Bxa1`), and a
+        null move reads `--`, which that call refuses as illegal.
         """
         return " ".join(
             f"{fullmove(fen)}. {san}"

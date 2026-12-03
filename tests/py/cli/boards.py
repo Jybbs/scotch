@@ -8,8 +8,8 @@ from rich.console import Console
 from rich.table   import Table
 from rich.text    import Text
 
-from scotch.cli.boards import Chessboard
-from scotch.cli.style  import gutter
+from scotch.cli.boards   import Chessboard
+from scotch.cli.style    import gutter
 from scotch.games.boards import STARTING_FEN
 
 

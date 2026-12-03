@@ -23,6 +23,7 @@ python-chess reads and keys, the store's own reader before the crate:
 from chess          import Board, Move, Piece, SQUARES, square_name
 from chess.pgn      import Game as PgnGame, GameBuilder, Headers, SKIP, SkipType, read_game
 from chess.polyglot import POLYGLOT_RANDOM_ARRAY, zobrist_hash
+from common.games   import KNOWN, line, replay
 from functools      import partial
 from io             import StringIO
 from pathlib        import Path
@@ -30,12 +31,10 @@ from pytest         import Subtests, mark, param, raises
 from sys            import get_int_max_str_digits, maxunicode
 from unicodedata    import category
 
-from common.games       import KNOWN, line, replay
 from scotch.games.readers import (
-    STANDARD, fens, keys, pgn, placed, polyglot, read, reach, scored, trails
+    STANDARD, fens, keys, placed, polyglot, reach, read, scored, trails
 )
 from scotch.games.schemas import Game
-
 
 BLACK_TO_MOVE = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1"
 """
@@ -150,21 +149,6 @@ def test_an_en_passant_capture_no_legal_move_plays_leaves_the_key_as_without_it(
     assert keys([], fen=legal) != keys([], fen=closed)
 
 
-def test_scored_writes_each_move_and_placement_as_python_chess_writes_it(
-    replayed: Game
-):
-    """
-    Asserts that `scored` writes each move of each known game in SAN and the
-    placement of each position it reaches as python-chess's `Board.san` and
-    `Board.board_fen` write them.
-    """
-    mainline   = list(PgnGame.from_board(replay(replayed)).mainline())
-    sans       = [node.san() for node in mainline]
-    placements = [Board().board_fen(), *(node.board().board_fen() for node in mainline)]
-
-    assert scored(list(replayed.moves)) == (sans, placements)
-
-
 def test_fens_writes_each_position_as_python_chess_writes_it(replayed: Game):
     """
     Asserts that `fens` writes the position of each known game at the start
@@ -192,24 +176,6 @@ def test_fens_writes_nothing_where_the_tags_set_up_no_position():
     assert len(fens(["e2e4", "e2e4", "e7e5"])) == 2
 
 
-@mark.parametrize("name", ["en-passant", "no-moves", "queenside-castling", "stored-1"])
-def test_pgn_writes_a_game_as_python_chess_writes_it(
-    name     : str,
-    subtests : Subtests
-):
-    """
-    Asserts that `pgn` writes the tags, a blank line, and the mainline of a
-    game on one line as python-chess's `str` writes it, and a null move and a
-    black first move as it writes them.
-    """
-    for game in (KNOWN[name], line("e4", "--", "d4"), line("a6", FEN=BLACK_TO_MOVE)):
-        with subtests.test(game=game.pgn):
-            expected = PgnGame(headers=game.tags)
-            expected.add_line(map(Move.from_uci, game.moves))
-
-            assert game.pgn == str(expected)
-
-
 def test_placed_replays_the_san_of_a_line_to_its_placement():
     """
     Asserts that `placed` plays a line of SAN from the standard starting
@@ -218,7 +184,7 @@ def test_placed_replays_the_san_of_a_line_to_its_placement():
     """
     board = Board()
 
-    sans  = "e4 d5 exd5 Qxd5 Nc3 Qa5".split()
+    sans = "e4 d5 exd5 Qxd5 Nc3 Qa5".split()
 
     for san in sans:
         board.push_san(san)
@@ -227,6 +193,24 @@ def test_placed_replays_the_san_of_a_line_to_its_placement():
 
     with raises(ValueError, match="illegal san: 'Qxf7'"):
         placed(["e4", "e5", "Qxf7"])
+
+
+@mark.parametrize("name", ["en-passant", "no-moves", "queenside-castling", "stored-1"])
+def test_pgn_writes_a_game_as_python_chess_writes_it(
+    name     : str,
+    subtests : Subtests
+):
+    """
+    Asserts that `pgn` writes the tags, a blank line, and the mainline of a
+    game on one line as python-chess's `str` writes it, and a null move and
+    a black first move as it writes them.
+    """
+    for game in (KNOWN[name], line("e4", "--", "d4"), line("a6", FEN=BLACK_TO_MOVE)):
+        with subtests.test(game=game.pgn):
+            expected = PgnGame(headers=game.tags)
+            expected.add_line(map(Move.from_uci, game.moves))
+
+            assert game.pgn == str(expected)
 
 
 def test_polyglot_lists_the_numbers_of_polyglots_table():
@@ -254,7 +238,25 @@ def test_reach_counts_the_squares_a_piece_moves_to_as_python_chess_counts_them(
             board.turn = piece.color
 
             with subtests.test(piece=symbol, square=square):
-                assert reach(symbol, square_name(square)) == board.pseudo_legal_moves.count()
+                assert reach(
+                    symbol,
+                    square_name(square)
+                ) == board.pseudo_legal_moves.count()
+
+
+def test_scored_writes_each_move_and_placement_as_python_chess_writes_it(
+    replayed: Game
+):
+    """
+    Asserts that `scored` writes each move of each known game in SAN and the
+    placement of each position it reaches as python-chess's `Board.san` and
+    `Board.board_fen` write them.
+    """
+    mainline   = list(PgnGame.from_board(replay(replayed)).mainline())
+    sans       = [node.san() for node in mainline]
+    placements = [Board().board_fen(), *(node.board().board_fen() for node in mainline)]
+
+    assert scored(list(replayed.moves)) == (sans, placements)
 
 
 @mark.parametrize(

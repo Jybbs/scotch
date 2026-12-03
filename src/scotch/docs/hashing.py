@@ -10,7 +10,7 @@ from pydantic  import BaseModel, NonNegativeInt, computed_field
 from typing    import ClassVar, Self
 
 from scotch.games         import readers
-from scotch.games.boards  import COLORS, FILES, PIECES, pieces, square_name
+from scotch.games.boards  import FILES, named, pieces, square_name
 from scotch.games.schemas import Game
 
 POLYGLOT = tuple(readers.polyglot())
@@ -96,11 +96,12 @@ class Term(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     @classmethod
     def combined(cls, fen: str) -> tuple[Self, ...]:
         """
-        Lists every number the key of the position `fen` sets up combines, as
-        python-chess's `ZobristHasher` reads them, save that the en passant
-        file counts only where a legal move plays the capture, as the index
-        keys it: one for each piece on its square, a1 first, one for each
-        castling right, one for the file, and one where White is to move.
+        Lists every number the key of the position `fen` sets up combines,
+        as python-chess's `ZobristHasher` reads them, save that the en
+        passant file counts only where a legal move plays the capture, as
+        the index keys it: one for each piece on its square, a1 first, one
+        for each castling right, one for the file, and one where White is
+        to move.
         """
         _, turn, castling, passant, *_ = fen.split(" ")
         rights = (
@@ -115,16 +116,16 @@ class Term(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
                 cls(
                     index = 64 * (2 * "pnbrqk".index(symbol.lower()) + symbol.isupper())
                     + square,
-                    name  = (
-                        f"{COLORS[symbol.isupper()].title()}"
-                        f" {PIECES[symbol.lower()]} {square_name(square)}"
-                    ),
+                    name   = f"{named(symbol)} {square_name(square)}",
                     piece  = symbol,
                     square = square
                 )
                 for square, symbol in sorted(pieces(fen).items())
             ),
-            *(cls(index=index, name=name) for index, name, right in rights if right in castling),
+            *(cls(
+                index = index,
+                name  = name
+            ) for index, name, right in rights if right in castling),
             *(
                 (
                     cls(

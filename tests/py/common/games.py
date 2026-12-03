@@ -33,19 +33,6 @@ def fixtured() -> dict[str, Game]:
     return games
 
 
-def replay(game: Game) -> Board:
-    """
-    Plays the moves of `game` through python-chess from the position its tags
-    set up, which holds each move on the board's stack.
-    """
-    board = Headers(game.tags).board()
-
-    for uci in game.moves:
-        board.push_uci(uci)
-
-    return board
-
-
 def line(*sans: str, origin: Origin | None = None, **tags: str) -> Game:
     """
     Builds a game of the moves `sans` names in SAN, played from the
@@ -62,6 +49,19 @@ def line(*sans: str, origin: Origin | None = None, **tags: str) -> Game:
         origin = origin,
         tags   = dict(headers)
     )
+
+
+def replay(game: Game) -> Board:
+    """
+    Plays the moves of `game` through python-chess from the position its
+    tags set up, which holds each move on the board's stack.
+    """
+    board = Headers(game.tags).board()
+
+    for uci in game.moves:
+        board.push_uci(uci)
+
+    return board
 
 
 KNOWN = frozendict(

@@ -31,7 +31,7 @@ from scotch.docs.marks       import Marks
 from scotch.docs.tallies     import markdown
 from scotch.docs.terms       import Terms
 from scotch.games            import readers
-from scotch.games.boards     import COLORS, PIECES
+from scotch.games.boards     import named
 from scotch.identity.schemas import Color, Identity, Role
 from scotch.index.schemas    import COLUMNS, Export, Side, Span
 from scotch.index.tables     import PositionIndex
@@ -575,14 +575,6 @@ def fields(record: type[BaseModel]) -> list[dict[str, str]]:
         }
         for name, field in record.model_json_schema()["properties"].items()
     ]
-
-
-def named(piece: str) -> str:
-    """
-    Writes the color and the name of the piece whose symbol in Forsyth–Edwards
-    Notation is `piece`.
-    """
-    return f"{COLORS[piece.isupper()].title()} {PIECES[piece.lower()]}"
 
 
 def ratio(color: Color, ground: Color) -> str:

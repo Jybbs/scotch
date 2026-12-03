@@ -26,16 +26,15 @@ The move in Universal Chess Interface (UCI) notation that passes the turn.
 """
 
 PIECES = {
-    "p" : "pawn",
-    "n" : "knight",
     "b" : "bishop",
-    "r" : "rook",
+    "k" : "king",
+    "n" : "knight",
+    "p" : "pawn",
     "q" : "queen",
-    "k" : "king"
+    "r" : "rook"
 }
 """
-The name of each kind of piece, by its lowercase symbol in FEN, in the order
-Polyglot's table numbers them.
+The name of each kind of piece, by its lowercase symbol in FEN.
 """
 
 STARTING_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
@@ -57,19 +56,27 @@ def fullmove(fen: str) -> int:
     return int(fen.rsplit(" ", 1)[-1])
 
 
+def named(piece: str) -> str:
+    """
+    Writes the color and the name of the piece whose symbol in FEN is
+    `piece`.
+    """
+    return f"{COLORS[piece.isupper()].title()} {PIECES[piece.lower()]}"
+
+
 def parse_square(name: str) -> int:
     """
-    Reads a square's name such as `e4` as its number, counted from 0 at a1 to
-    63 at h8.
+    Reads a square's name such as `e4` as its number, counted from 0 at a1
+    to 63 at h8.
     """
     return 8 * (int(name[1]) - 1) + FILES.index(name[0])
 
 
 def pieces(fen: str) -> dict[int, str]:
     """
-    Reads the piece on each occupied square of the position `fen` sets up, as
-    its symbol in FEN keyed by the square's number counted from 0 at a1 to 63
-    at h8.
+    Reads the piece on each occupied square of the position `fen` sets up,
+    as its symbol in FEN keyed by the square's number counted from 0 at a1
+    to 63 at h8.
     """
     placed = {}
 
@@ -88,8 +95,8 @@ def pieces(fen: str) -> dict[int, str]:
 
 def square_name(square: int) -> str:
     """
-    Writes the name of the square numbered `square` from 0 at a1 to 63 at h8,
-    such as `e4`.
+    Writes the name of the square numbered `square` from 0 at a1 to 63 at
+    h8, such as `e4`.
     """
     return f"{FILES[square % 8]}{square // 8 + 1}"
 
