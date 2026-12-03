@@ -72,8 +72,8 @@ export const NOT_FOUND: DefaultTheme.NotFoundOptions = {
   title     : 'No Page Here'
 }
 /**
- * The chess pieces python-chess draws, by Cburnett, beside the license and the
- * page Wikimedia Commons lists them under.
+ * The chess pieces the site draws, by Cburnett, beside the license and the page
+ * Wikimedia Commons lists them under.
  */
 const PIECES = {
   author  : 'Cburnett',

@@ -1009,7 +1009,7 @@ def test_an_answer_counts_each_game_under_the_move_from_its_first_reach(
         game.sans[first] for game, first in reached if first < len(game.moves)
     )
     answer = PositionIndex.build(store).answer(
-        store[0].at(ply).fen(),
+        store[0].at(ply),
         top = len(store)
     )
 
@@ -1084,7 +1084,7 @@ def test_an_answer_for_a_position_no_game_reaches_holds_nothing(index: PositionI
     """
     assert index.answer("1. h4 h5", top=1) == Answer(
         ended   = Reply(outcomes=(0, 0, 0, 0), san="end"),
-        fen     = line("h4", "h5").at(2).fen(),
+        fen     = line("h4", "h5").at(2),
         games   = (),
         replies = ()
     )

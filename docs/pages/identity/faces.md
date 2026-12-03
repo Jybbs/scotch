@@ -16,14 +16,14 @@ Three faces set the site, one for headings, one for reading, and one for anythin
 
 ## The Board and Pieces
 
-Every drawing on the site sets the same board in Cashmere and Walnut and the same pieces, so a position reads alike on every page. The pieces are Colin M.L. Burnett's set, as [python-chess ships it](https://python-chess.readthedocs.io/en/v1.11.2/svg.html), triple licensed under the GFDL, BSD, and GPL.
+Every drawing on the site sets the same board in Cashmere and Walnut and the same pieces, so a position reads alike on every page. The pieces are Colin M.L. Burnett's set, carried from its [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces) source as SVG under its BSD license.
 
 <!-- pieces -->
 | **Part** | **Name** | **Source** | **Value** |
 |---|---|---|---|
 | Light square | Cashmere | Palette | `#e3c3a3` |
 | Dark square | Walnut | Palette | `#764017` |
-| Pieces | Colin M.L. Burnett's set | python-chess | GFDL, BSD, GPL |
+| Pieces | Colin M.L. Burnett's set | Wikimedia Commons | BSD |
 
 | **Piece** | **Symbol** | **Square** | **Squares Reached** |
 |---|---:|---:|---:|

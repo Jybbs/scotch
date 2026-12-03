@@ -63,7 +63,7 @@ def test_game_prints_the_stored_game_a_reference_names(
 
     read = read_game(StringIO(capsys.readouterr().out))
 
-    assert list(read.mainline_moves()) == list(indexed.moves)
+    assert [move.uci() for move in read.mainline_moves()] == list(indexed.moves)
     assert dict(read.headers) == dict(indexed.tags)
 
 

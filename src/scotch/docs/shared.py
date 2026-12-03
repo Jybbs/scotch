@@ -7,12 +7,12 @@ whose properties write the tables that page sets beneath its figures and the
 figures it sets inside its sentences.
 """
 
-from chess           import Board, Move
 from collections.abc import Sequence
 from pydantic        import BaseModel, NonNegativeInt, computed_field
 from typing          import Self
 
 from scotch.docs.tallies import ended, markdown, notated
+from scotch.games       import readers
 
 
 class Crowd(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -90,13 +90,7 @@ class Line(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         position, beside the `games` playing them in order and the `reach`
         reaching their position by any order.
         """
-        board = Board()
-
-        return cls(
-            games = games,
-            reach = reach,
-            sans  = [board.san_and_push(Move.from_uci(uci)) for uci in moves]
-        )
+        return cls(games=games, reach=reach, sans=readers.scored(moves)[0])
 
     @computed_field
     @property
@@ -108,12 +102,7 @@ class Line(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
             The piece placement of the position the line reaches, the first
             field of its Forsyth–Edwards Notation (FEN).
         """
-        board = Board()
-
-        for san in self.sans:
-            board.push_san(san)
-
-        return board.board_fen()
+        return readers.placed(self.sans)
 
 
 class Parting(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

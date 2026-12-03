@@ -4,13 +4,13 @@ table each move of a line turns in its key, and the `Passant` positions
 whose en passant file the key reads or leaves out.
 """
 
-from chess        import Board
 from common.games import line
 from functools    import reduce
 from operator     import xor
 from pytest       import mark
 
 from scotch.docs.hashing import Hashing, Passant, Term, Turn
+from scotch.games        import readers
 
 
 def keyed(terms: tuple[Term, ...]) -> int:
@@ -72,7 +72,7 @@ def test_the_key_counts_the_en_passant_file_only_where_the_capture_is_legal(
     Asserts that the en passant file joins the key where the pawn beside it
     may capture, and stays out where its king's pin forbids the capture.
     """
-    names = [term.name for term in Term.combined(Board(fen))]
+    names = [term.name for term in Term.combined(readers.fens([], fen=fen)[0])]
 
     assert [name for name in names if name.startswith("En passant")] == file
 

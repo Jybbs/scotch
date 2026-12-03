@@ -4,13 +4,13 @@ each of its ranks, whichever pieces stand on them and whatever the column it
 is set in.
 """
 
-from chess        import Board
 from rich.console import Console
 from rich.table   import Table
 from rich.text    import Text
 
 from scotch.cli.boards import Chessboard
 from scotch.cli.style  import gutter
+from scotch.games.boards import STARTING_FEN
 
 
 def test_a_board_with_no_color_set_marks_each_empty_dark_square_with_a_dot():
@@ -21,7 +21,7 @@ def test_a_board_with_no_color_set_marks_each_empty_dark_square_with_a_dot():
     console = Console(color_system="truecolor", force_terminal=True, no_color=True)
 
     with console.capture() as capture:
-        console.print(Chessboard(Board()))
+        console.print(Chessboard(STARTING_FEN))
 
     assert "·" in capture.get()
 
@@ -35,7 +35,7 @@ def test_every_rank_of_a_board_with_black_pawns_holds_the_same_cells():
     parts = Table.grid(padding=(0, 4))
     parts.add_column()
     parts.add_column()
-    parts.add_row(Chessboard(Board("r3k3/p6p/8/8/8/8/8/4K3 w - - 0 1")), Text("beside"))
+    parts.add_row(Chessboard("r3k3/p6p/8/8/8/8/8/4K3 w - - 0 1"), Text("beside"))
 
     console = Console(color_system="truecolor", force_terminal=True, width=80)
     widths  = [

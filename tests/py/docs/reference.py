@@ -6,14 +6,13 @@ data directory, of each section of `positions.bin`, and of each field of the
 match file and the manifest.
 """
 
-from chess   import Piece
 from json    import dumps
 from pathlib import Path
 from pytest  import MonkeyPatch, Subtests, fixture, mark, param
 from pytest_subprocess.fake_process import FakeProcess
 
 from scotch.cli.settings     import Settings
-from scotch.docs.reference   import Reference, reach, typed
+from scotch.docs.reference   import Reference, typed
 from scotch.games            import readers
 from scotch.identity.schemas import Identity
 
@@ -36,30 +35,6 @@ def reference(tmp_path: Path) -> Reference:
     )
 
     return Reference(root=tmp_path)
-
-
-@mark.parametrize(
-    ("symbol", "square", "squares"),
-    [
-        param("Q", "d4", 27, id="queen"),
-        param("R", "d4", 14, id="rook"),
-        param("B", "d4", 13, id="bishop"),
-        param("N", "d4", 8, id="knight"),
-        param("K", "d4", 8, id="king"),
-        param("P", "d2", 2, id="pawn-at-home"),
-        param("p", "d7", 2, id="black-pawn-at-home")
-    ]
-)
-def test_reach_counts_the_squares_a_piece_moves_to_on_an_empty_board(
-    symbol  : str,
-    square  : str,
-    squares : int
-):
-    """
-    Asserts the count of squares each kind of piece reaches, a pawn's double
-    step from its home rank among them.
-    """
-    assert reach(Piece.from_symbol(symbol), square) == squares
 
 
 def test_each_file_names_the_commands_reading_it(reference: Reference):
@@ -252,10 +227,10 @@ def test_the_pieces_tables_hold_the_board_the_license_and_each_reach(
 ):
     """
     Asserts that the first table holds each square's color and the set's
-    license from python-chess, and the second a row per piece stating its
+    license, and the second a row per piece stating its
     reach.
     """
-    assert "| Pieces | Colin M.L. Burnett's set | python-chess | GFDL, BSD, GPL |" in (
+    assert "| Pieces | Colin M.L. Burnett's set | Wikimedia Commons | BSD |" in (
         reference.pieces
     )
     assert "| White queen | `Q` | d4 | 27 |" in reference.pieces

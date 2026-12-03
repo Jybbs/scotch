@@ -4,6 +4,7 @@ Algebraic Notation (SAN) for a test to read, and `KNOWN`, the games a
 parametrized case replays.
 """
 
+from chess     import Board
 from chess.pgn import Headers, read_game
 from functools import partial
 from pathlib   import Path
@@ -25,11 +26,24 @@ def fixtured() -> dict[str, Game]:
             for place, game in enumerate(iter(partial(read_game, handle), None), 1):
                 games[f"{path.stem}-{place}"] = Game(
                     errors = (),
-                    moves  = tuple(game.mainline_moves()),
+                    moves  = tuple(move.uci() for move in game.mainline_moves()),
                     tags   = dict(game.headers)
                 )
 
     return games
+
+
+def replay(game: Game) -> Board:
+    """
+    Plays the moves of `game` through python-chess from the position its tags
+    set up, which holds each move on the board's stack.
+    """
+    board = Headers(game.tags).board()
+
+    for uci in game.moves:
+        board.push_uci(uci)
+
+    return board
 
 
 def line(*sans: str, origin: Origin | None = None, **tags: str) -> Game:
@@ -44,7 +58,7 @@ def line(*sans: str, origin: Origin | None = None, **tags: str) -> Game:
 
     return Game(
         errors = (),
-        moves  = [board.push_san(san) for san in sans],
+        moves  = [board.push_san(san).uci() for san in sans],
         origin = origin,
         tags   = dict(headers)
     )

@@ -210,6 +210,57 @@ impl Board {
         (sans, placements)
     }
 
+    /// Writes the position in FEN at this board and after each move of
+    /// `moves`, each named in UCI notation, stopping at the first move not
+    /// legal where it is played.
+    pub fn walked(mut self, moves: impl IntoIterator<Item = impl AsRef<str>>) -> Vec<String> {
+        let mut fens: Vec<String> = self.fen().into_iter().collect();
+
+        for uci in moves {
+            if !self.named(uci.as_ref()).is_some_and(|turn| self.take(turn)) {
+                break;
+            }
+
+            let Ok(fen) = self.fen() else { break };
+            fens.push(fen);
+        }
+
+        fens
+    }
+
+    /// Writes the move tokens of `moves`, each named in UCI notation, as
+    /// python-chess's `StringExporter` writes a mainline: a move number
+    /// before each of White's moves and before the first move, then the SAN,
+    /// each token ending in a space, stopping at the first move not legal
+    /// where it is played.
+    pub fn tokens(mut self, moves: impl IntoIterator<Item = impl AsRef<str>>) -> Vec<String> {
+        let mut tokens = Vec::new();
+
+        for uci in moves {
+            let Some(turn) = self.named(uci.as_ref()) else {
+                break;
+            };
+            let Ok(fen) = self.fen() else { break };
+            let white = self.position.turn() == Color::White;
+
+            if white || tokens.is_empty() {
+                let number = fen.rsplit(' ').next().unwrap_or_default();
+                tokens.push(format!("{number}{} ", if white { "." } else { "..." }));
+            }
+
+            let san = match turn {
+                Turn::Move(m) => {
+                    SanPlus::from_move_and_play_unchecked(&mut self.position, m).to_string()
+                }
+                Turn::Null if self.pass() => "--".to_owned(),
+                Turn::Null => break,
+            };
+            tokens.push(format!("{san} "));
+        }
+
+        tokens
+    }
+
     /// Plays a null move as python-chess pushes one, passing the turn,
     /// clearing the en passant square, and counting the ply, or returns
     /// `false` where the side passing the turn is in check, since no

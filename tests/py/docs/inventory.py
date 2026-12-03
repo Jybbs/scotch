@@ -22,7 +22,7 @@ from scotch.cli              import app
 from scotch.cli.settings     import Settings
 from scotch.docs.census      import Census
 from scotch.docs.commands    import Commands, commands
-from scotch.docs.inventory   import Outputs, Run, terminal, tint, tracked
+from scotch.docs.inventory   import Outputs, Run, drawings, terminal, tint, tracked
 from scotch.docs.outputs     import Document, Figures, Footnotes, Region
 from scotch.docs.project     import Project
 from scotch.docs.tallies     import Tally
@@ -64,6 +64,15 @@ def measured() -> dict[str, str]:
         "methods/reading.md"    : marked("illegal"),
         "reference/commands.md" : marked(*(f"run-{run}" for run in RUNS))
     }
+
+
+def test_the_piece_drawings_the_repository_carries_match_the_set_python_chess_draws():
+    """
+    Asserts that the SVG files `scotch.docs` carries for Colin M.L. Burnett's
+    set read back as the drawings `chess.svg` holds for the same pieces, so
+    the site draws the pieces it always has.
+    """
+    assert drawings() == dict(sorted(PIECES.items()))
 
 
 def test_a_run_writes_its_lines_as_the_styled_runs_a_terminal_colors():

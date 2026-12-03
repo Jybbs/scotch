@@ -5,14 +5,18 @@ en passant file the key reads or leaves out, which `scotch render docs`
 writes out as the JSON the Position Keys page draws.
 """
 
-from chess          import Board, COLOR_NAMES, FILE_NAMES, piece_name, square_file, square_name
-from chess.polyglot import POLYGLOT_RANDOM_ARRAY
-from itertools      import pairwise
-from pydantic       import BaseModel, NonNegativeInt, computed_field
-from typing         import ClassVar, Self
+from itertools import pairwise
+from pydantic  import BaseModel, NonNegativeInt, computed_field
+from typing    import ClassVar, Self
 
 from scotch.games         import readers
+from scotch.games.boards  import COLORS, FILES, PIECES, pieces, square_name
 from scotch.games.schemas import Game
+
+POLYGLOT = tuple(readers.polyglot())
+"""
+The 781 numbers of Polyglot's table, as shakmaty's `ZobristValue` gives them.
+"""
 
 
 class Passant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -48,18 +52,16 @@ class Passant(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         Keys the position `fen` sets up with its en passant square and
         without.
         """
-        board                = Board(fen)
-        bare                 = board.copy()
-        bare.ep_square       = None
-        [counted], [cleared] = (readers.keys([], fen=each.fen()) for each in (
-            board, bare
-        ))
+        [written]            = readers.fens([], fen=fen)
+        fields               = written.split(" ")
+        bare                 = " ".join((*fields[:3], "-", *fields[4:]))
+        [counted], [cleared] = (readers.keys([], fen=each) for each in (written, bare))
 
         return cls(
             cleared = f"{cleared:016x}",
             counted = f"{counted:016x}",
             fen     = fen,
-            legal   = board.has_legal_en_passant()
+            legal   = fields[3] != "-"
         )
 
 
@@ -92,47 +94,48 @@ class Term(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     """
 
     @classmethod
-    def combined(cls, board: Board) -> tuple[Self, ...]:
+    def combined(cls, fen: str) -> tuple[Self, ...]:
         """
-        Lists every number the key of `board` combines, as python-chess's
-        `ZobristHasher` reads them, save that the en passant file counts
-        only where a legal move plays the capture, as the index keys it: one
-        for each piece on its square, a1 first, one for each castling right,
-        one for the file, and one where White is to move.
+        Lists every number the key of the position `fen` sets up combines, as
+        python-chess's `ZobristHasher` reads them, save that the en passant
+        file counts only where a legal move plays the capture, as the index
+        keys it: one for each piece on its square, a1 first, one for each
+        castling right, one for the file, and one where White is to move.
         """
+        _, turn, castling, passant, *_ = fen.split(" ")
         rights = (
-            (768, "White castling short", board.has_kingside_castling_rights(True)),
-            (769, "White castling long", board.has_queenside_castling_rights(True)),
-            (770, "Black castling short", board.has_kingside_castling_rights(False)),
-            (771, "Black castling long", board.has_queenside_castling_rights(False))
+            (768, "White castling short", "K"),
+            (769, "White castling long", "Q"),
+            (770, "Black castling short", "k"),
+            (771, "Black castling long", "q")
         )
-        passant = board.ep_square if board.has_legal_en_passant() else None
 
         return (
             *(
                 cls(
-                    index = 64 * ((piece.piece_type - 1) * 2 + piece.color) + square,
+                    index = 64 * (2 * "pnbrqk".index(symbol.lower()) + symbol.isupper())
+                    + square,
                     name  = (
-                        f"{COLOR_NAMES[piece.color].title()}"
-                        f" {piece_name(piece.piece_type)} {square_name(square)}"
+                        f"{COLORS[symbol.isupper()].title()}"
+                        f" {PIECES[symbol.lower()]} {square_name(square)}"
                     ),
-                    piece  = piece.symbol(),
+                    piece  = symbol,
                     square = square
                 )
-                for square, piece in sorted(board.piece_map().items())
+                for square, symbol in sorted(pieces(fen).items())
             ),
-            *(cls(index=index, name=name) for index, name, held in rights if held),
+            *(cls(index=index, name=name) for index, name, right in rights if right in castling),
             *(
                 (
                     cls(
-                        index = 772 + square_file(passant),
-                        name  = f"En passant, {FILE_NAMES[square_file(passant)]} file"
+                        index = 772 + FILES.index(passant[0]),
+                        name  = f"En passant, {passant[0]} file"
                     ),
                 )
-                if passant is not None
+                if passant != "-"
                 else ()
             ),
-            *((cls(index=780, name="White to move"),) if board.turn else ())
+            *((cls(index=780, name="White to move"),) if turn == "w" else ())
         )
 
     @computed_field
@@ -141,7 +144,7 @@ class Term(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         """
         Writes the number as its sixteen hexadecimal digits.
         """
-        return f"{POLYGLOT_RANDOM_ARRAY[self.index]:016x}"
+        return f"{POLYGLOT[self.index]:016x}"
 
 
 class Turn(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -202,7 +205,7 @@ class Hashing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
         """
         Reads the numbers each position of the mainline of `game` combines.
         """
-        combined = [Term.combined(board) for board in game.boards()]
+        combined = list(map(Term.combined, game.fens))
 
         return cls(
             line = tuple(
