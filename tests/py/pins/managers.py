@@ -846,7 +846,6 @@ def test_a_tool_whose_newest_release_the_window_holds_stays_where_it_stands(
     """
     released = datetime.now(UTC).replace(microsecond=0) - timedelta(days=1)
     outdated(
-        node       = ("26.11.1", "26.11.1"),
         unwindowed = {"node": ("26.11.1", "26.12.1"), "uv": ("0.12.13", "0.12.13")},
         uv         = ("0.12.13", "0.12.13")
     )

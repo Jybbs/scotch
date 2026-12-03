@@ -526,10 +526,14 @@ class MisePins(Pins):
             )
         )
 
-        for name, tool in sorted(self.outdated(self.tree).items()):
+        windowed = self.outdated(self.tree)
+
+        for name, young in sorted(youngest.items()):
             listed = self.releases(name)
 
-            if (lifted := self.newest(listed, name, tool)).version != tool.requested:
+            if (tool := windowed.get(name)) and (
+                lifted := self.newest(listed, name, tool)
+            ).version != tool.requested:
                 yield Lift(
                     bump     = f"{name}@{lifted.version}",
                     current  = tool.requested,
@@ -540,13 +544,13 @@ class MisePins(Pins):
                     released = lifted.created
                 )
             elif (
-                youngest[name].latest != tool.latest
-                and (held := self.newest(listed, name, youngest[name])).created
-                and held.version               != tool.requested
+                (not tool or young.latest != tool.latest)
+                and (held := self.newest(listed, name, young)).created
+                and held.version               != young.requested
                 and held.created + self.window  > self.now
             ):
                 yield Lift(
-                    current  = tool.requested,
+                    current  = young.requested,
                     held     = held.created + self.window,
                     name     = name,
                     newest   = held.version,

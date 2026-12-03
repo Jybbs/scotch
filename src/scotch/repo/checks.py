@@ -888,7 +888,15 @@ class ReleaseAgeCheck(Check):
                 path = bunfig.path
             )
 
-        if checkout.mise.age != (age := f"{window}d"):
+        if checkout.mise.age is None:
+            yield Finding(
+                message = (
+                    "`.mise/config.toml` sets no `minimum_release_age`, so mise "
+                    f"holds a release for a day where the window is `{window}d`"
+                ),
+                path = checkout.mise.path
+            )
+        elif checkout.mise.age != (age := f"{window}d"):
             yield Finding(
                 message = (
                     f"`minimum_release_age` is `{checkout.mise.age}` where the "

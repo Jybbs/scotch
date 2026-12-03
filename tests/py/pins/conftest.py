@@ -5,6 +5,7 @@ it is defined.
 
 from collections.abc import Callable
 from common.sample   import Sample
+from functools       import partial
 from json            import dumps
 from pytest          import FixtureRequest, fixture
 from pytest_subprocess.fake_popen   import FakePopen
@@ -70,10 +71,23 @@ def outdated(fp: FakeProcess, tree: Tree) -> Callable[..., None]:
         """
         Registers the listing of `unwindowed`, then that of `tools`.
         """
-        for listed in (tools if unwindowed is None else unwindowed, tools):
+        def window(process: FakePopen, *, held: bool):
+            """
+            Asserts that the call holds no release for the window exactly
+            where `held` is unset.
+            """
+            assert (
+                process.kwargs["env"].get("MISE_MINIMUM_RELEASE_AGE") == "0s"
+            ) is (not held)
+
+        for listed, held in (
+            (tools if unwindowed is None else unwindowed, False),
+            (tools, True)
+        ):
             fp.register(
                 ["mise", "-C", tree.root, "outdated", "--bump", "--json", "--local"],
-                stdout = dumps(
+                callback = partial(window, held=held),
+                stdout   = dumps(
                     {
                         name: {
                             "latest"    : latest,
