@@ -494,6 +494,13 @@ class Lift(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     newest release clears.
     """
 
+    bump: str = ""
+    """
+    The `tool@version` `mise lock` takes to write the lift, which sets the
+    pin in `.mise/config.toml` and locks the release, or empty for a pin
+    another tool writes.
+    """
+
     edits: tuple[Edit, ...] = ()
     """
     The rewrites writing the newest release into the file declaring the pin

@@ -499,8 +499,9 @@ class CargoPins(Pins):
 
 class MisePins(Pins):
     """
-    The tools `.mise/config.toml` pins, whose newest releases `mise
-    outdated` reports, `node` stopping inside the major of the newest
+    The tools `.mise/config.toml` pins, whose newest releases inside the
+    window `[settings].minimum_release_age` sets `mise outdated` reports
+    and `mise lock` writes, `node` stopping inside the major of the newest
     `@types/node`, and the floor its `min_version` sets, whose newest
     release is the newest `mise ls-remote` lists for mise itself, each dated
     through `mise ls-remote`.
@@ -509,35 +510,48 @@ class MisePins(Pins):
     def lifts(self) -> Iterator[Lift]:
         """
         Yields a lift for each tool `mise outdated` reports against the
-        config that has a release to move to, then one for the floor where
-        mise has a newer release.
+        config that has a release to move to, a lift for each tool whose
+        newer release the window alone holds back, which stays where it
+        stands, then one for the floor where mise has a newer release.
         """
-        config = self.tree.checkout.mise
-        path   = self.tree.relative(config.path)
-        report = TypeAdapter(dict[str, Outdated]).validate_json(
-            self.tree.mise("outdated", "--bump", "--json", "--local").stdout
+        config   = self.tree.checkout.mise
+        path     = self.tree.relative(config.path)
+        youngest = self.outdated(
+            self.tree.model_copy(
+                update = {
+                    "environment": self.tree.environment | {
+                        "MISE_MINIMUM_RELEASE_AGE": "0s"
+                    }
+                }
+            )
         )
 
-        for name, tool in sorted(report.items()):
-            if (
-                tool.source.resolve() == config.path.resolve()
-                and (newest := self.newest(name, tool)).version != tool.requested
+        for name, tool in sorted(self.outdated(self.tree).items()):
+            listed = self.releases(name)
+
+            if (lifted := self.newest(listed, name, tool)).version != tool.requested:
+                yield Lift(
+                    bump     = f"{name}@{lifted.version}",
+                    current  = tool.requested,
+                    edits    = self.restatements(name, lifted.version),
+                    name     = name,
+                    newest   = lifted.version,
+                    path     = path,
+                    released = lifted.created
+                )
+            elif (
+                youngest[name].latest != tool.latest
+                and (held := self.newest(listed, name, youngest[name])).created
+                and held.version               != tool.requested
+                and held.created + self.window  > self.now
             ):
                 yield Lift(
-                    current = tool.requested,
-                    edits   = (
-                        Edit(
-                            name     = name,
-                            path     = path,
-                            spelling = Spelling.ASSIGNMENT,
-                            version  = newest.version
-                        ),
-                        *self.restatements(name, newest.version)
-                    ),
+                    current  = tool.requested,
+                    held     = held.created + self.window,
                     name     = name,
-                    newest   = newest.version,
+                    newest   = held.version,
                     path     = path,
-                    released = newest.created
+                    released = held.created
                 )
 
         if config.floor:
@@ -567,7 +581,12 @@ class MisePins(Pins):
                     released = newest.created
                 )
 
-    def newest(self, name: str, tool: Outdated) -> Listing:
+    def newest(
+        self,
+        listed : tuple[Listing, ...],
+        name   : str,
+        tool   : Outdated
+    ) -> Listing:
         """
         Finds the release the tool `name` names lifts to, the `latest` `mise
         outdated` reports in `tool`, except that `node` passing the major
@@ -576,11 +595,11 @@ class MisePins(Pins):
         `scotch.repo.checks` holds the two to one major.
 
         Returns:
-            The release as `mise ls-remote` lists it, undated where mise
-            lists it undated or not at all, or the pinned version where no
-            release inside that major is newer.
+            The release as `listed`, the releases `mise ls-remote` lists for
+            the tool, has it, undated where mise lists it undated or not at
+            all, or the pinned version where no release inside that major is
+            newer.
         """
-        listed  = self.releases(name)
         version = tool.latest
         current = release(tool.requested)
         typed   = "@types/node" in self.tree.checkout.site.packages
@@ -602,6 +621,22 @@ class MisePins(Pins):
             (entry for entry in listed if entry.version == version),
             Listing(version=version)
         )
+
+    def outdated(self, tree: Tree) -> dict[str, Outdated]:
+        """
+        Reads each tool `.mise/config.toml` pins that `mise outdated --bump`
+        reports in `tree`, whose environment sets the window it holds a
+        release for.
+        """
+        config = self.tree.checkout.mise.path.resolve()
+
+        return {
+            name: tool
+            for name, tool in TypeAdapter(dict[str, Outdated]).validate_json(
+                tree.mise("outdated", "--bump", "--json", "--local").stdout
+            ).items()
+            if tool.source.resolve() == config
+        }
 
     def releases(self, tool: str) -> tuple[Listing, ...]:
         """

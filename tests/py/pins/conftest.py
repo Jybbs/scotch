@@ -55,31 +55,39 @@ def locks(fp: FakeProcess, tree: Tree) -> Callable[..., None]:
 @fixture
 def outdated(fp: FakeProcess, tree: Tree) -> Callable[..., None]:
     """
-    Answers `mise outdated` through the function it returns with each tool a
-    case names beside the version requested and the latest, requested by the
-    checkout's own config unless `elsewhere` names the tool.
+    Answers the two `mise outdated` a lift of the tools runs through the
+    function it returns, the first holding no release for the window, with
+    `unwindowed` where a case gives it, and the second holding each release
+    for it, with each tool a case names beside the version requested and the
+    latest, each requested by the checkout's own config unless `elsewhere`
+    names the tool.
     """
-    def answer(elsewhere: tuple[str, ...] = (), **tools: tuple[str, str]):
+    def answer(
+        elsewhere  : tuple[str, ...] = (),
+        unwindowed : dict[str, tuple[str, str]] | None = None,
+        **tools    : tuple[str, str]
+    ):
         """
-        Registers the listing of `tools`.
+        Registers the listing of `unwindowed`, then that of `tools`.
         """
-        fp.register(
-            ["mise", "-C", tree.root, "outdated", "--bump", "--json", "--local"],
-            stdout = dumps(
-                {
-                    name: {
-                        "latest"    : latest,
-                        "requested" : requested,
-                        "source"    : {
-                            "path": "/elsewhere/mise.toml"
-                            if name in elsewhere
-                            else str(tree.root / ".mise" / "config.toml")
+        for listed in (tools if unwindowed is None else unwindowed, tools):
+            fp.register(
+                ["mise", "-C", tree.root, "outdated", "--bump", "--json", "--local"],
+                stdout = dumps(
+                    {
+                        name: {
+                            "latest"    : latest,
+                            "requested" : requested,
+                            "source"    : {
+                                "path": "/elsewhere/mise.toml"
+                                if name in elsewhere
+                                else str(tree.root / ".mise" / "config.toml")
+                            }
                         }
+                        for name, (requested, latest) in listed.items()
                     }
-                    for name, (requested, latest) in tools.items()
-                }
+                )
             )
-        )
 
     return answer
 

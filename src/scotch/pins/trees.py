@@ -252,9 +252,11 @@ class Tree(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         its own manager, and audits the result, writing each command and
         what it prints to `handle`, in these steps:
 
-        1. Rewrites each version the lifts' edits name
-        2. Locks and installs the tools `.mise/config.toml` then pins, so
-           each command after runs on the lifted uv and Bun
+        1. Rewrites each version the lifts' edits name, the restatements of a
+           tool's pin among them
+        2. Locks the tools `.mise/config.toml` pins, setting the pin of each
+           tool a lift names through `mise lock tool@version`, then installs
+           them, so each command after runs on the lifted uv and Bun
         3. Relocks `uv.lock` through `uv lock`, upgrading each package a
            lift names, then relocks each crate a lift names that the window
            holds, which `cargo update` takes to the lift's version with the
@@ -278,6 +280,8 @@ class Tree(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         for lift in lifts:
             lift.write(self.root)
 
+        bumps = [lift.bump for lift in lifts if lift.bump]
+
         upgrades = [
             *("--upgrade-package", lift.name)
             for lift in lifts
@@ -298,7 +302,7 @@ class Tree(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
 
         return self.steps(
             handle,
-            ("lock",),
+            ("lock", *bumps),
             ("install",),
             ("exec", "--", "uv", "lock", "--no-locked", *upgrades),
             *exempted,

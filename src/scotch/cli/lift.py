@@ -52,7 +52,8 @@ def pins(
     it, its current and newest versions, the newest release's age in days,
     whether the lift is major, and the advisories it clears. A pin whose
     newest release is younger than the window `[tool.uv].exclude-newer`
-    records stays where it stands, `--try` and `--write` leaving it so, and
+    records stays where it stands, `--try` and `--write` leaving it so, a
+    tool mise pins held to the same window by `minimum_release_age`, and
     its row names the time the window ends in `Clears`, unless the release
     clears an advisory, which lifts the pin at once through an exemption
     of that package and version alone. The lift of `node` stops inside the

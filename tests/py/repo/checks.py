@@ -1114,6 +1114,31 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             ReleaseAgeCheck,
+            [(
+                ".mise/config.toml", 'minimum_release_age = "3d"',
+                'minimum_release_age = "1d"'
+            )],
+            [
+                (
+                    ".mise/config.toml", None,
+                    "`minimum_release_age` is `1d` where the window is `3d`"
+                )
+            ],
+            id = "release-age-mise"
+        ),
+        param(
+            ReleaseAgeCheck,
+            [(".mise/config.toml", '\n[settings]\nminimum_release_age = "3d"\n', "")],
+            [
+                (
+                    ".mise/config.toml", None,
+                    "`minimum_release_age` is `None` where the window is `3d`"
+                )
+            ],
+            id = "release-age-mise-unset"
+        ),
+        param(
+            ReleaseAgeCheck,
             [(".mise/tasks/gha/scoresheet", '"3 days"', '"7 days"')],
             [
                 (

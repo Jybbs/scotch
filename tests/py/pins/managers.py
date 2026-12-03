@@ -8,7 +8,7 @@ advisories it clears, beside the error an answer that is no JSON raises.
 
 from collections.abc import Callable
 from common.sample   import Sample
-from datetime        import UTC, datetime
+from datetime        import UTC, datetime, timedelta
 from json            import dumps, loads as from_json
 from pathlib         import Path
 from pydantic        import ValidationError
@@ -92,10 +92,11 @@ def test_node_stops_inside_the_major_of_the_newest_types(
 ):
     """
     Asserts that `node` lifts to its newest release inside the major the
-    newest `@types/node` carries, passing over a prerelease and dated by
-    `mise ls-remote`, stays where it stands where no release inside that
-    major is newer, and lifts to its newest release once `@types/node`
-    reaches that major, so `NodeTypesCheck` passes once both are written.
+    newest `@types/node` carries, passing over a prerelease and dated
+    by `mise ls-remote`, naming the release to `mise lock`, stays where
+    it stands where no release inside that major is newer, and lifts
+    to its newest release once `@types/node` reaches that major, so
+    `NodeTypesCheck` passes once both are written.
     """
     crossing(outdated, releases)
     fp.register(
@@ -109,9 +110,14 @@ def test_node_stops_inside_the_major_of_the_newest_types(
     lifts = list(MisePins(tree=tree).lifts())
 
     assert [(lift.newest, lift.released) for lift in lifts] == lifted
+    assert [lift.bump for lift in lifts] == [f"node@{lift.newest}" for lift in lifts]
 
     for lift in lifts:
-        lift.write(tree.root)
+        sample.edit(
+            ".mise/config.toml",
+            new = f'node   = "{lift.newest}"',
+            old = 'node   = "26.11.1"'
+        )
 
     Edit(
         name     = "@types/node",
@@ -827,6 +833,39 @@ def test_a_tool_other_than_node_lifts_past_a_major_reading_no_types(
     ]
 
 
+def test_a_tool_whose_newest_release_the_window_holds_stays_where_it_stands(
+    outdated : Callable[..., None],
+    releases : Callable[..., None],
+    tree     : Tree
+):
+    """
+    Asserts that a tool `mise outdated` reports no release for, whose newest
+    release the window alone holds back, lists as a held pin carrying the
+    instant the window ends and no rewrite, and that a tool both calls leave
+    at its release lists nothing.
+    """
+    released = datetime.now(UTC).replace(microsecond=0) - timedelta(days=1)
+    outdated(
+        node       = ("26.11.1", "26.11.1"),
+        unwindowed = {"node": ("26.11.1", "26.12.1"), "uv": ("0.12.13", "0.12.13")},
+        uv         = ("0.12.13", "0.12.13")
+    )
+    releases("node", {"created_at": released.isoformat(), "version": "26.12.1"})
+    releases("uv", {"version": "0.12.13"})
+
+    [lift] = MisePins(tree=tree).lifts()
+
+    assert (lift.name, lift.newest, lift.held, lift.bump, lift.edits) == (
+        "node", "26.12.1",
+        released + timedelta(days=3),
+        "",
+        ()
+    )
+
+
+NOW = datetime(2026, 10, 24, tzinfo=UTC)
+
+
 def test_an_action_in_a_repository_folder_reads_that_repository(
     fp     : FakeProcess,
     sample : Sample,
@@ -879,9 +918,6 @@ def test_an_action_in_a_repository_folder_reads_that_repository(
             )
         )
     ]
-
-
-NOW = datetime(2026, 10, 24, tzinfo=UTC)
 
 
 def test_an_npm_package_the_window_holds_back_is_held_or_exempted(
@@ -1128,11 +1164,12 @@ def test_the_tools_lagging_their_newest_release_lift_with_every_restatement(
 ):
     """
     Asserts that each tool `mise outdated` reports against the checkout's
-    config lifts to its newest release, dated by `mise ls-remote`, carrying
-    the rewrites of the Python minor and the uv version the manifest and
-    the task scripts restate, so the audit's pin and script checks pass once
-    they are written, that a tool nothing restates carries its own rewrite
-    alone, and that a tool another config requests stays out.
+    config lifts through `mise lock` to its newest release, dated by `mise
+    ls-remote`, carrying the rewrites of the Python minor and the uv version
+    the manifest and the task scripts restate, so the audit's pin and script
+    checks pass once they are written beside the pins `mise lock` writes,
+    that a tool nothing restates carries no rewrite, and that a tool another
+    config requests stays out.
     """
     outdated(
         elsewhere = ("pnpm",),
@@ -1157,17 +1194,24 @@ def test_the_tools_lagging_their_newest_release_lift_with_every_restatement(
         ("python", "3.14.6", "3.15.1", datetime(2026, 10, 21, tzinfo=UTC)),
         ("uv", "0.12.13", "0.13.5", None)
     ]
-    assert lifts[0].edits == (
-        Edit(
-            name     = "node",
-            path     = Path(".mise/config.toml"),
-            spelling = Spelling.ASSIGNMENT,
-            version  = "26.12.1"
-        ),
-    )
+    assert [lift.bump for lift in lifts] == [
+        "node@26.12.1", "python@3.15.1", "uv@0.13.5"
+    ]
+    assert lifts[0].edits == ()
 
     for lift in lifts:
         lift.write(tree.root)
+
+    for name, old, new in (
+        ("node", "26.11.1", "26.12.1"),
+        ("python", "3.14.6", "3.15.1"),
+        ("uv", "0.12.13", "0.13.5")
+    ):
+        answered.edit(
+            ".mise/config.toml",
+            new = f'{name:<6} = "{new}"',
+            old = f'{name:<6} = "{old}"'
+        )
 
     answered.answer(fp)
     checkout = answered.checkout
@@ -1205,6 +1249,11 @@ def test_wasm_bindgen_lifts_with_the_requirement_the_crate_restates(
 
     [lift] = MisePins(tree=tree).lifts()
     lift.write(tree.root)
+    sample.edit(
+        ".mise/config.toml",
+        new = '"github:wasm-bindgen/wasm-bindgen" = "0.2.131"',
+        old = '"github:wasm-bindgen/wasm-bindgen" = "0.2.130"'
+    )
 
     assert list(PinCheck(checkout=sample.checkout).scan()) == []
     assert 'version = "=0.2.131"' in (tree.root / "rust" / "Cargo.toml").read_text()
