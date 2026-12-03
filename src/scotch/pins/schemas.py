@@ -526,6 +526,13 @@ class Lift(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     source dates it nowhere.
     """
 
+    relocked: bool = False
+    """
+    Whether `cargo update` writes the lift into `Cargo.lock`, which the
+    edit of the requirement in `Cargo.toml` leaves behind, since `cargo
+    update` never moves a requirement.
+    """
+
     upgraded: bool = False
     """
     Whether `uv lock` writes the lift by upgrading the package, which no
@@ -613,7 +620,12 @@ class Lift(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
             return self.model_copy(update={"pardons": pardons})
 
         return self.model_copy(
-            update = {"held": ends, "upgraded": False, "edits": ()}
+            update = {
+                "held"     : ends,
+                "relocked" : False,
+                "upgraded" : False,
+                "edits"    : ()
+            }
         )
 
     def write(self, root: Path):

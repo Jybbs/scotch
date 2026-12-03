@@ -174,9 +174,9 @@ def test_a_crate_at_its_newest_release_lifts_nothing(
     tree   : Tree
 ):
     """
-    Asserts that a crate whose requirement names the release `cargo
-    search` reports as its newest yields no lift, an operator opening the
-    requirement included.
+    Asserts that a crate whose requirement names the release `cargo update`
+    reports as no newer than the lock yields no lift, an operator opening
+    the requirement included.
     """
     sample.edit(
         "rust/Cargo.toml",
@@ -185,10 +185,11 @@ def test_a_crate_at_its_newest_release_lifts_nothing(
     )
     fp.register(
         [
-            "mise", "-C", tree.root, "exec", "--",
-            "cargo", "search", "shakmaty", "--limit", "1"
+            "mise", "-C", tree.root, "exec", "--", "cargo", "update", "--manifest-path",
+            tree.root / "rust" / "Cargo.toml",
+            "--workspace", "--dry-run", "--verbose"
         ],
-        stdout = 'shakmaty = "0.30.2"    # Chess and chess variant rules\n'
+        stderr = "   Unchanged shakmaty v0.30.2\n"
     )
 
     assert list(CargoPins(tree=tree).lifts()) == []
@@ -261,11 +262,17 @@ def test_a_crate_inside_the_window_is_held_or_lifted_through_its_exemption(
     )
     tool = ["mise", "-C", tree.root, "exec", "--"]
 
-    for name, newest in {"shakmaty": "0.31.0", "zoo": "1.1.0"}.items():
-        fp.register(
-            [*tool, "cargo", "search", name, "--limit", "1"],
-            stdout = f'{name} = "{newest}"    # A crate\n'
-        )
+    fp.register(
+        [
+            *tool,
+            "cargo", "update", "--manifest-path",
+            tree.root / "rust" / "Cargo.toml",
+            "--workspace", "--dry-run", "--verbose"
+        ],
+        stderr =
+            "   Unchanged shakmaty v0.30.2 (available: v0.31.0, published 1 day ago)\n"
+            "   Unchanged zoo v1.0.0 (available: v1.1.0)\n"
+    )
 
     for index, name, newest in (
         ("sh/ak", "shakmaty", "0.31.0"),
@@ -335,11 +342,13 @@ def test_a_crate_inside_the_window_is_held_or_lifted_through_its_exemption(
     lifts = list(CargoPins(now=NOW, tree=tree).lifts())
 
     assert [lift.name for lift in lifts] == ["shakmaty", "zoo"]
-    assert (lifts[0].held, lifts[0].edits, lifts[0].pardons) == (
-        datetime(2026, 10, 26, tzinfo=UTC),
-        (),
-        ()
-    )
+    assert (
+        lifts[0].held,
+        lifts[0].edits,
+        lifts[0].pardons,
+        lifts[0].relocked
+    ) == (datetime(2026, 10, 26, tzinfo=UTC), (), (), False)
+    assert lifts[1].relocked
     assert (lifts[1].held, len(lifts[1].edits), lifts[1].advisories) == (
         None, 1,
         (
@@ -1037,16 +1046,17 @@ def test_node_lifts_to_its_newest_release_where_the_site_pins_no_types(
     ]
 
 
-def test_the_crates_lift_to_the_newest_release_cargo_search_reports(
+def test_the_crates_lift_to_the_newest_release_cargo_update_reports(
     fp     : FakeProcess,
     sample : Sample,
     tree   : Tree
 ):
     """
-    Asserts that each crate the crate's `Cargo.toml` requires lifts to the
-    newest release `cargo search` reports, its requirement rewritten in
-    place, whereas `wasm-bindgen` is searched for no release, since it lifts
-    with the command line `.mise/config.toml` pins.
+    Asserts that each crate the crate's `Cargo.toml` requires lifts to
+    the newest release `cargo update --dry-run` reports as available, its
+    requirement rewritten in place and the lift marked for `cargo update`
+    to relock, whereas `wasm-bindgen` takes no lift, since it lifts with the
+    command line `.mise/config.toml` pins.
     """
     sample.edit(
         "rust/Cargo.toml",
@@ -1055,10 +1065,13 @@ def test_the_crates_lift_to_the_newest_release_cargo_search_reports(
     )
     fp.register(
         [
-            "mise", "-C", tree.root, "exec", "--",
-            "cargo", "search", "shakmaty", "--limit", "1"
+            "mise", "-C", tree.root, "exec", "--", "cargo", "update", "--manifest-path",
+            tree.root / "rust" / "Cargo.toml",
+            "--workspace", "--dry-run", "--verbose"
         ],
-        stdout = 'shakmaty = "0.31.0"    # Chess and chess variant rules\n'
+        stderr =
+            "   Unchanged shakmaty v0.30.2 (available: v0.31.0)\n"
+            "   Unchanged wasm-bindgen v0.2.130 (available: v0.2.131)\n"
     )
     fp.register(
         ["curl", "--fail", "--silent", "https://index.crates.io/sh/ak/shakmaty"],
@@ -1070,9 +1083,10 @@ def test_the_crates_lift_to_the_newest_release_cargo_search_reports(
     [lift] = CargoPins(tree=tree).lifts()
     lift.write(tree.root)
 
-    assert (lift.name, lift.current, lift.newest, lift.released) == (
+    assert (lift.name, lift.current, lift.newest, lift.released, lift.relocked) == (
         "shakmaty", "0.30.2", "0.31.0",
-        datetime(2026, 10, 21, tzinfo=UTC)
+        datetime(2026, 10, 21, tzinfo=UTC),
+        True
     )
     assert 'shakmaty = "0.31.0"' in (tree.root / "rust" / "Cargo.toml").read_text()
 

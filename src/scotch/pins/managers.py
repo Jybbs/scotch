@@ -11,7 +11,7 @@ from datetime        import UTC, datetime, timedelta
 from json            import dumps, loads
 from pathlib         import Path
 from pydantic        import AwareDatetime, BaseModel, ConfigDict, Field, JsonValue, TypeAdapter
-from re              import escape, findall, search
+from re              import findall, finditer
 from shutil          import copy2, copytree
 from tempfile        import TemporaryDirectory
 
@@ -334,10 +334,11 @@ class BunPins(Pins):
 class CargoPins(Pins):
     """
     The crates the crate's `Cargo.toml` requires, whose newest releases
-    `cargo search` reports and whose publication the sparse index at
-    `index.crates.io` dates, leaving out `wasm-bindgen`, which lifts with
-    the command line `.mise/config.toml` pins, and whose cleared advisories
-    `cargo-deny` reports for each release inside the window.
+    `cargo update --dry-run` reports as available and whose publication the
+    sparse index at `index.crates.io` dates, leaving out `wasm-bindgen`,
+    which lifts with the command line `.mise/config.toml` pins, and whose
+    cleared advisories `cargo-deny` reports for each release inside the
+    window.
     """
 
     def audit(self, folder: Path) -> frozenset[Advisory]:
@@ -413,17 +414,31 @@ class CargoPins(Pins):
         path  = self.tree.relative(crate.path)
         found = []
 
+        available = {
+            match["name"]: match["version"]
+            for match in finditer(
+                r"(?m)^\s*Unchanged (?P<name>\S+) v\S+ "
+                r"\(available: v(?P<version>[^,)]+)",
+                self.tree.tool(
+                    "cargo",
+                    "update",
+                    "--manifest-path",
+                    crate.path,
+                    "--workspace",
+                    "--dry-run",
+                    "--verbose"
+                ).stderr
+            )
+        }
+
         for name, requirement in sorted(crate.requirements.items()):
             if name == "wasm-bindgen":
                 continue
 
             current = requirement.lstrip("<>=^~")
-            newest  = search(
-                rf'(?m)^{escape(name)} = "(?P<version>[^"]+)"',
-                self.tree.tool("cargo", "search", name, "--limit", "1").stdout
-            )
+            newest  = available.get(name)
 
-            if newest and newest["version"] != current:
+            if newest and newest != current:
                 found.append(
                     Lift(
                         current = current,
@@ -432,13 +447,14 @@ class CargoPins(Pins):
                                 name     = name,
                                 path     = path,
                                 spelling = Spelling.ASSIGNMENT,
-                                version  = newest["version"]
+                                version  = newest
                             ),
                         ),
                         name     = name,
-                        newest   = newest["version"],
+                        newest   = newest,
                         path     = path,
-                        released = self.published(name, newest["version"])
+                        released = self.published(name, newest),
+                        relocked = True
                     )
                 )
 
