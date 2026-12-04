@@ -1,15 +1,16 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
+import { describe, expect, onTestFinished, vi } from 'vitest'
 
-import { ORDER, START } from '../../../../../docs/.vitepress/lib/reference/roles.ts'
-import * as palette     from '../../../../../docs/.vitepress/lib/reference/palette.ts'
-import { Roles }        from '../../../../../docs/.vitepress/theme/components/reference/roles.ts'
-import { test as base } from '../../../common/clock.ts'
-import { prevented }    from '../../../common/keys.ts'
-import { reduceMotion } from '../../../common/motion.ts'
-import { resized }      from '../../../common/size.ts'
-import { onScreen }     from '../../../common/unfold.ts'
+import { ORDER, START }   from '../../../../../docs/.vitepress/lib/reference/roles.ts'
+import * as palette       from '../../../../../docs/.vitepress/lib/reference/palette.ts'
+import { Roles }          from '../../../../../docs/.vitepress/theme/components/reference/roles.ts'
+import { test as base }   from '../../../common/clock.ts'
+import { prevented }      from '../../../common/keys.ts'
+import { reduceMotion }   from '../../../common/motion.ts'
+import { observeResizes } from '../../../common/observer.ts'
+import { resized }        from '../../../common/size.ts'
+import { onScreen }       from '../../../common/unfold.ts'
 
 vi.mock('@vueuse/core', async original => ({
   ...await original<typeof import('@vueuse/core')>(),
@@ -131,5 +132,81 @@ describe('Roles, as the column or the unfold changes it', () => {
     clock.advanceTimersByTime(3000)
     await flushPromises()
     expect(drawn.find('output [data-at]').text()).toContain('run')
+  })
+})
+
+/**
+ * Stands in for the box a browser measures a part at, 10 pixels tall and 20 down.
+ */
+const rect = (left: number, width: number): DOMRect => ({ height: 10, left, top: 20, width }) as DOMRect
+
+/**
+ * Gives `document` a `fonts` set that fires only what a case dispatches, until
+ * the case ends.
+ */
+function fontsStandIn(): EventTarget {
+  const fonts = new EventTarget()
+  Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
+  onTestFinished(() => {
+    Reflect.deleteProperty(document, 'fonts')
+  })
+  return fonts
+}
+
+describe('Roles, the ring', () => {
+  test.for(ORDER)('gives %s one part of the sample page and rings it without error', async (role, { still }) => {
+    const light = still.findAll("[data-role='page']")[0]!.element
+    const parts = role === 'page' ? [light] : light.querySelectorAll(`[data-role="${role}"]`)
+    expect(parts).toHaveLength(1)
+    vi.spyOn((role === 'page' ? light.parentElement : parts[0])!, 'getBoundingClientRect').mockReturnValue(rect(30, 40))
+    await still.findAll('button[aria-label]')[ORDER.indexOf(role)]!.trigger('click')
+    await flushPromises()
+    expect(still.find('i[aria-hidden]').attributes('style')).toContain(`width: ${role === 'page' ? 32 : 44}px`)
+  })
+
+  test('measures the ring again when the light page resizes or the fonts load', async ({ clock }) => {
+    const { resize } = observeResizes()
+    const fonts      = fontsStandIn()
+    onScreen()
+    reduceMotion()
+    const drawn = mount(Roles)
+    clock.runAllTimers()
+    await flushPromises()
+    const part = drawn.find("[data-role='run']").element
+    vi.spyOn(part, 'getBoundingClientRect').mockReturnValue(rect(30, 40))
+    resize()
+    await flushPromises()
+    expect(drawn.find('i[aria-hidden]').attributes('style')).toContain('width: 44px')
+    vi.spyOn(part, 'getBoundingClientRect').mockReturnValue(rect(30, 60))
+    fonts.dispatchEvent(new Event('loadingdone'))
+    await flushPromises()
+    expect(drawn.find('i[aria-hidden]').attributes('style')).toContain('width: 64px')
+  })
+
+  test('leaves the seam where the unfold holds it until the ring shows', async ({ clock }) => {
+    const { resize } = observeResizes()
+    const show       = onScreen()
+    const drawn      = mount(Roles)
+    await show()
+    await flushPromises()
+    for (const role of ['ink', 'run']) {
+      vi.spyOn(drawn.find(`[data-role='${role}']`).element, 'getBoundingClientRect').mockReturnValue(rect(30, 40))
+    }
+    resize()
+    await flushPromises()
+    expect(drawn.find("[role='slider']").attributes('style')).toContain('translateX(0px)')
+    clock.advanceTimersByTime(2000)
+    await flushPromises()
+    resize()
+    await flushPromises()
+    expect(drawn.find("[role='slider']").attributes('style')).toContain('translateX(50px)')
+  })
+})
+
+describe('Roles, the colored parts', () => {
+  test.for(['quiet', 'run', 'lit_number', 'start_submitted', 'start_stored'] as const)('draws the %s part in the color the page sets for it', (role, { still }) => {
+    const light    = still.find("[data-role='page']")
+    const property = /var\((--sc-ref-[\w-]+)\)/u.exec(light.find(`[data-role="${role}"]`).attributes('style') ?? '')?.[1]
+    expect(light.attributes('style')).toContain(`${property}: ${palette.colorOf(role, 'light')}`)
   })
 })
