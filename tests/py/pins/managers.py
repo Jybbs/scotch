@@ -859,7 +859,8 @@ def test_a_site_lagging_nowhere_relocks_and_audits_nothing(
     fp.register(
         [
             "mise", "-C", tree.root, "exec", "--", "bun", "outdated",
-            f"--cwd={tree.root / 'docs'}"
+            f"--cwd={tree.root / 'docs'}",
+            "--minimum-release-age=259200"
         ],
         stdout = "| Package | Current | Update | Latest |\n"
     )
@@ -987,13 +988,14 @@ def test_an_npm_package_the_window_holds_back_is_held_or_exempted(
     window holds back, reads the true latest from `bun info`, and that a
     release younger than the window stays where it stands unless it clears
     an advisory, which lifts carrying an exemption naming that version in
-    the site's `bunfig.toml`.
+    the lift's `--minimum-release-age-excludes` argument, which no file
+    holds.
     """
     (tree.root / "docs" / "bun.lock").write_text("{}")
     tool = ["mise", "-C", tree.root, "exec", "--", "bun"]
     docs = f"--cwd={tree.root / 'docs'}"
     fp.register(
-        [*tool, "outdated", docs],
+        [*tool, "outdated", docs, "--minimum-release-age=259200"],
         stdout = (
             "| Package                   | Current | Update | Latest  |\n"
             "|---------------------------|---------|--------|---------|\n"
@@ -1012,7 +1014,14 @@ def test_an_npm_package_the_window_holds_back_is_held_or_exempted(
             stdout = dumps({"5.1.0": "2026-10-23T00:00:00Z"})
         )
 
-    fp.register([*tool, "install", fp.any(max=1, min=1), "--lockfile-only"])
+    fp.register(
+        [
+            *tool,
+            "install",
+            fp.any(max=1, min=1),
+            "--minimum-release-age=0", "--lockfile-only"
+        ]
+    )
     fp.register(
         [*tool, "audit", docs, "--json"],
         returncode = 1,
@@ -1033,7 +1042,7 @@ def test_an_npm_package_the_window_holds_back_is_held_or_exempted(
         Pardon(
             kind  = Exemption.BUN,
             name  = "vitest",
-            path  = Path("docs/bunfig.toml"),
+            path  = Path("docs/package.json"),
             value = "5.1.0"
         ),
     )
@@ -1174,14 +1183,19 @@ def test_the_npm_packages_lift_through_bun_with_the_advisories_they_clear(
         the site before it is relocked.
         """
         copied = from_json(
-            (Path(process.args[-2].removeprefix("--cwd=")) / "package.json").read_text()
+            (Path(process.args[-3].removeprefix("--cwd=")) / "package.json").read_text()
         )
 
         assert copied["devDependencies"]["vitest"] == "5.1.0"
         assert copied["overrides"] == {"fflate": "0.8.3"}
 
     fp.register(
-        [*tool, "outdated", f"--cwd={tree.root / 'docs'}"],
+        [
+            *tool,
+            "outdated",
+            f"--cwd={tree.root / 'docs'}",
+            "--minimum-release-age=259200"
+        ],
         stdout = (
             "| Package                   | Current | Update | Latest |\n"
             "|---------------------------|---------|--------|--------|\n"
@@ -1211,7 +1225,12 @@ def test_the_npm_packages_lift_through_bun_with_the_advisories_they_clear(
         )
 
     fp.register(
-        [*tool, "install", fp.any(max=1, min=1), "--lockfile-only"],
+        [
+            *tool,
+            "install",
+            fp.any(max=1, min=1),
+            "--minimum-release-age=0", "--lockfile-only"
+        ],
         callback = relock
     )
     fp.register(

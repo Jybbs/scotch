@@ -16,7 +16,7 @@ from subprocess      import CompletedProcess, STDOUT, run
 from tempfile        import TemporaryDirectory
 from typing          import Self, TextIO
 
-from scotch.pins.schemas  import ALLOW_YOUNG, Failure, Lift
+from scotch.pins.schemas  import ALLOW_YOUNG, Exemption, Failure, Lift
 from scotch.repo.checkout import Checkout
 
 
@@ -35,6 +35,15 @@ class Tree(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     """
     The variables every command run in the tree starts with.
     """
+
+    @property
+    def age(self) -> str:
+        """
+        Spells the window as the `--minimum-release-age` argument a Bun
+        command that resolves or reports versions takes, in seconds.
+        """
+        seconds = int(self.checkout.pyproject.hold.total_seconds())
+        return f"--minimum-release-age={seconds}"
 
     @property
     def homes(self) -> dict[str, str]:
@@ -261,12 +270,15 @@ class Tree(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
            lift names, then relocks each crate a lift names, which `cargo
            update` takes to the lift's version, with the release age policy
            set to `allow` for that command alone where the lift carries an
-           exemption
+           exemption, and relocks `docs/bun.lock` through `bun install
+           --lockfile-only` naming each Bun exemption a lift carries
         4. Runs `lock:sync`, which relocks `uv.lock`, each task script's
            lockfile, and `docs/bun.lock` against the rewritten manifests
         5. Upgrades each version `docs/bun.lock` resolves within the range
            `docs/package.json` gives it through `bun update --lockfile-only`,
-           since `lock:sync` keeps each locked version its range still admits
+           since `lock:sync` keeps each locked version its range still admits,
+           both Bun commands holding releases to the window and admitting each
+           Bun exemption through `--minimum-release-age-excludes`
         6. Runs `docs:render`, which rewrites each file restating a pin,
            such as the README's Python badge, on an environment the wrapper
            builds on the lifted interpreter
@@ -298,6 +310,14 @@ class Tree(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
             if lift.relocked
         ]
 
+        excludes = [
+            f"--minimum-release-age-excludes={pardon.name}@{pardon.value}"
+            for lift in lifts
+            for pardon in lift.pardons
+            if pardon.kind is Exemption.BUN
+        ]
+        flags = ("--cwd=docs", self.age, *excludes, "--lockfile-only")
+
         return self.steps(
             handle,
             *(
@@ -309,8 +329,9 @@ class Tree(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
             ("install",),
             ("exec", "--", "uv", "lock", "--no-locked", *upgrades),
             *relocks,
+            *[("exec", "--", "bun", "install", *flags)] if excludes else [],
             ("run", "lock:sync"),
-            ("exec", "--", "bun", "update", "--cwd=docs", "--lockfile-only"),
+            ("exec", "--", "bun", "update", *flags),
             ("run", "docs:render"),
             ("run", "repo:audit")
         )

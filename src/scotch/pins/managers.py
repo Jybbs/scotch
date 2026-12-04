@@ -162,8 +162,7 @@ class BunPins(Pins):
     @property
     def folder(self) -> Path:
         """
-        Locates the site's folder, the one holding the manifest and the
-        `bunfig.toml` `bun` reads.
+        Locates the site's folder, the one holding the manifest.
         """
         return self.tree.checkout.site.path.parent
 
@@ -206,7 +205,13 @@ class BunPins(Pins):
             for lift in lifts:
                 lift.write(Path(scratch))
 
-            self.tree.tool("bun", "install", f"--cwd={copy}", "--lockfile-only")
+            self.tree.tool(
+                "bun",
+                "install",
+                f"--cwd={copy}",
+                "--minimum-release-age=0",
+                "--lockfile-only"
+            )
 
             return self.audit(self.folder) - self.audit(copy)
 
@@ -277,7 +282,12 @@ class BunPins(Pins):
             name: self.info("version", name) if starred else latest
             for name, latest, starred in findall(
                 r"(?m)^\| (\S+)(?: \(\w+\))? +\| \S+ +\| \S+ +\| (\S+)( \*)? +\|$",
-                self.tree.tool("bun", "outdated", f"--cwd={self.folder}").stdout
+                self.tree.tool(
+                    "bun",
+                    "outdated",
+                    f"--cwd={self.folder}",
+                    self.tree.age
+                ).stdout
             )
         }
         path  = self.tree.relative(site.path)
@@ -311,7 +321,7 @@ class BunPins(Pins):
                     Pardon(
                         kind  = Exemption.BUN,
                         name  = lift.name,
-                        path  = self.tree.relative(self.folder / "bunfig.toml"),
+                        path  = path,
                         value = lift.newest
                     ),
                 ),

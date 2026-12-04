@@ -4,7 +4,6 @@
 #MISE sources     = [
 #MISE   ".mise/**",
 #MISE   "docs/bun.lock",
-#MISE   "docs/bunfig.toml",
 #MISE   "docs/package.json",
 #MISE   "pyproject.toml",
 #MISE   "rust/Cargo.lock",

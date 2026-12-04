@@ -103,30 +103,90 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         param(
             CommandCheck,
             [(".mise/tasks/site/install", " --frozen-lockfile", "")],
-            [(
-                ".mise/tasks/site/install",
-                2,
-                "`bun install` carries neither `--frozen-lockfile` nor "
-                "`--lockfile-only`"
-            )],
+            [
+                (
+                    ".mise/tasks/site/install",
+                    2,
+                    "`bun install` carries neither `--frozen-lockfile` nor "
+                    "`--lockfile-only`"
+                ),
+                (
+                    ".mise/tasks/site/install", 2,
+                    "`bun` carries no `--minimum-release-age=259200`"
+                )
+            ],
             id = "unfrozen-install"
         ),
         param(
             CommandCheck,
             [(".mise/tasks/site/install", "bun install --frozen-lockfile", "bun i")],
-            [(
-                ".mise/tasks/site/install",
-                2,
-                "`bun install` carries neither `--frozen-lockfile` nor "
-                "`--lockfile-only`"
-            )],
+            [
+                (
+                    ".mise/tasks/site/install",
+                    2,
+                    "`bun install` carries neither `--frozen-lockfile` nor "
+                    "`--lockfile-only`"
+                ),
+                (
+                    ".mise/tasks/site/install", 2,
+                    "`bun` carries no `--minimum-release-age=259200`"
+                )
+            ],
             id = "unfrozen-alias"
         ),
         param(
             CommandCheck,
             [(".mise/tasks/site/install", "--frozen-lockfile", "--lockfile-only")],
+            [(
+                ".mise/tasks/site/install", 2,
+                "`bun` carries no `--minimum-release-age=259200`"
+            )],
+            id = "lockfile-only-install-without-the-window"
+        ),
+        param(
+            CommandCheck,
+            [(
+                ".mise/tasks/site/install", "--frozen-lockfile",
+                "--lockfile-only --minimum-release-age=259200"
+            )],
             [],
-            id = "lockfile-only-install"
+            id = "lockfile-only-install-with-the-window"
+        ),
+        param(
+            CommandCheck,
+            [(
+                ".mise/tasks/site/install", "--frozen-lockfile",
+                "--lockfile-only --minimum-release-age=86400"
+            )],
+            [(
+                ".mise/tasks/site/install", 2,
+                "`bun` carries no `--minimum-release-age=259200`"
+            )],
+            id = "lockfile-only-install-with-another-window"
+        ),
+        param(
+            CommandCheck,
+            [(
+                ".mise/tasks/site/install", "bun install --frozen-lockfile",
+                "bun outdated"
+            )],
+            [(
+                ".mise/tasks/site/install", 2,
+                "`bun` carries no `--minimum-release-age=259200`"
+            )],
+            id = "outdated-without-the-window"
+        ),
+        param(
+            CommandCheck,
+            [(
+                ".mise/tasks/site/install", "bun install --frozen-lockfile",
+                "bun update"
+            )],
+            [(
+                ".mise/tasks/site/install", 2,
+                "`bun` carries no `--minimum-release-age=259200`"
+            )],
+            id = "update-without-the-window"
         ),
         param(
             CommandCheck,
@@ -1003,19 +1063,6 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             ReleaseAgeCheck,
-            [("docs/bunfig.toml", "259200", "86400")],
-            [
-                (
-                    "docs/bunfig.toml",
-                    None,
-                    "`minimumReleaseAge` is `86400` where the window is `259200` "
-                    "seconds"
-                )
-            ],
-            id = "release-age-bun"
-        ),
-        param(
-            ReleaseAgeCheck,
             [(".cargo/config.toml", '"3 days"', '"1 days"')],
             [
                 (
@@ -1137,34 +1184,6 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
                 )
             ],
             id = "release-age-uv-exemption-of-every-release"
-        ),
-        param(
-            ReleaseAgeCheck,
-            [(
-                "docs/bunfig.toml", "259200\n",
-                '259200\nminimumReleaseAgeExcludes = ["vitest"]\n'
-            )],
-            [
-                (
-                    "docs/bunfig.toml", None,
-                    "`vitest` exempts more than one exact version"
-                )
-            ],
-            id = "release-age-bun-exemption-of-every-version"
-        ),
-        param(
-            ReleaseAgeCheck,
-            [(
-                "docs/bunfig.toml", "259200\n",
-                '259200\nminimumReleaseAgeExcludes = ["vitest@^5.0.0"]\n'
-            )],
-            [
-                (
-                    "docs/bunfig.toml", None,
-                    "`vitest@^5.0.0` exempts more than one exact version"
-                )
-            ],
-            id = "release-age-bun-exemption-of-a-version-range"
         ),
         param(
             RowCheck,
@@ -1863,45 +1882,6 @@ def test_a_literal_string_alias_is_a_finding_at_its_line(
 
 
 @mark.parametrize(
-    ("published", "findings"),
-    [
-        param(
-            "2000-01-01T00:00:00Z",
-            ["`vitest@5.0.5` is exempt where its release has aged past the window"],
-            id = "aged"
-        ),
-        param("2999-01-01T00:00:00Z", [], id = "inside-the-window"),
-        param(None, [], id = "unpublished")
-    ]
-)
-def test_a_bun_exemption_is_a_finding_once_its_release_has_aged(
-    fp        : FakeProcess,
-    findings  : list[str],
-    published : str | None,
-    answered  : Sample
-):
-    """
-    Asserts that an exemption naming one exact version draws a finding only
-    where `bun info` dates that release a window ago or more.
-    """
-    answered.edit(
-        "docs/bunfig.toml",
-        new = '259200\nminimumReleaseAgeExcludes = ["vitest@5.0.5"]\n',
-        old = "259200\n"
-    )
-    fp.register(
-        [
-            "mise", "exec", "--", "bun", "info",
-            f"--cwd={answered.root / 'docs'}",
-            "vitest", "time", "--json"
-        ],
-        stdout = dumps({"5.0.5": published} if published else {})
-    )
-
-    assert [message for _, _, message in scan(ReleaseAgeCheck, answered)] == findings
-
-
-@mark.parametrize(
     "path",
     [
         param(".mise/tasks/gha/order.py", id="task-script"),
@@ -1970,23 +1950,6 @@ def test_a_name_quoted_before_the_alias_leaves_the_finding_at_the_alias(
         Path(".mise/tasks/py/test"),
         3, "`mise audit` runs mise's own `audit` command rather than `py:test`"
     )]
-
-
-def test_a_site_with_no_bunfig_is_a_finding_at_where_it_belongs(answered: Sample):
-    """
-    Asserts that a site holding no `bunfig.toml` draws one finding at the
-    file's place beside `package.json`, since Bun then holds no release.
-    """
-    (
-        answered.root / "docs" / "bunfig.toml"
-    ).rename(answered.root / "docs" / "bunfig.junk")
-
-    assert scan(ReleaseAgeCheck, answered) == [
-        (
-            Path("docs/bunfig.toml"),
-            None, "The site's `bunfig.toml` is missing, so Bun holds no release"
-        )
-    ]
 
 
 def test_a_trailing_comma_in_a_rule_list_names_no_empty_table(

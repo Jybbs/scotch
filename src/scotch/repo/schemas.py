@@ -482,31 +482,6 @@ class Usage(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         return cls.parsed(manual, spec)
 
 
-class Bunfig(ConfigFile):
-    """
-    The `[install]` table of the `bunfig.toml` beside the site's manifest,
-    which holds the site's lockfile to releases that have aged.
-    """
-
-    age: int = Field(
-        0,
-        validation_alias = AliasPath("install", "minimumReleaseAge")
-    )
-    """
-    The seconds a release has to age before `bun` resolves it, `0` where the
-    file sets none.
-    """
-
-    excludes: tuple[str, ...] = Field(
-        (),
-        validation_alias = AliasPath("install", "minimumReleaseAgeExcludes")
-    )
-    """
-    The packages `bun` resolves whatever their release's age, each written as
-    a name with `@` and the one version it exempts.
-    """
-
-
 class CargoConfig(ConfigFile):
     """
     A `.cargo/config.toml`, read for the settings that hold the crate's

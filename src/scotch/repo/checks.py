@@ -156,6 +156,9 @@ class CommandCheck(Check):
     - A `bun install`, or its alias `bun i`, carrying neither
       `--frozen-lockfile` nor `--lockfile-only`, which could rewrite
       `docs/bun.lock` instead of installing from it
+    - A `bun add`, `bun outdated`, `bun update`, or `bun install` that does
+      not install from `docs/bun.lock`, carrying no `--minimum-release-age`
+      of the window in seconds
     - A `bunx` or `bun x`, which can run a copy of a tool from outside
       `docs/node_modules`
     """
@@ -173,14 +176,34 @@ class CommandCheck(Check):
             "`bun install` carries neither `--frozen-lockfile` nor `--lockfile-only`"
     }
 
+    resolving: ClassVar[str] = (
+        r"^(?!.*--frozen-lockfile\b).*\bbun (?:add|install|i|outdated|update)\b"
+    )
+    """
+    Matches a Bun command that resolves or reports versions, which an
+    install from the lockfile does not.
+    """
+
     def scan(self) -> Iterator[Finding]:
         """
         Yields a finding at the line of each such command.
         """
+        seconds = int(self.checkout.pyproject.hold.total_seconds())
+
         for path, line, text in self.checkout.lines():
             for pattern, message in self.commands.items():
                 if search(pattern, text):
                     yield Finding(line=line, message=message, path=path)
+
+            if search(self.resolving, text) and not search(
+                rf"--minimum-release-age={seconds}(?!\d)",
+                text
+            ):
+                yield Finding(
+                    line    = line,
+                    message = f"`bun` carries no `--minimum-release-age={seconds}`",
+                    path    = path
+                )
 
 
 class ContributingCheck(Check):
@@ -731,13 +754,14 @@ class ReleaseAgeCheck(Check):
     `[tool.uv].exclude-newer` records, which is `3 days`, or where an
     exemption from it has outlived its window.
 
-    Three days is long enough for a registry or the authors to withdraw
-    a compromised release before a lockfile resolves it. The window
-    restates itself in each task script's `exclude-newer`, in the
-    `minimum_release_age` of `.mise/config.toml`, in the `minimumReleaseAge`
-    of the site's `bunfig.toml`, and in the `global-min-publish-age` Cargo
-    reads when it starts in the root and in the crate's folder, where none
-    of them lets Cargo `allow` a release younger than the window.
+    Three days is long enough for a registry or the authors to
+    withdraw a compromised release before a lockfile resolves it.
+    The window restates itself in each task script's `exclude-newer`,
+    in the `minimum_release_age` of `.mise/config.toml`, and in the
+    `global-min-publish-age` Cargo reads when it starts in the root and
+    in the crate's folder, where none of them lets Cargo `allow` a release
+    younger than the window. Bun takes the window as an argument, which
+    `CommandCheck` holds each command to.
     """
 
     span: ClassVar[int] = 3
@@ -754,8 +778,7 @@ class ReleaseAgeCheck(Check):
         """
         Yields a finding for each uv exemption that exempts every release
         of a package, is no instant, or names an instant a window has passed
-        since, and for each Bun exemption that names no one exact version or
-        names a release published a window ago or more.
+        since.
         """
         checkout = self.checkout
 
@@ -793,26 +816,6 @@ class ReleaseAgeCheck(Check):
                         path = path
                     )
 
-        if checkout.bunfig:
-            for entry in checkout.bunfig.excludes:
-                name, _, version = entry.rpartition("@")
-
-                if not name or not exact(version):
-                    yield Finding(
-                        message = f"`{entry}` exempts more than one exact version",
-                        path    = checkout.bunfig.path
-                    )
-                elif (
-                    published := checkout.published(name, version)
-                ) and self.now - published >= window:
-                    yield Finding(
-                        message = (
-                            f"`{entry}` is exempt where its release has aged past "
-                            "the window"
-                        ),
-                        path = checkout.bunfig.path
-                    )
-
     def scan(self) -> Iterator[Finding]:
         """
         Yields a finding for each resolver whose setting differs from the
@@ -840,23 +843,6 @@ class ReleaseAgeCheck(Check):
                     ),
                     path = script.path
                 )
-
-        if (bunfig := checkout.bunfig) is None:
-            yield Finding(
-                message = (
-                    "The site's `bunfig.toml` is missing, "
-                    "so Bun holds no release"
-                ),
-                path = checkout.site.path.with_name("bunfig.toml")
-            )
-        elif bunfig.age != (seconds := window * 86400):
-            yield Finding(
-                message = (
-                    f"`minimumReleaseAge` is `{bunfig.age}` where the window is "
-                    f"`{seconds}` seconds"
-                ),
-                path = bunfig.path
-            )
 
         if checkout.mise.age is None:
             yield Finding(
