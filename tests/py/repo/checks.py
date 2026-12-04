@@ -215,14 +215,32 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         param(
             CommandCheck,
             [(
-                ".github/workflows/site.yml", "run: mise run site:install",
-                "run: bun update --cwd docs"
+                ".github/workflows/site.yml",
+                "run: mise run site:install",
+                "run: |\n          mise run site:install\n"
+                "          bun update --cwd docs"
             )],
             [(
                 ".github/workflows/site.yml", None,
                 "`bun` carries no `--minimum-release-age=259200`"
             )],
             id = "workflow-update-without-the-window"
+        ),
+        param(
+            CommandCheck,
+            [(
+                ".github/actions/provision/action.yml",
+                "  using: composite",
+                "    - name: Update the site's packages\n"
+                "      run: bun update --cwd docs\n"
+                "      shell: bash\n"
+                "  using: composite"
+            )],
+            [(
+                ".github/actions/provision/action.yml", None,
+                "`bun` carries no `--minimum-release-age=259200`"
+            )],
+            id = "action-update-without-the-window"
         ),
         param(
             CommandCheck,

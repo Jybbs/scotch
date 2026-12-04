@@ -15,7 +15,7 @@ The window is three days in each resolver, written in the unit the resolver read
 
 uv records the span in its lockfile and never a date, so `uv lock --check` keeps passing on an unchanged lock as the window moves. Bun takes the window as an argument and keeps no file for it, so a `bun install --frozen-lockfile`, which resolves nothing, carries none. Cargo reads its configuration from every directory a task runs it in up to the repository root, so the file at the root covers a task started in `rust/` as well.
 
-`mise run repo:audit` fails where `pyproject.toml` sets a window other than three days, where a resolver's setting is missing or disagrees with it, and where a task runs a Bun command that resolves or reports versions without `--minimum-release-age=259200`.
+`mise run repo:audit` fails where `pyproject.toml` sets a window other than three days, where a resolver's setting is missing or disagrees with it, and where a task, a workflow step, or an action step runs a Bun command that resolves or reports versions without `--minimum-release-age=259200`.
 
 ## Lifting a Pin
 
