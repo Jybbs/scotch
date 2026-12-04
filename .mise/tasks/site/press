@@ -16,7 +16,6 @@
 #MISE   ".vitepress/**",
 #MISE   "assets/*.svg",
 #MISE   "bun.lock",
-#MISE   "bunfig.toml",
 #MISE   "package.json",
 #MISE   "pages/**",
 #MISE   "public/**",

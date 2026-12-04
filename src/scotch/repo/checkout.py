@@ -12,7 +12,7 @@ from cyclopts        import App
 from functools       import cached_property
 from itertools       import chain
 from pathlib         import Path
-from pydantic        import AwareDatetime, BaseModel, InstanceOf, TypeAdapter
+from pydantic        import BaseModel, InstanceOf
 from subprocess      import run
 
 from scotch.docs.inventory import Outputs
@@ -27,7 +27,6 @@ from scotch.repo.registries import (
 )
 from scotch.repo.schemas    import (
     Action,
-    Bunfig,
     CargoConfig,
     Crate,
     License,
@@ -69,16 +68,6 @@ class Checkout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         return tuple(
             map(Action.read, sorted(self.root.glob(".github/actions/*/action.yml")))
         )
-
-    @cached_property
-    def bunfig(self) -> Bunfig | None:
-        """
-        Reads the `bunfig.toml` beside the site's manifest, or `None` where
-        the site has none.
-        """
-        path = self.site.path.with_name("bunfig.toml")
-
-        return Bunfig.read(path) if path.is_file() else None
 
     @cached_property
     def changelog(self) -> Changelog:
@@ -425,29 +414,6 @@ class Checkout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
                     )
 
                     yield task.source, line, text
-
-    def published(self, package: str, version: str) -> AwareDatetime | None:
-        """
-        Reads the instant `bun info` reports `version` of the npm package
-        `package` was published.
-
-        Returns:
-            The instant, or `None` where the package has no such version.
-        """
-        report = run(
-            [
-                "mise", "exec", "--", "bun", "info",
-                f"--cwd={self.site.path.parent}",
-                package, "time", "--json"
-            ],
-            capture_output = True,
-            check          = True,
-            cwd            = self.root,
-            text           = True
-        )
-        return TypeAdapter(dict[str, AwareDatetime]).validate_json(report.stdout).get(
-            version
-        )
 
     def summarizes(self, step: Step) -> bool:
         """

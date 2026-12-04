@@ -90,7 +90,8 @@ def test_a_logged_command_writes_itself_and_its_output(
             "--lockfile-only",
             True,
             5,
-            "mise exec -- bun update --cwd=docs --lockfile-only",
+            "mise exec -- bun update --cwd=docs --minimum-release-age=259200 "
+            "--lockfile-only",
             id = "failing-update"
         ),
         param("repo:audit", True, 7, "mise run repo:audit", id="failing-audit")
@@ -154,17 +155,19 @@ def test_a_lift_runs_each_step_in_turn_until_one_fails(
     )
 
 
-def test_a_lift_relocks_each_crate_before_the_sync_and_writes_each_other_exemption(
+def test_a_lift_relocks_each_crate_and_the_site_before_the_sync_naming_each_exemption(
     fp       : FakeProcess,
     tmp_path : Path,
     tree     : Tree
 ):
     """
-    Asserts that a lift of a crate relocks it to its version through `cargo
-    update` after the lock of `uv.lock` and before `lock:sync`, allowing a
-    release inside the window for that command alone where the lift carries
-    an exemption, and that it writes the exemption of any other resolver
-    into its file.
+    Asserts that a lift of a crate relocks it to its version through
+    `cargo update` after the lock of `uv.lock` and before `lock:sync`,
+    allowing a release inside the window for that command alone where
+    the lift carries an exemption, that a Bun exemption reaches the
+    `bun install` before `lock:sync` and the `bun update` after it as
+    `--minimum-release-age-excludes`, and that it writes the exemption of
+    any other resolver into its file.
     """
     fp.register([fp.any()], occurrences=20)
     lifts = [
@@ -198,7 +201,7 @@ def test_a_lift_relocks_each_crate_before_the_sync_and_writes_each_other_exempti
                 Pardon(
                     kind  = Exemption.BUN,
                     name  = "vitest",
-                    path  = Path("docs/bunfig.toml"),
+                    path  = Path("docs/package.json"),
                     value = "5.1.0"
                 ),
             ),
@@ -224,10 +227,23 @@ def test_a_lift_relocks_each_crate_before_the_sync_and_writes_each_other_exempti
         "exec", "--", "cargo", "update", "--manifest-path",
         "rust/Cargo.toml", "--package", "zoo", "--precise", "1.1.0"
     ]
-    assert steps[5] == ["mise", "-C", str(tree.root), "run", "lock:sync"]
-    assert 'minimumReleaseAgeExcludes = ["vitest@5.1.0"]' in (
-        tree.root / "docs" / "bunfig.toml"
-    ).read_text()
+    bun = [
+        "--cwd=docs", "--minimum-release-age=259200",
+        "--minimum-release-age-excludes=vitest@5.1.0", "--lockfile-only"
+    ]
+    assert steps[5] == [
+        "mise", "-C",
+        str(tree.root),
+        "exec", "--", "bun", "install",
+        *bun
+    ]
+    assert steps[6] == ["mise", "-C", str(tree.root), "run", "lock:sync"]
+    assert steps[7] == [
+        "mise", "-C",
+        str(tree.root),
+        "exec", "--", "bun", "update",
+        *bun
+    ]
 
 
 def test_a_lift_sets_each_tool_it_names_through_mise_lock(

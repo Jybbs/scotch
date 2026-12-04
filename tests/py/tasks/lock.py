@@ -708,5 +708,5 @@ def test_sync_relocks_the_tools_the_project_each_script_and_the_site(scratch: Sc
         "mise lock", "uv lock --no-locked",
         f"uv lock --no-locked --script {scratch.script}",
         "cargo update --manifest-path rust/Cargo.toml --workspace",
-        "bun install --cwd docs --lockfile-only"
+        "bun install --cwd docs --lockfile-only --minimum-release-age=259200"
     ]

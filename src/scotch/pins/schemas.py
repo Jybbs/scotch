@@ -324,8 +324,8 @@ class Pardon(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     path: Path
     """
     The file the exemption is written into, relative to the root of the tree
-    it is written into, which for Cargo, whose exemption no file holds, is
-    the crate's manifest.
+    it is written into, which for Bun and Cargo, whose exemption a command
+    takes as an argument, is the manifest the package is declared in.
     """
 
     value: str
@@ -338,8 +338,8 @@ class Pardon(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
     def apply(self, root: Path):
         """
         Writes the exemption into the file at `path` under `root`, merging
-        it with the exemptions the file holds, or does nothing for Cargo,
-        whose relock takes the exemption as an argument.
+        it with the exemptions the file holds, or does nothing for Bun and
+        Cargo, whose relock takes the exemption as an argument.
 
         The key goes on the line after its anchor, the key it sorts behind,
         and the table's keys realign on `=`, in the comment block of a task
@@ -349,17 +349,14 @@ class Pardon(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             ValueError: Where the file's existing exemptions span more than
                         one line.
         """
-        if self.kind is Exemption.CARGO:
+        if self.kind is not Exemption.UV:
             return
 
         file   = root / self.path
         lines  = file.read_text(encoding="utf-8").splitlines(keepends=True)
         prefix = "# " if "# /// script\n" in lines else ""
-
-        if self.kind is Exemption.BUN:
-            key, anchor = "minimumReleaseAgeExcludes", "minimumReleaseAge"
-        else:
-            key, anchor = "exclude-newer-package", "exclude-newer"
+        key    = "exclude-newer-package"
+        anchor = "exclude-newer"
 
         def literal(held: str | None) -> str:
             """
@@ -367,10 +364,6 @@ class Pardon(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             `held` spells, `None` where the file holds none.
             """
             existing = loads(f"value = {held}")["value"] if held else None
-
-            if self.kind is Exemption.BUN:
-                names = sorted({*(existing or ()), f"{self.name}@{self.value}"})
-                return "[" + ", ".join(map(dumps, names)) + "]"
 
             members = sorted(((existing or {}) | {self.name: self.value}).items())
             return "{ " + ", ".join(
