@@ -24,7 +24,7 @@ jobs:
       - name: Write the advisories as a SARIF log
         id: advisories
         if: ${{ !cancelled() && matrix.task == 'lock:audit' }}
-        run: mise audit --format sarif > "$RUNNER_TEMP/advisories.sarif" || [ $? -eq 1 ]
+        run: mise audit --format sarif > "$RUNNER_TEMP/advisories.sarif" || [ $? -eq 1 ] && [ -s "$RUNNER_TEMP/advisories.sarif" ]
       - name: Send the advisories to code scanning
         if: ${{ !cancelled() && steps.advisories.outcome == 'success' }}
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
