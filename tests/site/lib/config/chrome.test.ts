@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import * as chrome       from '../../../../docs/.vitepress/lib/config/chrome.ts'
 import { repoRoot }      from '../../../../docs/.vitepress/lib/site/paths.ts'
 import { textOf }        from '../../common/colophon.ts'
-import { pageAt }        from '../../common/pages.ts'
+import { pageAt, pageText } from '../../common/pages.ts'
 import { FACTS, MENTOR } from '../../common/repo.ts'
 
 function linksOf(colophon: chrome.Colophon): string[] {
@@ -56,6 +56,7 @@ describe('colophonOf, its links and its edges', () => {
     'https://www.pgnmentor.com/',
     'https://docs.rs/shakmaty',
     'https://openfontlicense.org',
+    'https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces',
     '/identity/faces#the-pieces-license'
   ])('links %s', address => {
     expect(linksOf(colophon)).toContain(address)
@@ -89,6 +90,17 @@ describe('colophonOf, its links and its edges', () => {
   it('reads each line as prose', () => {
     const lines = [colophon.rest, ...colophon.credits.map(credit => credit.full)]
     expect(lines.map(line => textOf(line)).join('\n')).toReadAsProse()
+  })
+})
+
+describe('colophonOf, its pieces notice', () => {
+  const colophon = chrome.colophonOf('0123456', FACTS, [MENTOR])
+
+  it('links the notice of the pieces under its heading on a page the site builds', () => {
+    const [route, anchor] = linksOf(colophon).find(address => address.startsWith('/'))!.split('#')
+    expect(pageAt(route!)).toBe('identity/faces.md')
+    expect(anchor).toBe('the-pieces-license')
+    expect(pageText('identity/faces.md')).toContain("\n## The Pieces' License\n")
   })
 })
 
