@@ -283,6 +283,25 @@ def test_a_null_move_where_the_games_part_marks_no_square():
     assert "48;2;51;120;191" not in capture.get()
 
 
+def test_an_index_of_an_earlier_layout_exits_naming_where_it_was_read(
+    data   : Path,
+    pgn    : Callable[..., Path],
+    relaid : Path
+):
+    """
+    Asserts that a folder holding a games table under another layout and
+    no file of positions exits nonzero as another layout rather than as
+    no index.
+    """
+    PositionIndex.path(relaid).rename(data / "moved")
+
+    assert invoke(
+        "match",
+        "game",
+        str(pgn("1. e4 *"))
+    ) == f"The index under {relaid} holds another layout"
+
+
 @mark.usefixtures("indexed")
 @mark.parametrize(
     "option",
@@ -327,25 +346,6 @@ def test_json_of_a_lone_hyphen_prints_the_export_alone(
     )
 
 
-def test_an_index_of_an_earlier_layout_exits_naming_where_it_was_read(
-    data   : Path,
-    pgn    : Callable[..., Path],
-    relaid : Path
-):
-    """
-    Asserts that a folder holding a games table under another layout and
-    no file of positions exits nonzero as another layout rather than as
-    no index.
-    """
-    PositionIndex.path(relaid).rename(data / "moved")
-
-    assert invoke(
-        "match",
-        "game",
-        str(pgn("1. e4 *"))
-    ) == f"The index under {relaid} holds another layout"
-
-
 def test_json_writes_the_export_of_the_match(indexed: Game, pgn: Callable[..., Path]):
     """
     Asserts that `--json` writes the export of the match to the file it
@@ -383,6 +383,28 @@ def test_link_prints_after_the_games_top_lists(
 
     assert any("Other" in line for line in printed[:-1])
     assert "/viewer#match=" in printed[-1]
+
+
+def test_link_prints_the_address_opening_the_export_last(
+    capsys  : CaptureFixture[str],
+    indexed : Game,
+    pgn     : Callable[..., Path]
+):
+    """
+    Asserts that `--link` prints, after the report, the address of the
+    Viewer holding the export of the match in its fragment.
+    """
+    path   = pgn("1. e4 e5 2. Nf3 d6 *")
+    [game] = Game.read(path)
+
+    assert invoke("match", "game", str(path), "--link") == 0
+
+    printed = capsys.readouterr().out.splitlines()
+
+    assert "players/White.zip:1" in printed[0]
+    assert Export.model_validate_json(
+        decompress(urlsafe_b64decode(printed[-1].partition("/viewer#match=")[2]))
+    ) == Export.from_match(PositionIndex.build([indexed]).match(game), game)
 
 
 @mark.usefixtures("indexed")
@@ -499,26 +521,24 @@ def test_games_stacks_each_line_on_a_narrow_console(
     assert capsys.readouterr().out.replace(path.name, "game.pgn") == snapshot
 
 
-def test_link_prints_the_address_opening_the_export_last(
-    capsys  : CaptureFixture[str],
-    indexed : Game,
-    pgn     : Callable[..., Path]
-):
+def test_the_board_of_a_match_marks_the_square_each_parting_move_reaches():
     """
-    Asserts that `--link` prints, after the report, the address of the
-    Viewer holding the export of the match in its fragment.
+    Asserts that the board of a match marks the square the submitted game's
+    parting move reaches rather than the square it leaves.
     """
-    path   = pgn("1. e4 e5 2. Nf3 d6 *")
-    [game] = Game.read(path)
+    console = Console(color_system="truecolor", force_terminal=True, width=100)
+    match   = Match(
+        game      = line("d4"),
+        span      = Span(length=1, offset=0, start=0),
+        submitted = line("e4"),
+        ties      = 0
+    )
 
-    assert invoke("match", "game", str(path), "--link") == 0
+    with console.capture() as capture:
+        console.print(Report(match))
 
-    printed = capsys.readouterr().out.splitlines()
-
-    assert "players/White.zip:1" in printed[0]
-    assert Export.model_validate_json(
-        decompress(urlsafe_b64decode(printed[-1].partition("/viewer#match=")[2]))
-    ) == Export.from_match(PositionIndex.build([indexed]).match(game), game)
+    assert "48;2;51;120;191m" in capture.get()
+    assert "48;2;51;120;191m♙" not in capture.get()
 
 
 @mark.parametrize("command", ["game", "games"])

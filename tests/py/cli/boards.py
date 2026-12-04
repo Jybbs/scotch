@@ -13,6 +13,23 @@ from scotch.cli.style    import gutter
 from scotch.games.boards import STARTING_FEN
 
 
+def test_a_board_draws_white_pieces_in_white_and_black_pieces_in_black():
+    """
+    Asserts that the board draws a piece whose symbol is uppercase in white
+    and one whose symbol is lowercase in black.
+    """
+    segments = Console(color_system="truecolor").render(
+        Chessboard("4k3/8/8/8/8/8/8/4K3 w - - 0 1")
+    )
+    colors = {
+        segment.text[0]: segment.style.color.name
+        for segment in segments
+        if segment.text[:1] in ("♔", "♚")
+    }
+
+    assert colors == {"♔": "#ffffff", "♚": "#000000"}
+
+
 def test_a_board_with_no_color_set_marks_each_empty_dark_square_with_a_dot():
     """
     Asserts that a board on a console whose `no_color` is set, which keeps
