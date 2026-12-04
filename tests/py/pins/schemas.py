@@ -193,7 +193,7 @@ def test_a_held_release_lifts_through_an_exemption_clearing_an_advisory():
     pardon = Pardon(
         kind  = Exemption.BUN,
         name  = "polars",
-        path  = Path("docs/bunfig.toml"),
+        path  = Path("docs/package.json"),
         value = "1.5.0"
     )
     lifted = lift(
@@ -636,25 +636,11 @@ def test_an_exact_pin_lifts_to_the_release_a_package_resolves():
         ),
         param(
             Exemption.BUN,
-            "docs/bunfig.toml",
-            "[install]\nminimumReleaseAge = 259200\n",
+            "docs/package.json",
+            '{"devDependencies": {"vitest": "5.0.5"}}\n',
             ("vitest", "5.1.0"),
-            "[install]\n"
-            "minimumReleaseAge         = 259200\n"
-            'minimumReleaseAgeExcludes = ["vitest@5.1.0"]\n',
-            id = "bun-first"
-        ),
-        param(
-            Exemption.BUN,
-            "docs/bunfig.toml",
-            "[install]\n"
-            "minimumReleaseAge         = 259200\n"
-            'minimumReleaseAgeExcludes = ["vitest@5.1.0"]\n',
-            ("@types/node", "26.7.0"),
-            "[install]\n"
-            "minimumReleaseAge         = 259200\n"
-            'minimumReleaseAgeExcludes = ["@types/node@26.7.0", "vitest@5.1.0"]\n',
-            id = "bun-merged"
+            '{"devDependencies": {"vitest": "5.0.5"}}\n',
+            id = "bun-writes-no-file"
         ),
         param(
             Exemption.CARGO,
@@ -678,8 +664,8 @@ def test_a_pardon_writes_its_exemption_beside_the_key_it_sorts_behind(
     Asserts that each resolver's exemption lands in its own file, merged
     with the exemptions the file holds, on the line behind the key the
     window sets, with the table's keys realigned on `=` in a task script's
-    comment block as in a TOML file, and that Cargo's leaves its manifest as
-    it stands.
+    comment block as in a TOML file, and that Bun's and Cargo's leave their
+    manifests as they stand.
     """
     (tmp_path / path).parent.mkdir(exist_ok=True, parents=True)
     (tmp_path / path).write_text(before)

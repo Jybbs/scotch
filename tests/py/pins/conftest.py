@@ -154,7 +154,10 @@ def relocks(fp: FakeProcess, request: FixtureRequest, tree: Tree) -> list[list[s
                 )
             ],
             ["run", "lock:sync"],
-            ["exec", "--", "bun", "update", "--cwd=docs", "--lockfile-only"],
+            [
+                "exec", "--", "bun", "update",
+                "--cwd=docs", "--minimum-release-age=259200", "--lockfile-only"
+            ],
             ["run", "docs:render"],
             ["run", "repo:audit"]
         )

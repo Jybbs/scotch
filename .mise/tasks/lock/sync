@@ -8,4 +8,4 @@ mise lock
 uv lock --no-locked
 each_script uv lock --no-locked
 cargo update --manifest-path rust/Cargo.toml --workspace
-bun install --cwd docs --lockfile-only
+bun install --cwd docs --lockfile-only --minimum-release-age=259200
