@@ -44,7 +44,7 @@ export interface Point {
 export type Trailed = Travel & { trail: Trail }
 
 /**
- * The side of one square in the board's own units, python-chess's 45.
+ * The side of one square in the board's own units, the 45 of Burnett's drawings.
  */
 export const SQUARE = 45
 /**

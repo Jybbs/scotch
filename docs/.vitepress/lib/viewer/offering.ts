@@ -68,8 +68,8 @@ export class Picking {
 }
 
 /**
- * Reads the square under a point of a board drawn on python-chess's 45-unit
- * squares and turned to face one side, `undefined` off the board.
+ * Reads the square under a point of a board drawn on Burnett's
+ * 45-unit squares and turned to face one side, `undefined` off the board.
  */
 export function squareAt(x: number, y: number, facing: Facing): number | undefined {
   const [column, row] = [Math.floor(x / SQUARE), Math.floor(y / SQUARE)]
