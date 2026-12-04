@@ -41,7 +41,7 @@ describe('Layout', () => {
     expect(mount(Layout).findComponent(Notes).exists()).toBe(true)
   })
 
-  it('sets above every page the set of drawings, carrying the copyright line and the notice link', () => {
+  it('sets in the bottom slot the set of drawings, carrying the copyright line and the notice link', () => {
     const set = mount(Layout).find("[data-slot='layout-bottom'] > svg")
     expect(set.element.querySelectorAll('symbol')).toHaveLength(12)
     expect(set.attributes('aria-hidden')).toBe('true')
