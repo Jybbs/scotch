@@ -1,4 +1,4 @@
-min_version = "2026.11.12"
+min_version = "2026.12.2"
 
 [doctor.checks.bun-lock]
 description = "`docs/bun.lock` matches `docs/package.json`"
