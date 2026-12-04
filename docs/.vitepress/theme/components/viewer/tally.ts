@@ -1,7 +1,7 @@
 import { type PropType, type VNode, defineComponent, h } from 'vue'
 
 import { counted }                                        from '../../../lib/data/numbers.ts'
-import { DRAWINGS, svgOf }                                from '../../../lib/site/pieces.ts'
+import { drawn, svgOf }                                   from '../../../lib/site/pieces.ts'
 import { RANKS, type Tied, dotOf, dotsOf, rankOf, ranked } from '../../../lib/viewer/ranks.ts'
 import { PILL }                                           from './parts.ts'
 
@@ -77,7 +77,7 @@ function drawRank(at: number, inside: readonly number[], rank: number, show: (at
       'type'         : 'button',
       'onClick'      : () => show(inside[(here + 1) % inside.length]!)
     }, [
-      h('span', { class: 'block size-[30px]', innerHTML: svgOf(DRAWINGS[piece], 30) }),
+      h('span', { class: 'block size-[30px]', innerHTML: svgOf(drawn(piece), 30) }),
       h('i', { class: 'mr-px font-medium text-quiet not-italic' }, '×'),
       counted(inside.length)
     ]),

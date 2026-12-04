@@ -108,4 +108,14 @@ describe('Palette, as it unfolds', () => {
     await flushPromises()
     expect(still.find('[data-at] code').text()).toBe('No role')
   })
+
+  test("draws each ground's pawn from the set in the picked color with no outline", ({ still }) => {
+    const pawns = still.findAll('use')
+    expect(pawns).toHaveLength(lib.SCHEMES.length * lib.GROUNDS.length)
+    for (const pawn of pawns) {
+      expect(pawn.attributes('href')).toBe('#piece-wp')
+      expect(pawn.attributes('style')).toBe(`--rf:${hexOf(lib.TOKENS[0]!)};--rs:none`)
+      expect(pawn.element.parentElement!.getAttribute('viewBox')).toBe('9 8 27 33')
+    }
+  })
 })

@@ -5,19 +5,17 @@ import { contrast }               from '../../../lib/identity/colors.ts'
 import { ROLES }                  from '../../../lib/identity/roles.ts'
 import * as palette               from '../../../lib/reference/palette.ts'
 import { ORDER, heldLine }        from '../../../lib/reference/roles.ts'
-import { DRAWINGS, svgOf }        from '../../../lib/site/pieces.ts'
+import { drawn, svgOf }           from '../../../lib/site/pieces.ts'
 import { SMALL }                  from './parts.ts'
 
 /**
- * Colors python-chess's pawn in a role's color in one scheme, with no outline.
+ * Draws the pawn in a role's color in one scheme, with no outline.
  */
 function glyph(role: palette.RoleName, scheme: palette.Scheme): VNode {
-  const body = DRAWINGS.P.replaceAll('fill="#fff"', `fill="${palette.colorOf(role, scheme)}"`)
-    .replaceAll('stroke="#000"', 'stroke="none"')
   return h('span', {
     'class'     : 'block size-[30px] [&_svg]:block [&_svg]:size-full',
     'data-role' : role,
-    'innerHTML' : svgOf(body)
+    'innerHTML' : svgOf(drawn('P', `--rf:${palette.colorOf(role, scheme)};--rs:none`))
   })
 }
 
