@@ -44,6 +44,8 @@ describe('Layout', () => {
   it('sets above every page the set of drawings, carrying the copyright line and the notice link', () => {
     const set = mount(Layout).find("[data-slot='layout-bottom'] > svg")
     expect(set.element.querySelectorAll('symbol')).toHaveLength(12)
+    expect(set.attributes('aria-hidden')).toBe('true')
+    expect(set.classes()).toEqual(expect.arrayContaining(['absolute', 'size-0', 'overflow-hidden']))
     expect(set.html()).toContain('Copyright (c) Colin M.L. Burnett')
     expect(set.html()).toContain(NOTICE)
   })

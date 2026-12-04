@@ -49,6 +49,16 @@ describe('pieceMarkup', () => {
   })
 })
 
+describe('HALO', () => {
+  it.each(['--rf', '--rs', '--rw'])('paints the reference it rings through %s', property => {
+    expect(squares.HALO).toContain(`[${property}:`)
+  })
+
+  it('hides the ring under a ghost', () => {
+    expect(squares.HALO).toContain('in-data-ghost:hidden')
+  })
+})
+
 describe('squareAt', () => {
   it.each([[0, 'translate(0%, 700%)'], [12, 'translate(400%, 600%)'], [63, 'translate(700%, 0%)']])(
     'stands a piece on square %i from a1 in the lower left',

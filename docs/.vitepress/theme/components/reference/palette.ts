@@ -6,7 +6,7 @@ import { DURATIONS }                                     from '../../../lib/moti
 import * as palette                                      from '../../../lib/reference/palette.ts'
 import { narrowAt, pickable }                            from '../../../lib/reference/pick.ts'
 import { type Beats, type NodeRef, useBeats, useUnfold } from '../../../lib/reference/timeline.ts'
-import { DRAWINGS }                                      from '../../../lib/site/pieces.ts'
+import { drawn, svgOf }                                  from '../../../lib/site/pieces.ts'
 import { NAME, SAY, SMALL, stacked, stage }             from './parts.ts'
 
 /**
@@ -22,11 +22,6 @@ interface Picking {
   ranked : ShallowRef<boolean>
   shown  : ShallowRef<boolean>
 }
-
-/**
- * The outline of the pawn each ground's cell sets in the picked color.
- */
-const PAWN = /\bd="([^"]+)"/u.exec(DRAWINGS.P)![1]!
 
 const COUNT = palette.TOKENS.length
 /**
@@ -137,11 +132,10 @@ function cell(token: Token, ground: palette.RoleName, scheme: palette.Scheme, co
     ],
     style : { background: palette.colorOf(ground, scheme), color: palette.colorOf('ink', scheme) }
   }, [
-    h('svg', {
-      'aria-hidden' : 'true',
-      'class'       : 'h-4 w-full',
-      'viewBox'     : '9 8 27 33'
-    }, h('path', { d: PAWN, fill: hexOf(token), stroke: 'none' })),
+    h('span', {
+      class     : 'block h-4 w-full [&_svg]:block [&_svg]:size-full',
+      innerHTML : svgOf(drawn('P', `--rf:${hexOf(token)};--rs:none`), undefined, '9 8 27 33')
+    }),
     h('span', { class: 'whitespace-nowrap' }, [
       h('b', { class: 'inline-block font-medium tabular-nums', style: { minWidth: `${WIDEST}ch` } },
         (1 + (held - 1) * count).toFixed(2)),
