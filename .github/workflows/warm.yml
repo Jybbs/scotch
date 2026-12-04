@@ -26,6 +26,26 @@ jobs:
           - python uv
           - zizmor
     timeout-minutes: 10
+  advisories:
+    name: 🩺 Advisories
+    needs: kit
+    permissions:
+      contents: read
+      security-events: write
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Install the tools
+        uses: $/.github/actions/provision
+        with:
+          tools: bun cargo-deny gh jq mr-boxington python rust uv
+      - name: Write the advisories as a SARIF log
+        run: mise audit --format sarif > "$RUNNER_TEMP/advisories.sarif" || [ $? -eq 1 ] && [ -s "$RUNNER_TEMP/advisories.sarif" ]
+      - name: Send the advisories to code scanning
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        with:
+          category: mise-audit
+          sarif_file: ${{ runner.temp }}/advisories.sarif
+    timeout-minutes: 5
   cargo:
     name: 📦 Cargo
     needs: kit
@@ -69,6 +89,7 @@ jobs:
     if: always()
     name: 🖋️ Scoresheet
     needs:
+      - advisories
       - cargo
       - kit
       - prune
