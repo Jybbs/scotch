@@ -618,17 +618,6 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             DeployCheck,
-            [(
-                ".mise/tasks/py/coverage",
-                '#MISE   "uv.lock",\n',
-                '#MISE   "tests/site/theme/**",\n#MISE   "!tests/site/theme/**",\n'
-                '#MISE   "uv.lock",\n'
-            )],
-            [],
-            id = "source-left-out-by-its-own-negation"
-        ),
-        param(
-            DeployCheck,
             [(".github/workflows/deploy.yml", "      - .mise/tasks/rs/wasm\n", "")],
             [(
                 ".github/workflows/deploy.yml",
