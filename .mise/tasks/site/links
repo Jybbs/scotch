@@ -8,7 +8,9 @@
 #MISE   "../.github/README.md",
 #MISE   "../.mise/config.toml",
 #MISE   "../.mise/tasks/site/links",
-#MISE   ".vitepress/dist/**"
+#MISE   "../LICENSE.md",
+#MISE   ".vitepress/dist/**",
+#MISE   "assets/**"
 #MISE ]
 
 dist="$PWD/.vitepress/dist"
