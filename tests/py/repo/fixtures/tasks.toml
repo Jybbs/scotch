@@ -40,7 +40,13 @@ dir     = "rust"
 file    = ".mise/tasks/rs/wasm"
 name    = "rs:wasm"
 source  = ".mise/tasks/rs/wasm"
-sources = ["../.mise/tasks/py/test", "Cargo.toml", "src/**/*.rs"]
+sources = [
+    "../.mise/tasks/py/test",
+    "../.github/ISSUE_TEMPLATE/**",
+    "!../.github/ISSUE_TEMPLATE/**",
+    "Cargo.toml",
+    "src/**/*.rs"
+]
 
 [[tasks]]
 depends = []
