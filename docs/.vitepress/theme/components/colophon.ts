@@ -1,8 +1,8 @@
 import { useData }                                                from 'vitepress'
 import { type Ref, type VNode, computed, defineComponent, h, ref } from 'vue'
 
-import type * as chrome  from '../../lib/config/chrome.ts'
-import { ringed, svgOf } from '../../lib/site/pieces.ts'
+import type * as chrome         from '../../lib/config/chrome.ts'
+import { ringed, svgOf, symbolSet } from '../../lib/site/pieces.ts'
 
 /**
  * Which well a pointer rests on and which piece the keyboard or a press last
@@ -155,5 +155,21 @@ export const Colophon = defineComponent({
         }, line.map(run => runOf(run)))
       ])
     }
+  }
+})
+
+/**
+ * The set of twelve drawings every piece on a page refers to, written once with
+ * the copyright line and a link to the notice, and taking no room of its own.
+ */
+export const PieceSet = defineComponent({
+  name  : 'PieceSet',
+  setup : (): (() => VNode) => {
+    const { theme } = useData<chrome.SiteTheme>()
+    return () => h('svg', {
+      'aria-hidden' : 'true',
+      'class'       : 'absolute size-0 overflow-hidden',
+      'innerHTML'   : symbolSet(theme.value.notice)
+    })
   }
 })
