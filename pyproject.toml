@@ -6,7 +6,6 @@ requires      = ["maturin==1.16.0"]
 authors         = [{ name = "James Parkington" }]
 dependencies    = [
     "bibtexparser",
-    "chess",
     "cyclopts",
     "markdown-it-py",
     "mdit-py-plugins",
@@ -45,6 +44,7 @@ Repository = "https://github.com/Jybbs/scotch"
 
 [dependency-groups]
 dev = [
+    "chess",
     "minijinja",
     "prose-formatter",
     "pytest",

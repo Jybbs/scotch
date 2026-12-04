@@ -20,7 +20,7 @@ from chess           import Board, Move
 from chess.pgn       import Game as PgnGame
 from chess.variant   import VARIANTS
 from collections.abc import Callable
-from common.games    import line
+from common.games    import line, replay
 from common.sources  import zipped
 from pathlib         import Path
 from pydantic        import ValidationError
@@ -28,14 +28,15 @@ from pytest          import LogCaptureFixture, Subtests, mark, param, raises
 from sys             import get_int_max_str_digits
 from zipfile         import Path as ZipPath, ZipFile
 
+from scotch.games.boards  import pieces
 from scotch.games.schemas import Frame, Game, Origin
 
 
-def moves(*uci: str) -> tuple[Move, ...]:
+def moves(*uci: str) -> tuple[str, ...]:
     """
-    Builds the moves `uci` names in Universal Chess Interface notation.
+    Holds the moves `uci` names in Universal Chess Interface notation.
     """
-    return tuple(map(Move.from_uci, uci))
+    return uci
 
 
 def test_a_byte_order_mark_leaves_the_first_tag_readable(
@@ -107,11 +108,11 @@ def test_a_frame_lists_its_pieces_in_the_order_of_their_numbers():
     """
     Asserts that `Frame.drawn` lists the pieces in the order of their
     numbers, which here matches neither the order of their squares nor the
-    order `piece_map` lists them in, so a drawing that reads the list in
-    order finds each piece at the same index in every frame.
+    order `pieces` lists them in, so a drawing that reads the list in order
+    finds each piece at the same index in every frame.
     """
     assert Frame.drawn(
-        Board("8/8/8/8/8/8/8/k2Q3K w - - 0 1"),
+        pieces("8/8/8/8/8/8/8/k2Q3K w - - 0 1"),
         {0: 5, 3: 9, 7: 1}
     ).pieces == ((1, 7, "K"), (5, 0, "k"), (9, 3, "Q"))
 
@@ -184,20 +185,17 @@ def test_a_game_hashes_by_its_fields(read: Callable[..., list[Game]]):
     assert len({first, replayed, retagged}) == 3
 
 
-def test_a_game_python_chess_writes_reads_back_whole(
-    read     : Callable[..., list[Game]],
-    replayed : Game
-):
+def test_a_game_holds_its_fen_and_variant_tags_as_the_setup_the_readers_take():
     """
-    Asserts that each known game python-chess exports reads back with the
-    same tags and the same moves and with no error.
+    Asserts that `setup` holds the `FEN` and `Variant` tags, each as `None`
+    where the game carries none.
     """
-    exported    = PgnGame.from_board(replayed.at(len(replayed.moves)))
-    [read_back] = read(str(exported))
-
-    assert read_back.errors == ()
-    assert read_back.moves == tuple(exported.mainline_moves())
-    assert read_back.tags == dict(exported.headers)
+    assert Game(errors=(), moves=(), tags={}).setup == {"fen": None, "variant": None}
+    assert Game(
+        errors = (),
+        moves  = (),
+        tags   = {"FEN": "8/8/8/8/8/8/8/K6k w - - 0 1", "Variant": "Atomic"}
+    ).setup == {"fen": "8/8/8/8/8/8/8/K6k w - - 0 1", "variant": "Atomic"}
 
 
 @mark.parametrize(
@@ -253,6 +251,22 @@ def test_a_variant_tag_adds_one_problem_for_any_variant_but_standard(
 
     assert game.errors == errors
     assert game.problems == problems
+
+
+def test_a_game_python_chess_writes_reads_back_whole(
+    read     : Callable[..., list[Game]],
+    replayed : Game
+):
+    """
+    Asserts that each known game python-chess exports reads back with the
+    same tags and the same moves and with no error.
+    """
+    exported    = PgnGame.from_board(replay(replayed))
+    [read_back] = read(str(exported))
+
+    assert read_back.errors == ()
+    assert read_back.moves == tuple(move.uci() for move in exported.mainline_moves())
+    assert read_back.tags == dict(exported.headers)
 
 
 def test_a_game_rated_below_the_floor_holds_no_moves_and_keeps_its_tags():
@@ -676,18 +690,6 @@ def test_an_illegal_move_is_recorded_without_being_logged(
     assert caplog.records == []
 
 
-def test_boards_yields_each_position_on_one_board():
-    """
-    Asserts that `boards` yields one board per position, pushing each move
-    onto the board it yielded last.
-    """
-    boards = list(line("e4", "e5").boards())
-
-    assert len(boards) == 3
-    assert len({*map(id, boards)}) == 1
-    assert boards[0].move_stack == list(moves("e2e4", "e7e5"))
-
-
 def test_every_frame_draws_its_position_under_numbers_kept_from_the_first(
     replayed : Game,
     subtests : Subtests
@@ -699,14 +701,14 @@ def test_every_frame_draws_its_position_under_numbers_kept_from_the_first(
     """
     numbers = {number for number, _, _ in replayed.frames[0].pieces}
 
-    for ply, (frame, board) in enumerate(
-        zip(replayed.frames, replayed.boards(), strict=True)
+    for ply, (frame, fen) in enumerate(
+        zip(replayed.frames, replayed.fens, strict=True)
     ):
         with subtests.test(ply=ply):
             numbered = {number for number, _, _ in frame.pieces}
 
             assert {(spot, symbol) for _, spot, symbol in frame.pieces} == {
-                (spot, piece.symbol()) for spot, piece in board.piece_map().items()
+                (spot, piece.symbol()) for spot, piece in Board(fen).piece_map().items()
             }
             assert len(numbered) == len(frame.pieces)
             assert numbered <= numbers
@@ -735,8 +737,23 @@ def test_every_position_yields_a_key_and_a_placement_and_every_move_a_san(
     replay = Board()
 
     assert len(replayed.keys) == len(replayed.placements) == len(replayed.moves) + 1
-    assert [replay.push_san(san) for san in replayed.sans] == list(replayed.moves)
+    assert [replay.push_san(san).uci() for san in replayed.sans] == list(
+        replayed.moves
+    )
     assert replayed.placements[-1] == replay.board_fen()
+
+
+def test_fens_writes_the_position_at_the_start_and_after_each_move():
+    """
+    Asserts that `fens` writes one position per point of the mainline, the
+    starting position first, as python-chess writes each.
+    """
+    board = Board()
+
+    assert line("e4", "e5").fens == (
+        board.fen(),
+        *(board.push(Move.from_uci(uci)) or board.fen() for uci in ("e2e4", "e7e5"))
+    )
 
 
 def test_first_reads_the_first_game_a_file_holds(pgn: Callable[..., Path]):
@@ -792,9 +809,12 @@ def test_follow_leaves_no_number_on_the_square_of_a_pawn_taken_en_passant():
     taken pawn's square dropped beside the square its taker left.
     """
     board   = Board("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1")
-    move    = Move.from_uci("e5d6")
-    numbers = Game.follow(board, move, {spot: spot for spot in board.piece_map()})
-    board.push(move)
+    numbers = Game.follow(
+        pieces(board.fen()),
+        "e5d6",
+        {spot: spot for spot in board.piece_map()}
+    )
+    board.push(Move.from_uci("e5d6"))
 
     assert numbers.keys() == board.piece_map().keys()
 

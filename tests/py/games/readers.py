@@ -20,18 +20,27 @@ python-chess reads and keys, the store's own reader before the crate:
   count as the same share a key
 """
 
-from chess          import Board
-from chess.pgn      import Game as PgnGame, GameBuilder, SKIP, SkipType, read_game
-from chess.polyglot import zobrist_hash
+from chess          import Board, Move, Piece, SQUARES, square_name
+from chess.pgn      import Game as PgnGame, GameBuilder, Headers, SKIP, SkipType, read_game
+from chess.polyglot import POLYGLOT_RANDOM_ARRAY, zobrist_hash
+from common.games   import KNOWN, line, replay
 from functools      import partial
 from io             import StringIO
 from pathlib        import Path
-from pytest         import Subtests, mark, param
+from pytest         import Subtests, mark, param, raises
 from sys            import get_int_max_str_digits, maxunicode
 from unicodedata    import category
 
-from scotch.games.readers import STANDARD, keys, read, scored, trails
+from scotch.games.readers import (
+    STANDARD, fens, keys, placed, polyglot, reach, read, scored, trails
+)
 from scotch.games.schemas import Game
+
+BLACK_TO_MOVE = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1"
+"""
+The standard starting position with Black to move, which a game's `FEN` tag
+sets up for a mainline opening on a move of Black's.
+"""
 
 
 class Mainline(GameBuilder):
@@ -111,9 +120,9 @@ def test_a_known_game_reads_and_keys_as_python_chess_reads_and_keys_it(replayed:
     the crate with python-chess's tags, its moves in UCI, its keys, and no
     error, and that `keys` keys its moves alike.
     """
-    exported = PgnGame.from_board(replayed.at(len(replayed.moves)))
+    exported = PgnGame.from_board(replay(replayed))
     [(tags, moves, keyed, errors)] = read(str(exported))
-    uci = [move.uci() for move in replayed.moves]
+    uci = list(replayed.moves)
 
     assert (tags, moves, errors) == (list(exported.headers.items()), uci, [])
     assert keyed == keys(uci) == hashed(exported)
@@ -140,6 +149,101 @@ def test_an_en_passant_capture_no_legal_move_plays_leaves_the_key_as_without_it(
     assert keys([], fen=legal) != keys([], fen=closed)
 
 
+def test_fens_writes_each_position_as_python_chess_writes_it(replayed: Game):
+    """
+    Asserts that `fens` writes the position of each known game at the start
+    and after each move as python-chess's `Board.fen` writes it.
+    """
+    board    = Headers(replayed.tags).board()
+    expected = [board.fen()]
+
+    for uci in replayed.moves:
+        board.push_uci(uci)
+        expected.append(board.fen())
+
+    assert fens(
+        list(replayed.moves),
+        fen = replayed.tags.get("FEN")
+    ) == expected
+
+
+def test_fens_writes_nothing_where_the_tags_set_up_no_position():
+    """
+    Asserts that `fens` writes no position for a variant read under rules of
+    its own, and stops at the first move illegal where it is played.
+    """
+    assert fens(["e2e4"], variant="Atomic") == []
+    assert len(fens(["e2e4", "e2e4", "e7e5"])) == 2
+
+
+def test_placed_replays_the_san_of_a_line_to_its_placement():
+    """
+    Asserts that `placed` plays a line of SAN from the standard starting
+    position to the placement python-chess's `push_san` reaches, and raises
+    the message it raises for a move no legal move names.
+    """
+    board = Board()
+
+    sans = "e4 d5 exd5 Qxd5 Nc3 Qa5".split()
+
+    for san in sans:
+        board.push_san(san)
+
+    assert placed(sans) == board.board_fen()
+
+    with raises(ValueError, match="illegal san: 'Qxf7'"):
+        placed(["e4", "e5", "Qxf7"])
+
+
+@mark.parametrize("name", ["en-passant", "no-moves", "queenside-castling", "stored-1"])
+def test_pgn_writes_a_game_as_python_chess_writes_it(
+    name     : str,
+    subtests : Subtests
+):
+    """
+    Asserts that `pgn` writes the tags, a blank line, and the mainline of a
+    game on one line as python-chess's `str` writes it, and a null move and
+    a black first move as it writes them.
+    """
+    for game in (KNOWN[name], line("e4", "--", "d4"), line("a6", FEN=BLACK_TO_MOVE)):
+        with subtests.test(game=game.pgn):
+            expected = PgnGame(headers=game.tags)
+            expected.add_line(map(Move.from_uci, game.moves))
+
+            assert game.pgn == str(expected)
+
+
+def test_polyglot_lists_the_numbers_of_polyglots_table():
+    """
+    Asserts that `polyglot` lists the 781 numbers python-chess's
+    `POLYGLOT_RANDOM_ARRAY` holds, in its order.
+    """
+    assert polyglot() == list(POLYGLOT_RANDOM_ARRAY)
+
+
+def test_reach_counts_the_squares_a_piece_moves_to_as_python_chess_counts_them(
+    subtests: Subtests
+):
+    """
+    Asserts that `reach` counts, for each of the 12 pieces on each of the 64
+    squares of an otherwise empty board, the pseudo-legal moves python-chess
+    counts for it, a pawn's pushes included.
+    """
+    for symbol in "PNBRQKpnbrqk":
+        piece = Piece.from_symbol(symbol)
+
+        for square in SQUARES:
+            board = Board(None)
+            board.set_piece_at(square, piece)
+            board.turn = piece.color
+
+            with subtests.test(piece=symbol, square=square):
+                assert reach(
+                    symbol,
+                    square_name(square)
+                ) == board.pseudo_legal_moves.count()
+
+
 def test_scored_writes_each_move_and_placement_as_python_chess_writes_it(
     replayed: Game
 ):
@@ -148,11 +252,11 @@ def test_scored_writes_each_move_and_placement_as_python_chess_writes_it(
     placement of each position it reaches as python-chess's `Board.san` and
     `Board.board_fen` write them.
     """
-    mainline   = list(PgnGame.from_board(replayed.at(len(replayed.moves))).mainline())
+    mainline   = list(PgnGame.from_board(replay(replayed)).mainline())
     sans       = [node.san() for node in mainline]
     placements = [Board().board_fen(), *(node.board().board_fen() for node in mainline)]
 
-    assert scored([move.uci() for move in replayed.moves]) == (sans, placements)
+    assert scored(list(replayed.moves)) == (sans, placements)
 
 
 @mark.parametrize(

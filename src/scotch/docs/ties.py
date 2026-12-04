@@ -5,12 +5,12 @@ record of each, which the Tags page draws to show how a match orders games
 sharing a run of one length.
 """
 
-from chess.pgn import TAG_ROSTER
-from pydantic  import BaseModel, NonNegativeInt, computed_field
-from typing    import Self
+from pydantic import BaseModel, NonNegativeInt, computed_field
+from typing   import Self
 
 from scotch.docs.tallies  import markdown, notated
 from scotch.games         import readers
+from scotch.games.boards  import TAG_ROSTER
 from scotch.index.schemas import Match
 
 

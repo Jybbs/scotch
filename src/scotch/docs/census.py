@@ -9,7 +9,6 @@ the Guide's store page, and the Viewer read and sets in the tables and
 figures the pages carry.
 """
 
-from chess.pgn       import TAG_ROSTER
 from collections.abc import Iterator, Sequence
 from dataclasses     import dataclass, field
 from functools       import cached_property
@@ -28,6 +27,7 @@ from scotch.docs.tags       import Bin, Gap, Tagged, Tags
 from scotch.docs.tallies    import Archive, Era, Picked, Rules, Tally
 from scotch.docs.ties       import Tie, Tied
 from scotch.games           import readers
+from scotch.games.boards    import TAG_ROSTER
 from scotch.games.schemas   import Game, Origin
 from scotch.index.schemas   import REASONS, ROWS, RUNS
 from scotch.index.tables    import Batch, PositionIndex
