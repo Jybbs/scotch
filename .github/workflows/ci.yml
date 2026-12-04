@@ -7,6 +7,9 @@ jobs:
     name: ${{ matrix.name }}
     outputs:
       coverage: ${{ steps.coverage.outputs.artifact-url }}
+    permissions:
+      contents: read
+      security-events: write
     runs-on: ubuntu-26.04
     steps:
       - name: Install the tools
@@ -18,6 +21,16 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: mise run --report-file "$RUNNER_TEMP/report.json" ${{ matrix.task }}
+      - name: Write the advisories as a SARIF log
+        id: advisories
+        if: ${{ !cancelled() && matrix.task == 'lock:audit' }}
+        run: mise audit --format sarif > "$RUNNER_TEMP/advisories.sarif" || [ $? -eq 1 ] && [ -s "$RUNNER_TEMP/advisories.sarif" ]
+      - name: Send the advisories to code scanning
+        if: ${{ !cancelled() && steps.advisories.outcome == 'success' }}
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        with:
+          category: mise-audit
+          sarif_file: ${{ runner.temp }}/advisories.sarif
       - name: Attach the task report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
