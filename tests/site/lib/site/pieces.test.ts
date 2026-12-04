@@ -20,13 +20,18 @@ describe('svgOf', () => {
 
 const paths = (drawing: string): string[] => [...drawing.matchAll(/ d="([^"]+)"/gu)].map(([, d]) => d!)
 
+const unpainted = (drawing: string): string[] =>
+  [...drawing.matchAll(/\s([\w-]+="[^"]*")/gu)].map(([, attribute]) => attribute!)
+    .filter(attribute => !/^(?:id|style|fill|stroke|stroke-width)=/u.test(attribute))
+
 describe('symbolSet', () => {
   const NOTICE = 'https://scotch.fyi/identity/faces#the-pieces-license'
   const set    = pieces.symbolSet(NOTICE)
   const keys   = Object.keys(pieces.DRAWINGS) as pieces.Piece[]
 
   it('opens on the copyright line and a link to the notice', () => {
-    expect(set.startsWith(pieces.noticeLine(NOTICE))).toBe(true)
+    expect(set.startsWith('<!-- ')).toBe(true)
+    expect(set.indexOf('Copyright (c)')).toBeLessThan(set.indexOf('<symbol'))
     expect(set).toContain('Copyright (c) Colin M.L. Burnett')
     expect(set).toContain(NOTICE)
   })
@@ -47,6 +52,11 @@ describe('symbolSet', () => {
     }
   })
 
+  it.each(keys)('keeps every attribute of the %s that paints nothing, dropping only its id', piece => {
+    const symbol = new RegExp(`<symbol id="${pieces.symbolId(piece)}"[^>]*>(.*?)</symbol>`, 'u').exec(set)![1]!
+    expect(unpainted(symbol)).toEqual(unpainted(pieces.DRAWINGS[piece]))
+  })
+
   it("falls back to a drawing's own paint, its inline style over its attributes", () => {
     expect(set).toContain('style="fill:var(--rf,#000000);stroke:var(--rs,#000000);stroke-width:var(--rw,inherit)"')
     expect(set).toContain('style="fill:var(--rf,#fff);stroke:var(--rs,#000);stroke-width:var(--rw,1.5)')
@@ -63,6 +73,8 @@ describe('drawn', () => {
 describe('ringed', () => {
   it('draws a white piece once and a black piece over a ring', () => {
     expect(pieces.ringed('Q', 'halo')).toBe('<use width="45" height="45" href="#piece-wq"/>')
-    expect(pieces.ringed('q', 'halo')).toBe('<use class="halo" width="45" height="45" href="#piece-bq"/><use width="45" height="45" href="#piece-bq"/>')
+    expect(pieces.ringed('q', 'halo')).toBe(
+      '<use class="halo" width="45" height="45" href="#piece-bq"/><use width="45" height="45" href="#piece-bq"/>'
+    )
   })
 })

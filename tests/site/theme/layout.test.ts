@@ -7,7 +7,9 @@ import { IDENTITY } from '../../../docs/.vitepress/lib/identity/tokens.ts'
 import { Notes }    from '../../../docs/.vitepress/theme/components/notes.ts'
 import { Layout }   from '../../../docs/.vitepress/theme/layout.ts'
 
-vi.mock('vitepress', () => ({ useData: () => ({ theme: ref({ notice: 'https://scotch.fyi/identity/faces#the-pieces-license' }) }) }))
+const NOTICE = 'https://scotch.fyi/identity/faces#the-pieces-license'
+
+vi.mock('vitepress', () => ({ useData: () => ({ theme: ref({ notice: NOTICE }) }) }))
 vi.mock('vitepress/theme-without-fonts', () => ({
   default: {
     Layout: defineComponent({
@@ -43,7 +45,7 @@ describe('Layout', () => {
     const set = mount(Layout).find("[data-slot='layout-bottom'] > svg")
     expect(set.element.querySelectorAll('symbol')).toHaveLength(12)
     expect(set.html()).toContain('Copyright (c) Colin M.L. Burnett')
-    expect(set.html()).toContain('https://scotch.fyi/identity/faces#the-pieces-license')
+    expect(set.html()).toContain(NOTICE)
   })
 
   it('sets the wordmark over the tagline in the hero', () => {

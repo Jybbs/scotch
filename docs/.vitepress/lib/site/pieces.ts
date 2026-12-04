@@ -68,7 +68,7 @@ function paintable(drawing: string): string {
  * The line the set carries ahead of its drawings, so a copy taken from any
  * page keeps the copyright and the notice the faces page sets out in full.
  */
-export function noticeLine(notice: string): string {
+function noticeLine(notice: string): string {
   return `<!-- The pieces are Colin M.L. Burnett's set, offered under the 3-clause BSD license. `
        + `Copyright (c) Colin M.L. Burnett. Notice: ${notice} -->`
 }

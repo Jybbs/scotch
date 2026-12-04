@@ -44,7 +44,8 @@ describe('pieceMarkup', () => {
 
   it.each(['p', 'n', 'b', 'r', 'q', 'k'] as Piece[])('draws the black %s over a ringed reference', piece => {
     const href = `href="#${symbolId(piece)}"`
-    expect(squares.pieceMarkup(piece)).toContain(`<use class="${squares.HALO}" width="45" height="45" ${href}/><use width="45" height="45" ${href}/></svg>`)
+    const size = 'width="45" height="45"'
+    expect(squares.pieceMarkup(piece)).toContain(`<use class="${squares.HALO}" ${size} ${href}/><use ${size} ${href}/></svg>`)
   })
 })
 

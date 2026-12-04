@@ -1,8 +1,8 @@
 import { useData }                                                from 'vitepress'
 import { type Ref, type VNode, computed, defineComponent, h, ref } from 'vue'
 
-import type * as chrome         from '../../lib/config/chrome.ts'
-import { ringed, svgOf, symbolSet } from '../../lib/site/pieces.ts'
+import type * as chrome            from '../../lib/config/chrome.ts'
+import { drawn, svgOf, symbolSet } from '../../lib/site/pieces.ts'
 
 /**
  * Which well a pointer rests on and which piece the keyboard or a press last
@@ -88,7 +88,7 @@ function wellOf(credit: chrome.Credit, index: number, choice: Choice, shown: num
         'in-data-shown:[&_svg]:-translate-y-[7px]',
         'in-data-shown:[&_svg]:[filter:drop-shadow(0_7px_4px_color-mix(in_oklab,var(--sc-ink)_35%,transparent))]'
       ],
-      'innerHTML'  : svgOf(ringed(credit.piece, '')),
+      'innerHTML'  : svgOf(drawn(credit.piece)),
       'onClick'    : choose,
       'onFocus'    : choose,
       'tabindex'   : choice.stop.value === index ? 0 : -1,

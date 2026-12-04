@@ -28,8 +28,9 @@ const lockup = (): VNode => h('div', {
  * the mark beside the site's title, the switch pausing every moving drawing at
  * the end of the navigation bar, on the front page the layer behind the whole
  * page and the lockup of the wordmark over the tagline in the hero, beneath
- * every page the set of drawings each piece on it refers to, the colophon, the slip a term's link opens, and the component
- * picking out a citation and its source once either is pressed.
+ * every page the set of drawings each piece on it refers to, the colophon, the
+ * slip a term's link opens, and the component picking out a citation and its
+ * source once either is pressed.
  */
 export const Layout = (): VNode => h(DefaultTheme.Layout, null, {
   'home-hero-before'      : () => h(Layer),
