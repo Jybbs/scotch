@@ -187,8 +187,8 @@ class CommandCheck(Check):
 
     def scan(self) -> Iterator[Finding]:
         """
-        Yields a finding for each such command, at its line where a task
-        holds it and with none where a step script does.
+        Yields a finding for each such command, at the line `Checkout.lines`
+        gives it, and with none where a step script holds it.
         """
         seconds = int(self.checkout.pyproject.hold.total_seconds())
         steps   = (
