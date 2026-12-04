@@ -29,11 +29,12 @@ export const MARK_NAMES = {
   submitted : 'Line alone'
 } as const satisfies Record<Mark, string>
 /**
- * The copy of a black piece drawn under it, every stroke and fill of it forced
- * to a wide line in the light squares' color over the drawing's own inline
- * styles, and hidden under a ghost.
+ * The reference to a black piece's drawing drawn under it, which paints every
+ * stroke and fill of the drawing as a wide line in the light squares' color,
+ * and hidden under a ghost.
  */
-export const HALO = '[&_*]:fill-light/85! [&_*]:stroke-light/85! [&_*]:stroke-[3.4]! in-data-ghost:hidden'
+export const HALO = '[--rf:color-mix(in_oklab,var(--color-light)_85%,transparent)] '
+                  + '[--rs:color-mix(in_oklab,var(--color-light)_85%,transparent)] [--rw:3.4] in-data-ghost:hidden'
 
 function occupancy(position: Position): Map<number, pieces.Piece> {
   return new Map(position.standing.map(({ piece, square }) => [square, piece]))
@@ -55,9 +56,9 @@ export function marksAt(example: Example, ply: number): (Mark | undefined)[] {
 }
 
 /**
- * Writes a piece as a whole SVG with no `id` of its own, so the many copies a
- * board draws never share one, a black piece drawn over a copy of itself the
- * `HALO` rings in the light squares' color so it reads on a dark square.
+ * Writes a piece as a whole SVG of references to its symbol, a black piece
+ * drawn over a second reference the `HALO` rings in the light squares' color so
+ * it reads on a dark square.
  */
 export function pieceMarkup(piece: pieces.Piece): string {
   return pieces.svgOf(pieces.ringed(piece, HALO))

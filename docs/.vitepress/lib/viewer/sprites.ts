@@ -215,8 +215,8 @@ export class Sprites {
 
   /**
    * Takes a hidden node of a piece from the pool, or draws one, a black piece
-   * over a copy of itself the stylesheet rings in the light squares' color so
-   * it reads on a dark square.
+   * over a second reference to its drawing, which `HALO` rings in the light
+   * squares' color so it reads on a dark square.
    */
   make(piece: Piece): Sprite {
     const pooled = this.#pool.findIndex(sprite => sprite.piece === piece)

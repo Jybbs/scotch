@@ -76,7 +76,7 @@ describe('SplitBoard', () => {
     driver.show(position)
     const node = board.querySelector<HTMLElement>("[data-id='99']")!
     expect(node.dataset.piece).toBe('Q')
-    expect(node.querySelector('.white.queen')).not.toBeNull()
+    expect(node.querySelector('use[href="#piece-wq"]')).not.toBeNull()
   })
 
   it('redraws a piece whose number turns into another piece', () => {
