@@ -38,7 +38,7 @@ from typing             import ClassVar
 from scotch.docs.project  import addresses
 from scotch.docs.stops    import Stops
 from scotch.repo.checkout import Checkout
-from scotch.repo.schemas  import Cache, Finding, Trigger, exact
+from scotch.repo.schemas  import Cache, Finding, Task, Trigger, exact
 
 
 class Check(BaseModel, ABC, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -278,7 +278,8 @@ class DeployCheck(Check):
     def scan(self) -> Iterator[Finding]:
         """
         Yields a finding at `deploy.yml` for each such file and each such
-        glob.
+        glob, leaving out a file a `!` pattern of the `push` filter names,
+        since the filter omits it on purpose.
         """
         root    = self.checkout.root
         tracked = set(self.checkout.tracked)
@@ -306,22 +307,22 @@ class DeployCheck(Check):
                 *(
                     path
                     for task in tasks
-                    for pattern in task.sources
                     for path in tracked
-                    if path.full_match(
-                        normpath(
-                            (task.dir.relative_to(
-                                root
-                            ) if task.dir else Path()) / pattern
-                        )
-                    )
+                    if self.sourced(path, task)
                 ),
                 *(path.relative_to(root) for path in self.checkout.toolchain),
                 *(wrapper.relative_to(root) for wrapper in self.checkout.wrappers)
             } & tracked
 
+            push    = deploy.triggers.get("push", Trigger())
+            omitted = tuple(
+                pattern.removeprefix("!") for pattern in push.paths if pattern[0] == "!"
+            )
+
             for path in sorted(built):
-                if not deploy.fires("push", path):
+                if not deploy.fires("push", path) and not any(
+                    map(path.full_match, omitted)
+                ):
                     yield Finding(
                         message = (
                             f"No `push` filter starting `{deploy.path.name}` "
@@ -330,11 +331,30 @@ class DeployCheck(Check):
                         path = deploy.path
                     )
 
-            for glob in deploy.triggers.get("push", Trigger()).unmatched(tracked):
+            for glob in push.unmatched(tracked):
                 yield Finding(
                     message = f"The `push` filter's `{glob}` matches no tracked file",
                     path    = deploy.path
                 )
+
+    def sourced(self, path: Path, task: Task) -> bool:
+        """
+        Reads whether the `sources` of `task` take in the tracked `path`,
+        the last pattern matching it deciding as it does for mise, so a `!`
+        pattern leaves out a path an earlier one took in, and `!@gitignore`
+        names no path of its own.
+        """
+        base = task.dir.relative_to(self.checkout.root) if task.dir else Path()
+        last = next(
+            (
+                pattern
+                for pattern in reversed(task.sources)
+                if pattern != "!@gitignore"
+                if path.full_match(normpath(base / pattern.removeprefix("!")))
+            ),
+            "!"
+        )
+        return not last.startswith("!")
 
 
 class DraftCheck(Check):
