@@ -201,3 +201,11 @@ describe('Roles, the ring', () => {
     expect(drawn.find("[role='slider']").attributes('style')).toContain('translateX(50px)')
   })
 })
+
+describe('Roles, the colored parts', () => {
+  test.for(['quiet', 'run', 'lit_number', 'start_submitted', 'start_stored'] as const)('draws the %s part in the color the page sets for it', (role, { still }) => {
+    const light    = still.find("[data-role='page']")
+    const property = /var\((--sc-ref-[\w-]+)\)/u.exec(light.find(`[data-role="${role}"]`).attributes('style') ?? '')?.[1]
+    expect(light.attributes('style')).toContain(`${property}: ${palette.colorOf(role, 'light')}`)
+  })
+})

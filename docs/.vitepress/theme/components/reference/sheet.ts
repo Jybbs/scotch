@@ -87,7 +87,8 @@ function side(): VNode {
 }
 
 /**
- * The sample page's text, a heading over a run, a link, the move row, a note, and an alert.
+ * The sample page's text, a heading over a paragraph, a link, the move row, a
+ * caption, a note, and an alert.
  */
 function text(): VNode {
   return h('div', { class: COLUMN }, [
