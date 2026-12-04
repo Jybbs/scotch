@@ -55,15 +55,12 @@ function useRing(
     return box.left - outer.left + box.width / 2
   }
 
-  onMounted(() => {
-    seam.value = measure()
-  })
   const remeasure = (): void => {
-    if (!hold.value || !light.value) return
     const middle = measure()
     if (ringed()) seam.value = middle
   }
 
+  onMounted(remeasure)
   watch(narrow, () => {
     void nextTick(remeasure)
   })

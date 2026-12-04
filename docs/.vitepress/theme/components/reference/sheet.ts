@@ -41,6 +41,18 @@ const ENTRY = 'text-[0.75rem] font-normal'
  */
 const COLUMN = 'grid min-w-0 content-start gap-[7px]'
 
+/**
+ * Draws a part of the sample page in a role's color, marked with the role a
+ * ring finds it by.
+ */
+function colored(tag: 'b' | 'span', role: palette.RoleName, children: string, cls?: string): VNode {
+  return h(tag, {
+    'class'     : cls,
+    'data-role' : role,
+    'style'     : { color: `var(--sc-ref-${role.replace('_', '-')})` }
+  }, children)
+}
+
 function outside(index: number): boolean {
   return index < 3 || index > 8
 }
@@ -68,7 +80,7 @@ function side(): VNode {
       'data-role' : 'run-mark',
       'innerHTML' : mark
     }),
-    h('span', { 'class': ENTRY, 'data-role': 'quiet', 'style': { color: 'var(--sc-ref-quiet)' } }, 'Terms'),
+    colored('span', 'quiet', 'Terms', ENTRY),
     h('span', { class: ENTRY, style: { color: 'var(--sc-ref-quiet)' } }, 'Tasks'),
     h('b', { class: ENTRY, style: { color: 'var(--sc-ref-run)' } }, 'Identity')
   ])
@@ -84,19 +96,11 @@ function text(): VNode {
       'data-role' : 'ink'
     }, 'The Longest Run'),
     h('p', 'Two games share a run where they reach the same positions.'),
-    h('span', {
-      'class'     : 'block w-fit',
-      'data-role' : 'run',
-      'style'     : { color: 'var(--sc-ref-run)' }
-    }, 'Compare the two games'),
+    colored('span', 'run', 'Compare the two games', 'block w-fit'),
     h('p', { class: 'flex w-fit gap-1.5 font-code text-[0.6rem]/[1.4]! font-medium normal-nums' }, [
-      h('b', {
-        'class'     : 'font-medium',
-        'data-role' : 'lit_number',
-        'style'     : { color: 'var(--sc-ref-lit-number)' }
-      }, '12'),
-      h('span', { 'data-role': 'start_submitted', 'style': { color: 'var(--sc-ref-start-submitted)' } }, 'Start'),
-      h('span', { 'data-role': 'start_stored', 'style': { color: 'var(--sc-ref-start-stored)' } }, 'Start')
+      colored('b', 'lit_number', '12', 'font-medium'),
+      colored('span', 'start_submitted', 'Start'),
+      colored('span', 'start_stored', 'Start')
     ]),
     h('p', {
       class: 'font-code text-[0.6rem]/[1.4]! font-medium text-(--sc-ref-quiet) normal-nums'
@@ -110,8 +114,8 @@ function text(): VNode {
 }
 
 /**
- * The sample page's figures, the rails on a raised card, a data bar, the two
- * pawns, and a rule.
+ * The sample page's figures, the rails on a raised card, a data bar of two
+ * shares, the two pawns, and a rule.
  */
 function figures(scheme: palette.Scheme): VNode {
   return h('div', { class: COLUMN }, [
