@@ -158,9 +158,10 @@ describe('Roles, the ring', () => {
     const light = still.findAll("[data-role='page']")[0]!.element
     const parts = role === 'page' ? [light] : light.querySelectorAll(`[data-role="${role}"]`)
     expect(parts).toHaveLength(1)
+    vi.spyOn((role === 'page' ? light.parentElement : parts[0])!, 'getBoundingClientRect').mockReturnValue(rect(30, 40))
     await still.findAll('button[aria-label]')[ORDER.indexOf(role)]!.trigger('click')
     await flushPromises()
-    expect(still.find('i[aria-hidden]').attributes('style')).toContain('transform')
+    expect(still.find('i[aria-hidden]').attributes('style')).toContain(`width: ${role === 'page' ? 32 : 44}px`)
   })
 
   test('measures the ring again when the light page resizes or the fonts load', async ({ clock }) => {
