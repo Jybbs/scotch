@@ -16,7 +16,7 @@ Three faces set the site, one for headings, one for reading, and one for anythin
 
 ## The Board and Pieces
 
-Every drawing on the site sets the same board in Cashmere and Walnut and the same pieces, so a position reads alike on every page. The pieces are Colin M.L. Burnett's set, carried from its [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces) source as SVG under its BSD license.
+Every drawing on the site sets the same board in Cashmere and Walnut and the same pieces, so a position reads alike on every page. The pieces are Colin M.L. Burnett's set from [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces), under its BSD license. The files are the copies python-chess 1.11.2 ships of the 2012 drawings, re-encoded, with the black knight's highlights recolored, and its notice follows the table.
 
 <!-- pieces -->
 | **Part** | **Name** | **Source** | **Value** |
@@ -40,3 +40,15 @@ Every drawing on the site sets the same board in Cashmere and Walnut and the sam
 | Black queen | `q` | d5 | 27 |
 | Black rook | `r` | d5 | 14 |
 <!-- /pieces -->
+
+## The Pieces' License
+
+> Copyright (c) Colin M.L. Burnett
+>
+> Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+>
+> 1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+> 2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+> 3. Neither the name of Colin M.L. Burnett nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+>
+> THIS SOFTWARE IS PROVIDED BY COLIN M.L. BURNETT "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL COLIN M.L. BURNETT BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

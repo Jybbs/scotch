@@ -3,7 +3,7 @@ import pieces from '../rendered/pieces.json' with { type: 'json' }
 export type Piece = keyof typeof pieces
 
 /**
- * The drawing of each piece of the set python-chess draws on its 45-unit
+ * The drawing of each piece of Colin M.L. Burnett's set on its 45-unit
  * square, named by its symbol in Forsyth–Edwards Notation, an uppercase letter
  * for a white piece and a lowercase one for a black piece.
  */

@@ -72,14 +72,14 @@ export const NOT_FOUND: DefaultTheme.NotFoundOptions = {
   title     : 'No Page Here'
 }
 /**
- * The chess pieces the site draws, by Cburnett, beside the license and the page
- * Wikimedia Commons lists them under.
+ * The chess pieces the site draws, by Colin M.L. Burnett, beside the license and the
+ * page of the site that sets out its notice.
  */
 const PIECES = {
-  author  : 'Cburnett',
-  href    : 'https://commons.wikimedia.org/wiki/File:Chess_klt45.svg',
+  author  : 'Colin M.L. Burnett',
+  href    : '/identity/faces#the-pieces-license',
   license : '3-clause BSD license',
-  short   : 'Cburnett, BSD'
+  short   : 'Colin M.L. Burnett, BSD'
 }
 /**
  * Joins items as an English list, with a comma before *and* once three or more

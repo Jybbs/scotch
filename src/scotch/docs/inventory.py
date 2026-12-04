@@ -758,6 +758,7 @@ def drawings() -> dict[str, str]:
                 file.read_text().partition("\n")[2].removesuffix("\n</svg>\n")
             )
             for file in (files("scotch.docs") / "pieces").iterdir()
+            if file.name.endswith(".svg")
         )
     )
 

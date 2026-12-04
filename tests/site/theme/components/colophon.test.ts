@@ -29,7 +29,7 @@ describe('Colophon', () => {
     const wells = mounted().findAll('[role=group] > div')
     expect(wells.map(well => well.find('button').attributes('aria-label'))).toEqual([
       'King, built from, 0123456', 'Queen, code, Owner/game', 'Rook, games, PGN Mentor',
-      'Bishop, crate, shakmaty, GPL', 'Knight, faces, SIL OFL 1.1', 'Pawn, pieces, Cburnett, BSD'
+      'Bishop, crate, shakmaty, GPL', 'Knight, faces, SIL OFL 1.1', 'Pawn, pieces, Colin M.L. Burnett, BSD'
     ])
     expect(wells[1]!.find('b').html()).toContain('Owner/<wbr>game')
     expect(wells[1]!.find('svg').attributes('aria-hidden')).toBe('true')

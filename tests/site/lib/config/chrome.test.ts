@@ -26,7 +26,7 @@ describe('colophonOf', () => {
       ['R', 'Games', 'PGN Mentor'],
       ['B', 'Crate', 'shakmaty, GPL'],
       ['N', 'Faces', 'SIL OFL 1.1'],
-      ['P', 'Pieces', 'Cburnett, BSD']
+      ['P', 'Pieces', 'Colin M.L. Burnett, BSD']
     ])
   })
 
@@ -37,7 +37,7 @@ describe('colophonOf', () => {
       'Every game from the grandmaster files of PGN Mentor.',
       'Each key computed through the shakmaty crate, under the GPL-3.0-or-later.',
       'Petrona, JetBrains Mono, and Hedvig Letters Serif, under the SIL Open Font License 1.1.',
-      'Pieces drawn by Cburnett, under the 3-clause BSD license.'
+      'Pieces drawn by Colin M.L. Burnett, under the 3-clause BSD license.'
     ])
   })
 
