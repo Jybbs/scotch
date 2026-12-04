@@ -3,6 +3,13 @@
 #MISE depends     = ["site:install", "site:press"]
 #MISE description = "Check every link, asset, and heading fragment in the site `site:press` built, the README, and the contributor guide with no network, passing any further arguments to lychee"
 #MISE dir         = "docs"
+#MISE sources     = [
+#MISE   "../.github/CONTRIBUTING.md",
+#MISE   "../.github/README.md",
+#MISE   "../.mise/config.toml",
+#MISE   "../.mise/tasks/site/links",
+#MISE   ".vitepress/dist/**"
+#MISE ]
 
 dist="$PWD/.vitepress/dist"
 home=$(node --eval "import { projectFacts } from './.vitepress/lib/site/manifest.ts'; console.log(projectFacts(import.meta.url).homepage)" --input-type=module)
