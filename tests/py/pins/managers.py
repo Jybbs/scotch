@@ -8,7 +8,7 @@ advisories it clears, beside the error an answer that is no JSON raises.
 
 from collections.abc import Callable
 from common.sample   import Sample
-from datetime        import UTC, datetime
+from datetime        import UTC, datetime, timedelta
 from json            import dumps, loads as from_json
 from pathlib         import Path
 from pydantic        import ValidationError
@@ -92,10 +92,11 @@ def test_node_stops_inside_the_major_of_the_newest_types(
 ):
     """
     Asserts that `node` lifts to its newest release inside the major the
-    newest `@types/node` carries, passing over a prerelease and dated by
-    `mise ls-remote`, stays where it stands where no release inside that
-    major is newer, and lifts to its newest release once `@types/node`
-    reaches that major, so `NodeTypesCheck` passes once both are written.
+    newest `@types/node` carries, passing over a prerelease and dated
+    by `mise ls-remote`, naming the release to `mise lock`, stays where
+    it stands where no release inside that major is newer, and lifts
+    to its newest release once `@types/node` reaches that major, so
+    `NodeTypesCheck` passes once both are written.
     """
     crossing(outdated, releases)
     fp.register(
@@ -109,9 +110,14 @@ def test_node_stops_inside_the_major_of_the_newest_types(
     lifts = list(MisePins(tree=tree).lifts())
 
     assert [(lift.newest, lift.released) for lift in lifts] == lifted
+    assert [lift.bump for lift in lifts] == [f"node@{lift.newest}" for lift in lifts]
 
     for lift in lifts:
-        lift.write(tree.root)
+        sample.edit(
+            ".mise/config.toml",
+            new = f'node   = "{lift.newest}"',
+            old = 'node   = "26.11.1"'
+        )
 
     Edit(
         name     = "@types/node",
@@ -162,6 +168,33 @@ def test_a_cargo_deny_exit_other_than_one_raises(fp: FakeProcess, tree: Tree):
         CargoPins(tree=tree).audit(tree.root / "rust")
 
 
+def test_a_crate_at_its_newest_release_lifts_nothing(
+    fp     : FakeProcess,
+    sample : Sample,
+    tree   : Tree
+):
+    """
+    Asserts that a crate whose requirement names the release `cargo update`
+    reports as no newer than the lock yields no lift, an operator opening
+    the requirement included.
+    """
+    sample.edit(
+        "rust/Cargo.toml",
+        new = 'shakmaty = "=0.30.2"\n',
+        old = 'shakmaty = "0.30.2"\n'
+    )
+    fp.register(
+        [
+            "mise", "-C", tree.root, "exec", "--", "cargo", "update", "--manifest-path",
+            tree.root / "rust" / "Cargo.toml",
+            "--workspace", "--dry-run", "--verbose"
+        ],
+        stderr = "   Unchanged shakmaty v0.30.2\n"
+    )
+
+    assert list(CargoPins(tree=tree).lifts()) == []
+
+
 @mark.parametrize(
     ("floor", "lifted"),
     [
@@ -209,30 +242,23 @@ def test_the_floor_lifts_to_the_newest_release_of_mise(
     assert list(MisePins(tree=tree).lifts()) == ([floor] if lifted else [])
 
 
-def test_a_crate_at_its_newest_release_lifts_nothing(
-    fp     : FakeProcess,
-    sample : Sample,
-    tree   : Tree
+def test_a_crate_index_reads_from_the_lowercase_index_path(
+    fp   : FakeProcess,
+    tree : Tree
 ):
     """
-    Asserts that a crate whose requirement names the release `cargo
-    search` reports as its newest yields no lift, an operator opening the
-    requirement included.
+    Asserts that the sparse index is read at the lowercase name's path for
+    a crate whose name carries capitals, since the index keys every path
+    in lowercase.
     """
-    sample.edit(
-        "rust/Cargo.toml",
-        new = 'shakmaty = "=0.30.2"\n',
-        old = 'shakmaty = "0.30.2"\n'
-    )
     fp.register(
-        [
-            "mise", "-C", tree.root, "exec", "--",
-            "cargo", "search", "shakmaty", "--limit", "1"
-        ],
-        stdout = 'shakmaty = "0.30.2"    # Chess and chess variant rules\n'
+        ["curl", "--fail", "--silent", "https://index.crates.io/py/o3/pyo3"],
+        stdout = dumps({"pubtime": "2026-10-20T00:00:00Z", "vers": "0.1.0"}) + "\n"
     )
 
-    assert list(CargoPins(tree=tree).lifts()) == []
+    assert CargoPins(tree=tree).index("PyO3") == (
+        {"pubtime": "2026-10-20T00:00:00Z", "vers": "0.1.0"},
+    )
 
 
 def test_a_crate_inside_the_window_is_held_or_lifted_through_its_exemption(
@@ -255,11 +281,17 @@ def test_a_crate_inside_the_window_is_held_or_lifted_through_its_exemption(
     )
     tool = ["mise", "-C", tree.root, "exec", "--"]
 
-    for name, newest in {"shakmaty": "0.31.0", "zoo": "1.1.0"}.items():
-        fp.register(
-            [*tool, "cargo", "search", name, "--limit", "1"],
-            stdout = f'{name} = "{newest}"    # A crate\n'
-        )
+    fp.register(
+        [
+            *tool,
+            "cargo", "update", "--manifest-path",
+            tree.root / "rust" / "Cargo.toml",
+            "--workspace", "--dry-run", "--verbose"
+        ],
+        stderr =
+            "   Unchanged shakmaty v0.30.2 (available: v0.31.0, published 1 day ago)\n"
+            "   Unchanged zoo v1.0.0 (available: v1.1.0)\n"
+    )
 
     for index, name, newest in (
         ("sh/ak", "shakmaty", "0.31.0"),
@@ -329,11 +361,13 @@ def test_a_crate_inside_the_window_is_held_or_lifted_through_its_exemption(
     lifts = list(CargoPins(now=NOW, tree=tree).lifts())
 
     assert [lift.name for lift in lifts] == ["shakmaty", "zoo"]
-    assert (lifts[0].held, lifts[0].edits, lifts[0].pardons) == (
-        datetime(2026, 10, 26, tzinfo=UTC),
-        (),
-        ()
-    )
+    assert (
+        lifts[0].held,
+        lifts[0].edits,
+        lifts[0].pardons,
+        lifts[0].relocked
+    ) == (datetime(2026, 10, 26, tzinfo=UTC), (), (), False)
+    assert lifts[1].relocked
     assert (lifts[1].held, len(lifts[1].edits), lifts[1].advisories) == (
         None, 1,
         (
@@ -354,25 +388,51 @@ def test_a_crate_inside_the_window_is_held_or_lifted_through_its_exemption(
     )
 
 
-def test_a_crate_published_date_reads_from_the_lowercase_index_path(
-    fp   : FakeProcess,
-    tree : Tree
+def test_a_crate_lifts_across_a_major_the_index_lists_past_cargo_update(
+    fp     : FakeProcess,
+    sample : Sample,
+    tree   : Tree
 ):
     """
-    Asserts that the sparse index is read at the lowercase name's path for
-    a crate whose name carries capitals, since the index keys every path
-    in lowercase.
+    Asserts that a crate whose newest compatible release `cargo update
+    --dry-run` reports lifts to the newest release the sparse index lists
+    across a major, skipping a yanked or prerelease entry.
     """
+    sample.edit(
+        "rust/Cargo.toml",
+        new = 'shakmaty = "0.30.2"\nzoo = "0.29.0"\n',
+        old = 'shakmaty = "0.30.2"\n'
+    )
     fp.register(
-        ["curl", "--fail", "--silent", "https://index.crates.io/py/o3/pyo3"],
-        stdout = dumps({"pubtime": "2026-10-20T00:00:00Z", "vers": "0.1.0"}) + "\n"
+        [
+            "mise", "-C", tree.root, "exec", "--", "cargo", "update", "--manifest-path",
+            tree.root / "rust" / "Cargo.toml",
+            "--workspace", "--dry-run", "--verbose"
+        ],
+        stderr = "   Unchanged zoo v0.29.0 (available: v0.29.3)\n"
+    )
+    fp.register(
+        ["curl", "--fail", "--silent", "https://index.crates.io/3/z/zoo"],
+        stdout = "".join(
+            dumps(entry) + "\n"
+            for entry in (
+                {"pubtime": "2026-10-01T00:00:00Z", "vers": "0.29.3", "yanked": False},
+                {"pubtime": "2026-10-14T00:00:00Z", "vers": "0.30.1", "yanked": False},
+                {"pubtime": "2026-10-15T00:00:00Z", "vers": "0.30.2", "yanked": True},
+                {
+                    "pubtime" : "2026-10-16T00:00:00Z",
+                    "vers"    : "0.31.0-rc.1",
+                    "yanked"  : False
+                }
+            )
+        )
     )
 
-    assert CargoPins(tree=tree).published("PyO3", "0.1.0") == datetime(
-        2026,
-        10,
-        20,
-        tzinfo = UTC
+    [lift] = CargoPins(tree=tree).lifts()
+
+    assert (lift.name, lift.current, lift.newest, lift.released) == (
+        "zoo", "0.29.0", "0.30.1",
+        datetime(2026, 10, 14, tzinfo=UTC)
     )
 
 
@@ -827,6 +887,42 @@ def test_a_tool_other_than_node_lifts_past_a_major_reading_no_types(
     ]
 
 
+def test_a_tool_whose_newest_release_the_window_holds_stays_where_it_stands(
+    outdated : Callable[..., None],
+    releases : Callable[..., None],
+    tree     : Tree
+):
+    """
+    Asserts that a tool `mise outdated` reports no release for, whose newest
+    release the window alone holds back, lists as a held pin carrying the
+    instant the window ends and no rewrite, and that a tool both calls leave
+    at its release lists nothing.
+    """
+    released = datetime.now(UTC).replace(microsecond=0) - timedelta(days=1)
+    outdated(
+        unwindowed = {"node": ("26.11.1", "26.12.1"), "uv": ("0.12.13", "0.12.13")},
+        uv         = ("0.12.13", "0.12.13")
+    )
+    releases(
+        "node",
+        {"created_at": released.isoformat(), "version": "26.12.1"},
+        young = True
+    )
+    releases("uv", {"version": "0.12.13"})
+
+    [lift] = MisePins(tree=tree).lifts()
+
+    assert (lift.name, lift.newest, lift.held, lift.bump, lift.edits) == (
+        "node", "26.12.1",
+        released + timedelta(days=3),
+        "",
+        ()
+    )
+
+
+NOW = datetime(2026, 10, 24, tzinfo=UTC)
+
+
 def test_an_action_in_a_repository_folder_reads_that_repository(
     fp     : FakeProcess,
     sample : Sample,
@@ -879,9 +975,6 @@ def test_an_action_in_a_repository_folder_reads_that_repository(
             )
         )
     ]
-
-
-NOW = datetime(2026, 10, 24, tzinfo=UTC)
 
 
 def test_an_npm_package_the_window_holds_back_is_held_or_exempted(
@@ -946,6 +1039,44 @@ def test_an_npm_package_the_window_holds_back_is_held_or_exempted(
     )
 
 
+def test_node_inside_the_major_of_the_newest_types_waits_out_the_window(
+    fp       : FakeProcess,
+    outdated : Callable[..., None],
+    releases : Callable[..., None],
+    tree     : Tree
+):
+    """
+    Asserts that a release of `node` inside the major the newest
+    `@types/node` carries, dated inside the window, lifts held with no
+    edits, so its `bump` never reaches `mise lock`.
+    """
+    outdated(node=("26.11.1", "28.1.0"))
+    pins = MisePins(tree=tree)
+    releases(
+        "node",
+        {"version": "26.11.1"},
+        {
+            "created_at" : (pins.now - timedelta(days=1)).isoformat(),
+            "version"    : "27.2.0"
+        },
+        {"created_at": "2026-10-21T00:00:00Z", "version": "28.1.0"}
+    )
+    fp.register(
+        [
+            "mise", "-C", tree.root, "exec", "--", "bun", "info",
+            f"--cwd={tree.root / 'docs'}",
+            "@types/node", "version", "--json"
+        ],
+        stdout = dumps("27.0.3")
+    )
+
+    (lift,) = pins.lifts()
+
+    assert lift.newest == "27.2.0"
+    assert lift.held == lift.released + timedelta(days=3)
+    assert not lift.edits
+
+
 def test_node_lifts_to_its_newest_release_where_the_site_pins_no_types(
     outdated : Callable[..., None],
     releases : Callable[..., None],
@@ -964,16 +1095,17 @@ def test_node_lifts_to_its_newest_release_where_the_site_pins_no_types(
     ]
 
 
-def test_the_crates_lift_to_the_newest_release_cargo_search_reports(
+def test_the_crates_lift_to_the_newest_release_cargo_update_reports(
     fp     : FakeProcess,
     sample : Sample,
     tree   : Tree
 ):
     """
-    Asserts that each crate the crate's `Cargo.toml` requires lifts to the
-    newest release `cargo search` reports, its requirement rewritten in
-    place, whereas `wasm-bindgen` is searched for no release, since it lifts
-    with the command line `.mise/config.toml` pins.
+    Asserts that each crate the crate's `Cargo.toml` requires lifts to
+    the newest release `cargo update --dry-run` reports as available, its
+    requirement rewritten in place and the lift marked for `cargo update`
+    to relock, whereas `wasm-bindgen` takes no lift, since it lifts with the
+    command line `.mise/config.toml` pins.
     """
     sample.edit(
         "rust/Cargo.toml",
@@ -982,10 +1114,13 @@ def test_the_crates_lift_to_the_newest_release_cargo_search_reports(
     )
     fp.register(
         [
-            "mise", "-C", tree.root, "exec", "--",
-            "cargo", "search", "shakmaty", "--limit", "1"
+            "mise", "-C", tree.root, "exec", "--", "cargo", "update", "--manifest-path",
+            tree.root / "rust" / "Cargo.toml",
+            "--workspace", "--dry-run", "--verbose"
         ],
-        stdout = 'shakmaty = "0.31.0"    # Chess and chess variant rules\n'
+        stderr =
+            "   Unchanged shakmaty v0.30.2 (available: v0.31.0)\n"
+            "   Unchanged wasm-bindgen v0.2.130 (available: v0.2.131)\n"
     )
     fp.register(
         ["curl", "--fail", "--silent", "https://index.crates.io/sh/ak/shakmaty"],
@@ -997,9 +1132,10 @@ def test_the_crates_lift_to_the_newest_release_cargo_search_reports(
     [lift] = CargoPins(tree=tree).lifts()
     lift.write(tree.root)
 
-    assert (lift.name, lift.current, lift.newest, lift.released) == (
+    assert (lift.name, lift.current, lift.newest, lift.released, lift.relocked) == (
         "shakmaty", "0.30.2", "0.31.0",
-        datetime(2026, 10, 21, tzinfo=UTC)
+        datetime(2026, 10, 21, tzinfo=UTC),
+        True
     )
     assert 'shakmaty = "0.31.0"' in (tree.root / "rust" / "Cargo.toml").read_text()
 
@@ -1128,11 +1264,12 @@ def test_the_tools_lagging_their_newest_release_lift_with_every_restatement(
 ):
     """
     Asserts that each tool `mise outdated` reports against the checkout's
-    config lifts to its newest release, dated by `mise ls-remote`, carrying
-    the rewrites of the Python minor and the uv version the manifest and
-    the task scripts restate, so the audit's pin and script checks pass once
-    they are written, that a tool nothing restates carries its own rewrite
-    alone, and that a tool another config requests stays out.
+    config lifts through `mise lock` to its newest release, dated by `mise
+    ls-remote`, carrying the rewrites of the Python minor and the uv version
+    the manifest and the task scripts restate, so the audit's pin and script
+    checks pass once they are written beside the pins `mise lock` writes,
+    that a tool nothing restates carries no rewrite, and that a tool another
+    config requests stays out.
     """
     outdated(
         elsewhere = ("pnpm",),
@@ -1157,17 +1294,24 @@ def test_the_tools_lagging_their_newest_release_lift_with_every_restatement(
         ("python", "3.14.6", "3.15.1", datetime(2026, 10, 21, tzinfo=UTC)),
         ("uv", "0.12.13", "0.13.5", None)
     ]
-    assert lifts[0].edits == (
-        Edit(
-            name     = "node",
-            path     = Path(".mise/config.toml"),
-            spelling = Spelling.ASSIGNMENT,
-            version  = "26.12.1"
-        ),
-    )
+    assert [lift.bump for lift in lifts] == [
+        "node@26.12.1", "python@3.15.1", "uv@0.13.5"
+    ]
+    assert lifts[0].edits == ()
 
     for lift in lifts:
         lift.write(tree.root)
+
+    for name, old, new in (
+        ("node", "26.11.1", "26.12.1"),
+        ("python", "3.14.6", "3.15.1"),
+        ("uv", "0.12.13", "0.13.5")
+    ):
+        answered.edit(
+            ".mise/config.toml",
+            new = f'{name:<6} = "{new}"',
+            old = f'{name:<6} = "{old}"'
+        )
 
     answered.answer(fp)
     checkout = answered.checkout
@@ -1205,6 +1349,11 @@ def test_wasm_bindgen_lifts_with_the_requirement_the_crate_restates(
 
     [lift] = MisePins(tree=tree).lifts()
     lift.write(tree.root)
+    sample.edit(
+        ".mise/config.toml",
+        new = '"github:wasm-bindgen/wasm-bindgen" = "0.2.131"',
+        old = '"github:wasm-bindgen/wasm-bindgen" = "0.2.130"'
+    )
 
     assert list(PinCheck(checkout=sample.checkout).scan()) == []
     assert 'version = "=0.2.131"' in (tree.root / "rust" / "Cargo.toml").read_text()

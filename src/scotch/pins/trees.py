@@ -16,7 +16,7 @@ from subprocess      import CompletedProcess, STDOUT, run
 from tempfile        import TemporaryDirectory
 from typing          import Self, TextIO
 
-from scotch.pins.schemas  import ALLOW_YOUNG, Exemption, Failure, Lift
+from scotch.pins.schemas  import ALLOW_YOUNG, Failure, Lift
 from scotch.repo.checkout import Checkout
 
 
@@ -252,13 +252,16 @@ class Tree(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         its own manager, and audits the result, writing each command and
         what it prints to `handle`, in these steps:
 
-        1. Rewrites each version the lifts' edits name
-        2. Locks and installs the tools `.mise/config.toml` then pins, so
-           each command after runs on the lifted uv and Bun
+        1. Rewrites each version the lifts' edits name, the restatements of a
+           tool's pin among them
+        2. Sets the pin of each tool a lift names through `mise lock
+           tool@version`, locks the tools `.mise/config.toml` pins, then
+           installs them, so each command after runs on the lifted uv and Bun
         3. Relocks `uv.lock` through `uv lock`, upgrading each package a
-           lift names, then relocks each crate a lift names that the window
-           holds, which `cargo update` takes to the lift's version with the
-           release age policy set to `allow` for that command alone
+           lift names, then relocks each crate a lift names, which `cargo
+           update` takes to the lift's version, with the release age policy
+           set to `allow` for that command alone where the lift carries an
+           exemption
         4. Runs `lock:sync`, which relocks `uv.lock`, each task script's
            lockfile, and `docs/bun.lock` against the rewritten manifests
         5. Upgrades each version `docs/bun.lock` resolves within the range
@@ -284,24 +287,28 @@ class Tree(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
             if lift.upgraded
         ]
 
-        exempted = [
+        relocks = [
             (
                 "exec", "--", "cargo", "update", "--manifest-path",
-                str(pardon.path),
-                "--package", pardon.name, "--precise",
-                pardon.value, "--config", ALLOW_YOUNG
+                str(lift.path),
+                "--package", lift.name, "--precise", lift.newest,
+                *(("--config", ALLOW_YOUNG) if lift.pardons else ())
             )
             for lift in lifts
-            for pardon in lift.pardons
-            if pardon.kind is Exemption.CARGO
+            if lift.relocked
         ]
 
         return self.steps(
             handle,
+            *(
+                [("lock", *bumps)]
+                if (bumps := [lift.bump for lift in lifts if lift.bump])
+                else []
+            ),
             ("lock",),
             ("install",),
             ("exec", "--", "uv", "lock", "--no-locked", *upgrades),
-            *exempted,
+            *relocks,
             ("run", "lock:sync"),
             ("exec", "--", "bun", "update", "--cwd=docs", "--lockfile-only"),
             ("run", "docs:render"),

@@ -62,7 +62,8 @@ TESTMON_DATAFILE          = "{{config_root}}/.cache/testmon/data"
 UV_LOCKED                 = "1"
 
 [settings]
-auto_install = false
+auto_install        = false
+minimum_release_age = "3d"
 
 [settings.task]
 source_freshness_hash_contents = true

@@ -8,3 +8,6 @@ uv     = "0.12.13"
 
 [task_config]
 includes = [".mise/tasks/site.toml"]
+
+[settings]
+minimum_release_age = "3d"

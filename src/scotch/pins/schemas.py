@@ -494,6 +494,13 @@ class Lift(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     newest release clears.
     """
 
+    bump: str = ""
+    """
+    The `tool@version` `mise lock` takes to write the lift, which sets the
+    pin in `.mise/config.toml` and locks the release, or empty for a pin
+    another tool writes.
+    """
+
     edits: tuple[Edit, ...] = ()
     """
     The rewrites writing the newest release into the file declaring the pin
@@ -517,6 +524,13 @@ class Lift(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
     """
     The instant the newest release was published, or `None` where its
     source dates it nowhere.
+    """
+
+    relocked: bool = False
+    """
+    Whether `cargo update` writes the lift into `Cargo.lock`, which the
+    edit of the requirement in `Cargo.toml` leaves behind, since `cargo
+    update` never moves a requirement.
     """
 
     upgraded: bool = False
@@ -606,7 +620,12 @@ class Lift(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
             return self.model_copy(update={"pardons": pardons})
 
         return self.model_copy(
-            update = {"held": ends, "upgraded": False, "edits": ()}
+            update = {
+                "held"     : ends,
+                "relocked" : False,
+                "upgraded" : False,
+                "edits"    : ()
+            }
         )
 
     def write(self, root: Path):
