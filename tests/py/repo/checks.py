@@ -167,6 +167,18 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         param(
             CommandCheck,
             [(
+                ".mise/tasks/site/install", "--frozen-lockfile",
+                "--lockfile-only --minimum-release-age=2592000"
+            )],
+            [(
+                ".mise/tasks/site/install", 2,
+                "`bun` carries no `--minimum-release-age=259200`"
+            )],
+            id = "lockfile-only-install-with-a-longer-window"
+        ),
+        param(
+            CommandCheck,
+            [(
                 ".mise/tasks/site/install", "bun install --frozen-lockfile",
                 "bun outdated"
             )],
