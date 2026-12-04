@@ -39,6 +39,7 @@ describe('Tally naming the tied games', () => {
     expect(chips.map(chip => chip.text())).toEqual(['×2', '×10', '×1'])
     expect(chips.map(chip => chip.attributes('title')))
       .toEqual(['2 games rated 2700 and up', '10 games rated 2500 to 2599', '1 game rated below 2400 or unrated'])
+    expect(chips.map(chip => chip.find('use').attributes('href'))).toEqual(['#piece-wq', '#piece-wb', '#piece-wp'])
   })
 
   it('presses the chip of the shown game’s rank and fills its dot', () => {

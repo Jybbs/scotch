@@ -9,7 +9,7 @@ import { drawn, svgOf }           from '../../../lib/site/pieces.ts'
 import { SMALL }                  from './parts.ts'
 
 /**
- * Colors python-chess's pawn in a role's color in one scheme, with no outline.
+ * Draws the pawn in a role's color in one scheme, with no outline.
  */
 function glyph(role: palette.RoleName, scheme: palette.Scheme): VNode {
   return h('span', {
