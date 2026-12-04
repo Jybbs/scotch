@@ -2,14 +2,13 @@
 Holds `Reference`, the tables the Identity, Data, Reference, and Develop
 pages set beneath their drawings, each written from what declares it,
 meaning `Settings`, what `mise tasks` reports, the `Identity`, `Marks`,
-`Terms`, what python-chess ships, the hosts `sources.toml` names,
+`Terms`, the drawings of the pieces, the hosts `sources.toml` names,
 the records of the manifest and the match file, the `COLUMNS` of the
 games table, the crate's `SECTIONS` of `positions.bin`, and the checks
 `.mise/config.toml` declares, so a change to any of them reaches its page
 through the next `scotch render docs`.
 """
 
-from chess           import Board, COLOR_NAMES, Piece, parse_square, piece_name
 from collections.abc import Iterable
 from inspect         import getdoc
 from itertools       import groupby
@@ -32,6 +31,7 @@ from scotch.docs.marks       import Marks
 from scotch.docs.tallies     import markdown
 from scotch.docs.terms       import Terms
 from scotch.games            import readers
+from scotch.games.boards     import named
 from scotch.identity.schemas import Color, Identity, Role
 from scotch.index.schemas    import COLUMNS, Export, Side, Span
 from scotch.index.tables     import PositionIndex
@@ -383,7 +383,7 @@ class Reference(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
                         ),
                         (
                             "Pieces", "Colin M.L. Burnett's set",
-                            "python-chess", "GFDL, BSD, GPL"
+                            "Wikimedia Commons", "BSD"
                         )
                     )
                 ),
@@ -391,15 +391,12 @@ class Reference(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings
                     headers = ("Piece", "Symbol", "Square", "Squares Reached"),
                     rows    = (
                         (
-                            named(piece),
-                            f"`{piece.symbol()}`",
+                            named(symbol),
+                            f"`{symbol}`",
                             square,
-                            f"{reach(piece, square)}"
+                            f"{readers.reach(symbol, square)}"
                         )
-                        for piece, square in (
-                            (Piece.from_symbol(symbol), square)
-                            for symbol, square in self.homes.items()
-                        )
+                        for symbol, square in self.homes.items()
                     )
                 )
             )
@@ -580,30 +577,11 @@ def fields(record: type[BaseModel]) -> list[dict[str, str]]:
     ]
 
 
-def named(piece: Piece) -> str:
-    """
-    Writes the color and the name of `piece`.
-    """
-    return f"{COLOR_NAMES[piece.color].title()} {piece_name(piece.piece_type)}"
-
-
 def ratio(color: Color, ground: Color) -> str:
     """
     Writes the contrast ratio of `color` against `ground`, to two decimals.
     """
     return f"{color.contrast(ground):.2f}:1"
-
-
-def reach(piece: Piece, square: str) -> int:
-    """
-    Counts the squares `piece` reaches from `square` on an otherwise empty
-    board.
-    """
-    board = Board(None)
-    board.set_piece_at(parse_square(square), piece)
-    board.turn = piece.color
-
-    return board.pseudo_legal_moves.count()
 
 
 def tabled(tasks: Iterable[Task]) -> str:

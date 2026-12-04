@@ -17,6 +17,12 @@ use pyo3::{
     types::{PyBytes, PyCapsule, PyString, PyTuple},
 };
 
+use shakmaty::{
+    Bitboard, CastlingSide, Color, File, Piece, Rank, Role, Square,
+    attacks::attacks,
+    zobrist::{Zobrist64, ZobristValue},
+};
+
 use crate::{Outcomes, Part, Sharing, Stored, Tally};
 
 /// The tags, the moves, the keys, and the errors of one game, in the order
@@ -105,6 +111,91 @@ fn scored(
     variant: Option<&str>,
 ) -> (Vec<String>, Vec<String>) {
     crate::scored(fen, variant, moves)
+}
+
+/// Writes the position in FEN at the start of the mainline `moves` names in
+/// UCI notation and after each move, from the position `fen` sets up under
+/// the variant `variant` names.
+#[pyfunction]
+#[pyo3(signature = (moves, fen=None, variant=None))]
+fn fens(moves: Vec<String>, fen: Option<&str>, variant: Option<&str>) -> Vec<String> {
+    crate::walked(fen, variant, moves)
+}
+
+/// Plays the mainline `sans` names in SAN from the standard starting position
+/// and writes the piece placement it reaches.
+#[pyfunction]
+fn placed(sans: Vec<String>) -> PyResult<String> {
+    crate::placed(sans).map_err(PyValueError::new_err)
+}
+
+/// Writes the game whose tag pairs are `tags` and whose mainline `moves`
+/// names in UCI notation as PGN, from the position `fen` sets up under the
+/// variant `variant` names.
+#[pyfunction]
+#[pyo3(signature = (tags, moves, fen=None, variant=None))]
+fn pgn(
+    tags: Vec<(String, String)>,
+    moves: Vec<String>,
+    fen: Option<&str>,
+    variant: Option<&str>,
+) -> String {
+    crate::pgn(&tags, fen, variant, moves)
+}
+
+/// Lists the 781 numbers of Polyglot's table in its order: the 768 pieces by
+/// `64 * (2 * (role - 1) + white) + square`, the four castling rights, the
+/// eight en passant files, and White to move.
+#[pyfunction]
+fn polyglot() -> Vec<u64> {
+    let pieces = Role::ALL.into_iter().flat_map(|role| {
+        [Color::Black, Color::White]
+            .into_iter()
+            .flat_map(move |color| {
+                Square::ALL
+                    .into_iter()
+                    .map(move |square| Zobrist64::zobrist_for_piece(square, Piece { color, role }))
+            })
+    });
+    let rights = [Color::White, Color::Black].into_iter().flat_map(|color| {
+        [CastlingSide::KingSide, CastlingSide::QueenSide]
+            .map(|side| Zobrist64::zobrist_for_castling_right(color, side))
+    });
+    let files = File::ALL.map(Zobrist64::zobrist_for_en_passant_file);
+
+    pieces
+        .chain(rights)
+        .chain(files)
+        .chain([Zobrist64::zobrist_for_white_turn()])
+        .map(|value| value.0)
+        .collect()
+}
+
+/// Counts the squares the piece `piece` names by its symbol in FEN reaches
+/// from the square `square` names on an otherwise empty board as python-chess's
+/// pseudo-legal moves count them, a pawn's pushes beside the attacks of any
+/// other piece, or `None` where either names nothing.
+#[pyfunction]
+fn reach(piece: &str, square: &str) -> Option<u32> {
+    let piece = piece.chars().next().and_then(Piece::from_char)?;
+    let from: Square = square.parse().ok()?;
+
+    if piece.role != Role::Pawn {
+        return attacks(from, piece, Bitboard::EMPTY)
+            .count()
+            .try_into()
+            .ok();
+    }
+
+    let (step, homes, last) = match piece.color {
+        Color::White => (8, [Rank::First, Rank::Second], Rank::Eighth),
+        Color::Black => (-8, [Rank::Eighth, Rank::Seventh], Rank::First),
+    };
+    let Some(one) = from.offset(step) else {
+        return Some(0);
+    };
+
+    Some(if one.rank() == last { 4 } else { 1 } + u32::from(homes.contains(&from.rank())))
 }
 
 /// Reads a `WhiteElo` or `BlackElo` tag as a rating where it holds ASCII
@@ -402,7 +493,10 @@ impl Held {
 #[pymodule]
 mod readers {
     #[pymodule_export]
-    use super::{Held, encoded, keys, rating, read, rows, scored, skipped, standing, trails};
+    use super::{
+        Held, encoded, fens, keys, pgn, placed, polyglot, rating, reach, read, rows, scored,
+        skipped, standing, trails,
+    };
 
     /// The highest rating `rating` reads a tag as.
     #[pymodule_export]

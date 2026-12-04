@@ -22,6 +22,7 @@ from scotch.cli.style     import (
     GUTTER, PALETTE, Width, console, event, figure, gutter, moves, players, reference,
     sheet
 )
+from scotch.games.boards  import NULL, fullmove, parse_square
 from scotch.games.schemas import Game
 from scotch.index.schemas import Export, Match
 
@@ -88,7 +89,7 @@ class Pairing:
                     players(stored),
                     (
                         ", parts at move"
-                        f" {game.at(self.match.span.submitted[-1]).fullmove_number}",
+                        f" {fullmove(game.at(self.match.span.submitted[-1]))}",
                         PALETTE["mute"]
                     )
                 )
@@ -164,13 +165,13 @@ class Report:
         board = Chessboard(
             match.submitted.at(span.submitted[-1]),
             {
-                move.to_square: color
+                parse_square(move[2:4]): color
                 for game, ply, color in (
                     (match.submitted, span.submitted[-1], SUBMITTED_SQUARE),
                     (match.game, span.stored[-1], STORED_SQUARE)
                 )
                 for move in game.moves[ply : ply + 1]
-                if move
+                if move != NULL
             }
         )
         parts = Table.grid(padding=(0, 4))

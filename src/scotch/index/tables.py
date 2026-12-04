@@ -6,7 +6,6 @@ out, and the `Batch` of games each fetched file holds, which `scotch index
 games` merges into one index.
 """
 
-from chess              import Move, STARTING_FEN
 from collections.abc    import Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses        import dataclass, field
@@ -34,6 +33,7 @@ from typing            import Any, Self
 from zlib              import compress
 
 from scotch.games         import readers
+from scotch.games.boards  import STARTING_FEN
 from scotch.games.schemas import Game, Origin
 from scotch.index.schemas   import (
     Answer,
@@ -91,8 +91,8 @@ class PositionIndex:
                     " en passant square, which together name a position"
                 )
         elif line := next(Game.parse(position), None):
-            fen, moves = line.tags.get("FEN"), [move.uci() for move in line.moves]
-            reached    = line.at(len(moves)).fen()
+            fen, moves = line.tags.get("FEN"), list(line.moves)
+            reached    = line.at(len(moves)) if line.fens else reached
             problems   = (
                 *line.problems,
                 *(f"names no move: {word!r}" for word in readers.skipped(position)),
@@ -258,7 +258,7 @@ class PositionIndex:
         return [
             Game(
                 errors = row["errors"],
-                moves  = map(Move.from_uci, self.positions.moves(row["game"])),
+                moves  = self.positions.moves(row["game"]),
                 origin = row["origin"],
                 tags   = self.headers(row)
             )

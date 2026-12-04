@@ -5,7 +5,6 @@ games played from one position, and `store`, which reports what the store
 holds. `show_group` registers them as the group the app imports by its path.
 """
 
-from chess             import Board, WHITE
 from cyclopts          import App, Parameter
 from cyclopts.types    import PositiveInt
 from math              import ceil
@@ -24,6 +23,7 @@ from scotch.cli.style       import (
     GUTTER, PALETTE, Width, colored, console, counted, event, figure, gutter, moves,
     place, players, reference, sheet
 )
+from scotch.games.boards    import white
 from scotch.games.schemas   import Game
 from scotch.index.schemas   import Answer, Holding, Reply
 from scotch.index.tables    import PositionIndex
@@ -144,7 +144,6 @@ class Position:
         options : ConsoleOptions
     ) -> RenderResult:
         answer  = self.answer
-        board   = Board(answer.fen)
         count   = sum(reply.games for reply in (*answer.replies, answer.ended))
         narrow  = options.max_width < Width.MEDIUM
         beside  = options.max_width >= GUTTER + BOARD + TABLE
@@ -200,13 +199,13 @@ class Position:
             )
         )
         framed = Panel(
-            Chessboard(board),
+            Chessboard(answer.fen),
             border_style = PALETTE["light"],
             box          = HEAVY,
             expand       = False,
             padding      = (0, 0, 0, int(options.max_width - GUTTER >= FRAME)),
             title        = Text(
-                f"{'White' if board.turn == WHITE else 'Black'} to move",
+                f"{'White' if white(answer.fen) else 'Black'} to move",
                 PALETTE["mute"]
             )
         )

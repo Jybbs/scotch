@@ -72,14 +72,16 @@ export const NOT_FOUND: DefaultTheme.NotFoundOptions = {
   title     : 'No Page Here'
 }
 /**
- * The chess pieces python-chess draws, by Cburnett, beside the license and the
- * page Wikimedia Commons lists them under.
+ * The chess pieces the site draws, by Colin M.L. Burnett, beside the Wikimedia
+ * Commons page listing the set, its license, and the page of the site setting
+ * out its notice.
  */
 const PIECES = {
-  author  : 'Cburnett',
-  href    : 'https://commons.wikimedia.org/wiki/File:Chess_klt45.svg',
+  author  : 'Colin M.L. Burnett',
   license : '3-clause BSD license',
-  short   : 'Cburnett, BSD'
+  notice  : '/identity/faces#the-pieces-license',
+  short   : 'Colin M.L. Burnett, BSD',
+  source  : 'https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces'
 }
 /**
  * Joins items as an English list, with a comma before *and* once three or more
@@ -147,7 +149,7 @@ export function colophonOf(
   const fonts  = [...new Set(faces.map(face => face.license))].map(name => licenseOf(name))
   const family = listed(faces.map(face => face.family))
   const games  = providers.map(provider => ({ href: provider.home, text: provider.name }))
-  const pieces = { href: PIECES.href, text: PIECES.license }
+  const pieces = { href: PIECES.notice, text: PIECES.license }
 
   return {
     credits: [...commit === undefined ? [] : [builtFrom(commit, repo)], {
@@ -175,7 +177,7 @@ export function colophonOf(
       piece : 'N',
       short : conjunction.format(fonts.map(font => font.short))
     }, {
-      full  : [`Pieces drawn by ${PIECES.author}, under the `, pieces, '.'],
+      full  : ['Pieces drawn by ', { href: PIECES.source, text: PIECES.author }, ', under the ', pieces, '.'],
       name  : 'Pawn',
       part  : 'Pieces',
       piece : 'P',

@@ -3,13 +3,13 @@ Holds `Chessboard`, the board every command that shows a position draws in
 the terminal, on squares of two colors beside its ranks and files.
 """
 
-from chess        import Board, Piece, square
 from rich.console import Console, ConsoleOptions, RenderResult
 from rich.measure import Measurement
 from rich.style   import Style
 from rich.text    import Text
 
-from scotch.cli.style import PALETTE, colored
+from scotch.cli.style    import PALETTE, colored
+from scotch.games.boards import GLYPHS, pieces
 
 DARK  = "#617b78"
 LIGHT = "#81707f"
@@ -33,8 +33,8 @@ class Chessboard:
     selector after a black pawn adds one a cell does not hold.
     """
 
-    def __init__(self, board: Board, marks: dict[int, str] | None = None):
-        self.board = board
+    def __init__(self, fen: str, marks: dict[int, str] | None = None):
+        self.board = pieces(fen)
         self.marks = marks or {}
 
     def __rich_console__(
@@ -48,16 +48,16 @@ class Chessboard:
             line = Text(f"{rank + 1} ", no_wrap=True, style=PALETTE["mute"])
 
             for file in range(8):
-                spot  = square(file, rank)
+                spot  = 8 * rank + file
                 dark  = (file + rank) % 2 == 0
-                piece = self.board.piece_at(spot)
+                piece = self.board.get(spot)
 
                 line.append(
                     f"{glyph(piece) if piece else ' ' if tinted or not dark else '·'} ",
                     style = Style(
                         bgcolor = self.marks.get(spot, DARK if dark else LIGHT),
                         bold    = spot in self.marks
-                    ) + (WHITE_PIECE if piece and piece.color else BLACK_PIECE)
+                    ) + (WHITE_PIECE if piece and piece.isupper() else BLACK_PIECE)
                 )
 
             yield line
@@ -72,16 +72,15 @@ class Chessboard:
         return Measurement(18, 18)
 
 
-def glyph(piece: Piece | None) -> str:
+def glyph(piece: str | None) -> str:
     """
-    Names the glyph that draws `piece`, the outline of its type for White
-    and the filled shape for Black, set as text where the terminal would
-    draw it as an emoji, and a space for no piece.
+    Names the glyph that draws the piece whose symbol in Forsyth–Edwards
+    Notation is `piece`, the outline of its type for White and the filled
+    shape for Black, set as text where the terminal would draw it as an
+    emoji, and a space for no piece.
     """
     if piece is None:
         return " "
 
-    return piece.unicode_symbol() + (
-        "\N{VARIATION SELECTOR-15}" if piece.symbol() == "p" else ""
-    )
+    return GLYPHS[piece] + ("\N{VARIATION SELECTOR-15}" if piece == "p" else "")
 

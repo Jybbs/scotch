@@ -30,8 +30,9 @@ pub use rows::{Kept, Left, Note, Rows, dated, rows};
 use std::io;
 
 use itertools::Itertools;
+use shakmaty::Position;
 
-use crate::{boards::Board, codes::Writer};
+use crate::{boards::Board, codes::Writer, sans::Reading, tags::Tags};
 
 /// Keys each position of the mainline `moves` names in Universal Chess
 /// Interface (UCI) notation, from the position `fen` sets up or the standard
@@ -106,6 +107,75 @@ pub fn scored(
     moves: impl IntoIterator<Item = impl AsRef<str>>,
 ) -> (Vec<String>, Vec<String>) {
     Board::started(fen, variant).map_or_else(Default::default, |board| board.scored(moves))
+}
+
+/// Writes the position in FEN at the start of the mainline `moves` names in
+/// UCI notation and after each move, from the position `fen` sets up or the
+/// standard starting position.
+///
+/// Returns no position where `keys` returns no key, and stops where it stops.
+#[must_use]
+pub fn walked(
+    fen: Option<&str>,
+    variant: Option<&str>,
+    moves: impl IntoIterator<Item = impl AsRef<str>>,
+) -> Vec<String> {
+    Board::started(fen, variant).map_or_else(Default::default, |board| board.walked(moves))
+}
+
+/// Plays the mainline `tokens` name in SAN from the standard starting
+/// position and writes the piece placement it reaches.
+///
+/// # Errors
+///
+/// Returns the message python-chess's `Board.parse_san` raises for the first
+/// token that names no legal move, or for a null move the side in check
+/// cannot pass.
+pub fn placed(tokens: impl IntoIterator<Item = impl AsRef<str>>) -> Result<String, String> {
+    let mut board = Board::started(None, None).ok_or_else(String::new)?;
+
+    for token in tokens {
+        match crate::sans::read(&board, token.as_ref())? {
+            Reading::Move(m, _) => board.play(m),
+            Reading::Null if board.pass() => {}
+            Reading::Null => return Err(format!("illegal san: '{}'", token.as_ref())),
+        }
+    }
+
+    Ok(board.position.board().to_string())
+}
+
+/// Writes the game `tags` name, played as the mainline `moves` names in UCI
+/// notation from the position `fen` sets up or the standard starting
+/// position, as PGN the way python-chess's `str` writes a game: its tags, a
+/// blank line, then its moves and its result on one line.
+///
+/// Writes no moves where `keys` returns no key, and stops where it stops.
+#[must_use]
+pub fn pgn(
+    tags: &[(String, String)],
+    fen: Option<&str>,
+    variant: Option<&str>,
+    moves: impl IntoIterator<Item = impl AsRef<str>>,
+) -> String {
+    let mut held = Tags::default();
+
+    for (name, value) in tags {
+        held.set(name, value);
+    }
+
+    let result = held.get("Result").unwrap_or("*").to_owned();
+    let tokens = Board::started(fen, variant).map_or_else(Vec::new, |board| board.tokens(moves));
+    let mut lines: Vec<String> = held
+        .pairs()
+        .into_iter()
+        .map(|(name, value)| format!("[{name} \"{value}\"]"))
+        .collect();
+
+    lines.push(String::new());
+    lines.push(format!("{}{result}", tokens.concat()));
+
+    lines.join("\n")
 }
 
 /// Writes the mainline `moves` names in UCI notation as `Positions` stores
