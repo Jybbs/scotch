@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, vi } from 'vitest'
+import { describe, expect, onTestFinished, vi } from 'vitest'
 
 import { ORDER, START } from '../../../../../docs/.vitepress/lib/reference/roles.ts'
 import * as palette     from '../../../../../docs/.vitepress/lib/reference/palette.ts'
 import { Roles }        from '../../../../../docs/.vitepress/theme/components/reference/roles.ts'
 import { test as base } from '../../../common/clock.ts'
 import { prevented }    from '../../../common/keys.ts'
+import { observeResizes } from '../../../common/observer.ts'
 import { reduceMotion } from '../../../common/motion.ts'
 import { resized }      from '../../../common/size.ts'
 import { onScreen }     from '../../../common/unfold.ts'
@@ -131,5 +132,39 @@ describe('Roles, as the column or the unfold changes it', () => {
     clock.advanceTimersByTime(3000)
     await flushPromises()
     expect(drawn.find('output [data-at]').text()).toContain('run')
+  })
+})
+
+describe('Roles, the ring', () => {
+  test.for(ORDER)('gives %s one part of the sample page and rings it without error', async (role, { still }) => {
+    const light = still.findAll("[data-role='page']")[0]!.element
+    const parts = role === 'page' ? [light] : light.querySelectorAll(`[data-role="${role}"]`)
+    expect(parts).toHaveLength(1)
+    await still.findAll('button[aria-label]')[ORDER.indexOf(role)]!.trigger('click')
+    await flushPromises()
+    expect(still.find('i[aria-hidden]').attributes('style')).toContain('transform')
+  })
+
+  test('measures the ring again when the light page resizes or the fonts load', async ({ clock }) => {
+    const { resize } = observeResizes()
+    const fonts      = new EventTarget()
+    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, 'fonts')
+    })
+    onScreen()
+    reduceMotion()
+    const drawn = mount(Roles)
+    clock.runAllTimers()
+    await flushPromises()
+    const part = drawn.find("[data-role='run']").element
+    vi.spyOn(part, 'getBoundingClientRect').mockReturnValue({ height: 10, left: 30, top: 20, width: 40 } as DOMRect)
+    resize()
+    await flushPromises()
+    expect(drawn.find('i[aria-hidden]').attributes('style')).toContain('width: 44px')
+    vi.spyOn(part, 'getBoundingClientRect').mockReturnValue({ height: 10, left: 30, top: 20, width: 60 } as DOMRect)
+    fonts.dispatchEvent(new Event('loadingdone'))
+    await flushPromises()
+    expect(drawn.find('i[aria-hidden]').attributes('style')).toContain('width: 64px')
   })
 })

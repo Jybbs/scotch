@@ -1,4 +1,4 @@
-import { clamp }                                                                                   from '@vueuse/core'
+import { clamp, useEventListener, useResizeObserver }                                              from '@vueuse/core'
 import { type ShallowRef, type VNode, defineComponent, h, nextTick, onMounted, shallowRef, watch } from 'vue'
 
 import { useChart }                          from '../../../lib/data/chart.ts'
@@ -32,14 +32,16 @@ const LOOKS = [[1500, 'ink'], [3000, 'submitted'], [4500, 'glyph_light'], [6000,
 
 /**
  * Holds the ring around the picked part, measuring it once mounted and again
- * each time `narrow` changes, and setting the seam to the part's middle.
+ * each time `narrow` changes, the light page resizes, or the fonts finish
+ * loading, and setting the seam to the part's middle once `ringed` holds.
  *
  * Returns:
  *   The ring, and the call that measures it and returns the part's middle.
  */
 function useRing(
   { at, hold, light, seam }: Pick<Seam, 'at' | 'hold' | 'light' | 'seam'>,
-  narrow: () => boolean
+  narrow: () => boolean,
+  ringed: () => boolean
 ): { measure: () => number, ring: Seam['ring'] } {
   const ring = shallowRef({ height: 0, left: 0, top: 0, width: 0 })
 
@@ -56,11 +58,17 @@ function useRing(
   onMounted(() => {
     seam.value = measure()
   })
+  const remeasure = (): void => {
+    if (!hold.value || !light.value) return
+    const middle = measure()
+    if (ringed()) seam.value = middle
+  }
+
   watch(narrow, () => {
-    void nextTick(() => {
-      seam.value = measure()
-    })
+    void nextTick(remeasure)
   })
+  useResizeObserver([hold, light], remeasure)
+  useEventListener(() => globalThis.document?.fonts, 'loadingdone', remeasure)
 
   return { measure, ring }
 }
@@ -76,7 +84,7 @@ function useSeam(chart: NodeRef, narrow: () => boolean): Seam {
   const ringed = shallowRef(true)
   const beats  = useBeats()
 
-  const { measure, ring } = useRing({ at, hold, light, seam }, narrow)
+  const { measure, ring } = useRing({ at, hold, light, seam }, narrow, () => ringed.value)
 
   const pick = (index: number): void => {
     at.value = index

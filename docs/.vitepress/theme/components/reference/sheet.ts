@@ -21,10 +21,10 @@ function glyph(role: palette.RoleName, scheme: palette.Scheme): VNode {
   })
 }
 
-function rail(role: palette.RoleName, marked: (index: number) => boolean): VNode {
+function rail(role: palette.RoleName, marked: (index: number) => boolean, part = true): VNode {
   return h('div', {
     'class'     : 'grid h-[9px] grid-cols-13 gap-0.5',
-    'data-role' : role,
+    'data-role' : part ? role : undefined,
     'style'     : { '--sc-ref-color': `var(--sc-ref-${role})` }
   }, Array.from({ length: 13 }, (_, index) => marked(index)
     ? h('i', { class: 'rounded-[1px] bg-(--sc-ref-color)' })
@@ -52,7 +52,7 @@ function outside(index: number): boolean {
 function side(): VNode {
   return h('aside', {
     'class'     : [
-      'grid content-start gap-1 border-r border-r-(--sc-ref-rule) bg-(--sc-ref-side) px-2.5 py-3',
+      'grid content-start gap-1.5 border-r border-r-(--sc-ref-rule) bg-(--sc-ref-side) px-2.5 py-3',
       'in-data-narrow:grid-flow-col in-data-narrow:items-center in-data-narrow:justify-start',
       'in-data-narrow:gap-3',
       'in-data-narrow:border-r-0 in-data-narrow:border-b in-data-narrow:border-b-(--sc-ref-rule)',
@@ -75,7 +75,7 @@ function side(): VNode {
 }
 
 /**
- * The sample page's text, a heading over a run, a caption, a note, and an alert.
+ * The sample page's text, a heading over a run, a link, the move row, a note, and an alert.
  */
 function text(): VNode {
   return h('div', { class: COLUMN }, [
@@ -83,10 +83,20 @@ function text(): VNode {
       'class'     : 'm-0 font-display text-[1.05rem]/[1.2] font-normal! text-(--sc-ref-ink) normal-nums',
       'data-role' : 'ink'
     }, 'The Longest Run'),
-    h('p', [
-      'Two games share a ',
-      h('span', { 'data-role': 'run', 'style': { color: 'var(--sc-ref-run)' } }, 'run'),
-      ' where they reach the same positions.'
+    h('p', 'Two games share a run where they reach the same positions.'),
+    h('span', {
+      'class'     : 'block w-fit',
+      'data-role' : 'run',
+      'style'     : { color: 'var(--sc-ref-run)' }
+    }, 'Compare the two games'),
+    h('p', { class: 'flex w-fit gap-1.5 font-code text-[0.6rem]/[1.4]! font-medium normal-nums' }, [
+      h('b', {
+        'class'     : 'font-medium',
+        'data-role' : 'lit_number',
+        'style'     : { color: 'var(--sc-ref-lit-number)' }
+      }, '12'),
+      h('span', { 'data-role': 'start_submitted', 'style': { color: 'var(--sc-ref-start-submitted)' } }, 'Start'),
+      h('span', { 'data-role': 'start_stored', 'style': { color: 'var(--sc-ref-start-stored)' } }, 'Start')
     ]),
     h('p', {
       class: 'font-code text-[0.6rem]/[1.4]! font-medium text-(--sc-ref-quiet) normal-nums'
@@ -106,21 +116,18 @@ function text(): VNode {
 function figures(scheme: palette.Scheme): VNode {
   return h('div', { class: COLUMN }, [
     h('div', {
-      'class'     : 'grid gap-[3px] rounded-[3px] border border-(--sc-ref-rule) bg-(--sc-ref-raised) p-[7px]',
+      'class'     : 'grid gap-1.5 rounded-[3px] border border-(--sc-ref-rule) bg-(--sc-ref-raised) p-[7px]',
       'data-role' : 'raised'
     }, [
       rail('submitted', outside),
-      rail('run', index => !outside(index)),
+      rail('run', index => !outside(index), false),
       rail('stored', outside)
     ]),
-    h('div', {
-      'class'     : 'relative h-[11px] border border-(--sc-ref-data-edge)',
-      'data-role' : 'data_edge'
-    }, h('i', {
-      'class'     : 'absolute inset-y-0 right-0 left-[55%] bg-(--sc-ref-data-black)',
-      'data-role' : 'data_black'
-    })),
-    h('div', { class: 'flex items-center gap-0.5' }, [
+    h('div', { class: 'grid h-[11px] grid-cols-[55fr_45fr] gap-1.5' }, [
+      h('i', { 'class': 'border border-(--sc-ref-data-edge)', 'data-role': 'data_edge' }),
+      h('i', { 'class': 'bg-(--sc-ref-data-black)', 'data-role': 'data_black' })
+    ]),
+    h('div', { class: 'flex items-center gap-1.5' }, [
       glyph('glyph_light', scheme),
       glyph('glyph_dark', scheme)
     ]),
