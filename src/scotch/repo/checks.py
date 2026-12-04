@@ -24,7 +24,7 @@ from datetime           import UTC, datetime, timedelta
 from functools          import cached_property
 from importlib.metadata import metadata
 from io                 import StringIO
-from itertools          import combinations
+from itertools          import chain, combinations
 from math               import dist
 from more_itertools     import duplicates_everseen, unique_everseen
 from os.path            import normpath
@@ -147,8 +147,9 @@ class AnchorCheck(Check):
 
 class CommandCheck(Check):
     """
-    Fails on a command in a task or a wrapper that departs from how the
-    repository runs its tools, meaning:
+    Fails on a command in a task, a wrapper, or the script of a workflow
+    or composite action step that departs from how the repository runs its
+    tools, meaning:
 
     - A `uv run` that opens its arguments on neither `--exact --locked`
       nor `--no-sync`, the form of a wrapper that syncs the environment
@@ -189,8 +190,13 @@ class CommandCheck(Check):
         Yields a finding at the line of each such command.
         """
         seconds = int(self.checkout.pyproject.hold.total_seconds())
+        steps   = (
+            (path, None, text)
+            for path, step in self.checkout.steps
+            for text in step.run.splitlines()
+        )
 
-        for path, line, text in self.checkout.lines():
+        for path, line, text in chain(self.checkout.lines(), steps):
             for pattern, message in self.commands.items():
                 if search(pattern, text):
                     yield Finding(line=line, message=message, path=path)

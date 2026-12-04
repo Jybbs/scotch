@@ -202,6 +202,30 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             CommandCheck,
+            [(
+                ".mise/tasks/site/install", "bun install --frozen-lockfile",
+                "bun add vitest"
+            )],
+            [(
+                ".mise/tasks/site/install", 2,
+                "`bun` carries no `--minimum-release-age=259200`"
+            )],
+            id = "add-without-the-window"
+        ),
+        param(
+            CommandCheck,
+            [(
+                ".github/workflows/site.yml", "run: mise run site:install",
+                "run: bun update --cwd docs"
+            )],
+            [(
+                ".github/workflows/site.yml", None,
+                "`bun` carries no `--minimum-release-age=259200`"
+            )],
+            id = "workflow-update-without-the-window"
+        ),
+        param(
+            CommandCheck,
             [(".mise/tasks/site/install", "bun install --frozen-lockfile", "bun init")],
             [],
             id = "another-command-opening-on-i"
