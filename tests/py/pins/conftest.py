@@ -5,6 +5,7 @@ it is defined.
 
 from collections.abc import Callable
 from common.sample   import Sample
+from functools       import partial
 from json            import dumps
 from pytest          import FixtureRequest, fixture
 from pytest_subprocess.fake_popen   import FakePopen
@@ -55,31 +56,52 @@ def locks(fp: FakeProcess, tree: Tree) -> Callable[..., None]:
 @fixture
 def outdated(fp: FakeProcess, tree: Tree) -> Callable[..., None]:
     """
-    Answers `mise outdated` through the function it returns with each tool a
-    case names beside the version requested and the latest, requested by the
-    checkout's own config unless `elsewhere` names the tool.
+    Answers the two `mise outdated` a lift of the tools runs through the
+    function it returns, the first holding each release for the window,
+    and the second holding none, with `unwindowed` where a case gives it,
+    each tool a case names beside the version requested and the latest,
+    each requested by the checkout's own config unless `elsewhere` names
+    the tool.
     """
-    def answer(elsewhere: tuple[str, ...] = (), **tools: tuple[str, str]):
+    def answer(
+        elsewhere  : tuple[str, ...] = (),
+        unwindowed : dict[str, tuple[str, str]] | None = None,
+        **tools    : tuple[str, str]
+    ):
         """
-        Registers the listing of `tools`.
+        Registers the listing of `tools`, then that of `unwindowed`.
         """
-        fp.register(
-            ["mise", "-C", tree.root, "outdated", "--bump", "--json", "--local"],
-            stdout = dumps(
-                {
-                    name: {
-                        "latest"    : latest,
-                        "requested" : requested,
-                        "source"    : {
-                            "path": "/elsewhere/mise.toml"
-                            if name in elsewhere
-                            else str(tree.root / ".mise" / "config.toml")
+        def window(process: FakePopen, *, held: bool):
+            """
+            Asserts that the call holds no release for the window exactly
+            where `held` is unset.
+            """
+            assert (
+                process.kwargs["env"].get("MISE_MINIMUM_RELEASE_AGE") == "0s"
+            ) is (not held)
+
+        for listed, held in (
+            (tools, True),
+            (tools if unwindowed is None else unwindowed, False)
+        ):
+            fp.register(
+                ["mise", "-C", tree.root, "outdated", "--bump", "--json", "--local"],
+                callback = partial(window, held=held),
+                stdout   = dumps(
+                    {
+                        name: {
+                            "latest"    : latest,
+                            "requested" : requested,
+                            "source"    : {
+                                "path": "/elsewhere/mise.toml"
+                                if name in elsewhere
+                                else str(tree.root / ".mise" / "config.toml")
+                            }
                         }
+                        for name, (requested, latest) in listed.items()
                     }
-                    for name, (requested, latest) in tools.items()
-                }
+                )
             )
-        )
 
     return answer
 
@@ -88,15 +110,23 @@ def outdated(fp: FakeProcess, tree: Tree) -> Callable[..., None]:
 def releases(fp: FakeProcess, tree: Tree) -> Callable[..., None]:
     """
     Answers `mise ls-remote` through the function it returns with the
-    releases of one tool.
+    releases of one tool, which mise lists under the window the call's
+    environment sets.
     """
-    def answer(tool: str, *listed: dict[str, object]):
+    def answer(tool: str, *listed: dict[str, object], young: bool = False):
         """
-        Registers the releases of `tool`.
+        Registers the releases of `tool`, asserting that the call holds no
+        release for the window exactly where `young` is set.
         """
+        def window(process: FakePopen):
+            assert (
+                process.kwargs["env"].get("MISE_MINIMUM_RELEASE_AGE") == "0s"
+            ) is young
+
         fp.register(
             ["mise", "-C", tree.root, "ls-remote", "--json", tool],
-            stdout = dumps(listed)
+            callback = window,
+            stdout   = dumps(listed)
         )
 
     return answer
