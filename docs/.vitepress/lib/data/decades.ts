@@ -54,8 +54,8 @@ const NAMED = [1900, 1950, 2000] as const
  */
 const NARROWEST = 8
 /**
- * The outline of the white pawn python-chess draws on its 45-unit square, which
- * marks the median decade.
+ * The outline of the white pawn in Colin M.L. Burnett's set, drawn on its
+ * 45-unit square, which marks the median decade.
  */
 export const pawn = /\sd="([^"]+)"/u.exec(DRAWINGS.P)![1]!
 
