@@ -677,6 +677,15 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             DeployCheck,
+            [(
+                ".github/workflows/deploy.yml", "      - rust/**\n",
+                "      - rust/**\n      - '!rust/src/boards.rs'\n"
+            )],
+            [],
+            id = "source-the-filter-negates"
+        ),
+        param(
+            DeployCheck,
             [(".github/workflows/deploy.yml", "      - .mise/bin/**\n", "")],
             [
                 (

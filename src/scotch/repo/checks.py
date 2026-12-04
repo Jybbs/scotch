@@ -270,7 +270,8 @@ class DeployCheck(Check):
 
     - Each task file a job other than the gate runs, and each task file
       in the chain of tasks its `depends` reaches
-    - Each file the `sources` of those tasks match
+    - Each file the `sources` of those tasks match, leaving out a file a
+      `!` pattern of the filter names, since the filter omits it on purpose
     - The provisioning action's manifest, the wrappers, and the mise config
       and lockfile, through which every job installs and runs its tools
     """
@@ -316,7 +317,9 @@ class DeployCheck(Check):
 
             push    = deploy.triggers.get("push", Trigger())
             omitted = tuple(
-                pattern.removeprefix("!") for pattern in push.paths if pattern[0] == "!"
+                pattern.removeprefix("!")
+                for pattern in push.paths
+                if pattern.startswith("!")
             )
 
             for path in sorted(built):
@@ -341,15 +344,13 @@ class DeployCheck(Check):
         """
         Reads whether the `sources` of `task` take in the tracked `path`,
         the last pattern matching it deciding as it does for mise, so a `!`
-        pattern leaves out a path an earlier one took in, and `!@gitignore`
-        names no path of its own.
+        pattern leaves out a path an earlier one took in.
         """
         base = task.dir.relative_to(self.checkout.root) if task.dir else Path()
         last = next(
             (
                 pattern
                 for pattern in reversed(task.sources)
-                if pattern != "!@gitignore"
                 if path.full_match(normpath(base / pattern.removeprefix("!")))
             ),
             "!"
