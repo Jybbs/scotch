@@ -11,7 +11,6 @@ jobs:
         uses: $/.github/actions/provision
         with:
           cache: 'true'
-          packages: 'true'
           tools: aqua:WebAssembly/binaryen bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
       - name: Build the site
         run: mise run --report-file "$RUNNER_TEMP/report.json" site:press
@@ -39,7 +38,6 @@ jobs:
       - name: Install the tools
         uses: $/.github/actions/provision
         with:
-          packages: 'true'
           tools: bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
       - name: Download the site
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -69,7 +67,6 @@ jobs:
         uses: $/.github/actions/provision
         with:
           cache: ${{ matrix.cache }}
-          packages: ${{ contains(matrix.tools, 'bun') }}
           tools: ${{ matrix.tools }}
       - name: Install the browser
         if: ${{ matrix.task == 'site:coverage' }}

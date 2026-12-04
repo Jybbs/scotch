@@ -1055,16 +1055,6 @@ class Step(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True
     One step of a job or of a composite action.
     """
 
-    condition: str = Field("", alias="if")
-    """
-    The expression the step's `if` runs it under.
-    """
-
-    id: str = ""
-    """
-    The name later steps read the step's outputs through.
-    """
-
     inputs: dict[str, str | int | bool] = Field({}, alias="with")
     """
     The inputs the step's `with` block passes the action it uses.
@@ -1109,15 +1099,6 @@ class Step(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True
         return tuple(
             words[0] for line in self.run.splitlines() if (words := line.split())
         )
-
-    @property
-    def packages(self) -> bool:
-        """
-        Reads whether the step turns the provisioning action's `packages`
-        input on, whether it passes `'true'` or an expression that resolves
-        at run time.
-        """
-        return self.enabled("packages")
 
     @property
     def pin(self) -> str:
@@ -1214,71 +1195,10 @@ class Action(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=Tr
     The name of each input the manifest declares.
     """
 
-    outputs: dict[str, dict[str, str]] = {}
-    """
-    The fields of each output the manifest declares, keyed by its name.
-    """
-
     steps: tuple[Step, ...] = Field(validation_alias=AliasPath("runs", "steps"))
     """
     The steps the action runs.
     """
-
-    @property
-    def hashed(self) -> tuple[str, ...]:
-        """
-        Lists each file the package cache's key hashes, read from the
-        `hashFiles` calls in the key the restoring step passes.
-        """
-        key = self.package.inputs.get("key", "") if self.package else ""
-
-        return tuple(
-            findall(r"'([^']+)'", " ".join(findall(r"hashFiles\(([^)]*)\)", str(key))))
-        )
-
-    @property
-    def package(self) -> Step | None:
-        """
-        Finds the step restoring the package cache, the
-        `actions/cache/restore` step the `packages` input gates.
-
-        Returns:
-            The step, or `None` where the action restores no package cache.
-        """
-        return next(
-            (
-                step
-                for step in self.steps
-                if step.action        == "actions/cache/restore"
-                and "inputs.packages" in step.condition
-            ),
-            None
-        )
-
-    @property
-    def package_keys(self) -> frozenset[str]:
-        """
-        Lists each key a step can save the package cache under to match the
-        one the restoring step restores under, meaning the key it passes and
-        a `steps.*.outputs` expression for each output of the action that
-        forwards the step's primary key, `*` standing for the id of the step
-        calling the action.
-        """
-        if (restore := self.package) is None:
-            return frozenset()
-
-        primary = f"${{{{ steps.{restore.id}.outputs.cache-primary-key }}}}"
-
-        return frozenset(
-            {
-                str(restore.inputs.get("key", "")),
-                *(
-                    f"${{{{ steps.*.outputs.{name} }}}}"
-                    for name, output in self.outputs.items()
-                    if output.get("value") == primary
-                )
-            }
-        )
 
     @property
     def provisions(self) -> bool:
@@ -1614,30 +1534,6 @@ class Workflow(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=
                 "path" : path,
                 "triggers": workflow[True]
             }
-        )
-
-    def saves(self, keys: Iterable[str], uses: str) -> bool:
-        """
-        Reads whether a step of the workflow runs `actions/cache/save` under
-        one of `keys`, a `steps.<id>.outputs` expression in the step's key
-        reading as `steps.*.outputs` where `<id>` names a step of the same
-        job calling `uses`.
-        """
-        keys = set(keys)
-
-        return any(
-            step.action == "actions/cache/save"
-            and sub(
-                r"steps\.([\w-]+)\.outputs",
-                lambda match: (
-                    "steps.*.outputs"
-                    if match[1] in {each.id for each in job.steps if each.uses == uses}
-                    else match[0]
-                ),
-                str(step.inputs.get("key", ""))
-            ) in keys
-            for job in self.jobs
-            for step in job.steps
         )
 
     def unfiltered(self, paths: Iterable[Path], root: Path) -> list[Path]:

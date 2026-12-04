@@ -2,8 +2,8 @@
 # MISE description = "Delete each cache a newer one replaced"
 """
 Deletes each Actions cache entry a newer entry replaced, which the `🧹
-Prune` job of `♟️ Warm` runs once every Kit job, the Cargo job, and the
-Packages job have succeeded.
+Prune` job of `♟️ Warm` runs once every Kit job and the Cargo job have
+succeeded.
 
 The job runs this script on the runner's own `python3`, so it imports the
 standard library alone, and calls the `gh` that `.mise/config.toml` pins.
@@ -15,9 +15,7 @@ from operator    import attrgetter
 from subprocess  import run
 from typing      import Self
 
-DATA = (
-    "batches-", "bun-", "deployed-", "downloads-", "site-", "store-", "total-", "uv-"
-)
+DATA = ("batches-", "deployed-", "downloads-", "site-", "store-", "total-", "uv-")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -47,7 +45,7 @@ class Entry:
     opens on the runner's platform and architecture, then `-mbx-`, the
     cache generation, the toolchain's hash, and the commit, which a dispatch
     save follows with its run, and for a download or batch cache opens on
-    `batches-`, `bun-`, `deployed-`, `downloads-`, `store-`, or `uv-`.
+    `batches-`, `deployed-`, `downloads-`, `store-`, or `uv-`.
     """
 
     ref: str
@@ -73,7 +71,7 @@ class Entry:
         - For an `mbx` cache, the runner's platform and architecture ahead
           of `-mbx-` in the key `jdx/mr-boxington-action` writes, whichever
           generation, toolchain, commit, or dispatch run an older key names
-        - For a bun, deploy, download, batch, site, store, total, or uv cache,
+        - For a deploy, download, batch, site, store, total, or uv cache,
           its first field, since each save holds all the work an earlier
           one held and every key after the first field names the inputs it
           was saved for

@@ -1,11 +1,8 @@
-description: Checks out the repository and installs the tools a job runs through the mise release `.mise/config.toml` sets as its floor, restoring the tool cache and, where `cache` is on, the compiler cache and, where `packages` is on, the site's package cache, and writing the first two back only where asked
+description: Checks out the repository and installs the tools a job runs through the mise release `.mise/config.toml` sets as its floor, restoring the tool cache and, where `cache` is on, the compiler cache, and writing both back only where asked
 inputs:
   cache:
     default: 'false'
     description: Whether to restore the compiler cache, which every job that sets this input shares
-  packages:
-    default: 'false'
-    description: Whether to restore the site's package cache, keyed on `docs/bun.lock`, which only ♟️ Warm writes
   ref:
     default: ''
     description: The commit the job checks out, an empty value checking out the one the event names
@@ -16,13 +13,6 @@ inputs:
     description: The tools to install, a space-separated subset of the ones `.mise/config.toml` pins
     required: true
 name: Provision
-outputs:
-  packages-hit:
-    description: Whether the package cache restored an entry under the exact key
-    value: ${{ steps.packages.outputs.cache-hit }}
-  packages-key:
-    description: The key the package cache restored under and ♟️ Warm saves under
-    value: ${{ steps.packages.outputs.cache-primary-key }}
 runs:
   steps:
     - name: Check out the repository
@@ -56,11 +46,4 @@ runs:
         github-cache-mode: objects
         save-on-workflow-dispatch: ${{ inputs.save }}
         working-directory: rust
-    - name: Restore the site's package cache
-      id: packages
-      if: ${{ inputs.packages == 'true' }}
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-      with:
-        key: bun-${{ hashFiles('docs/bun.lock') }}
-        path: .cache/bun
   using: composite
