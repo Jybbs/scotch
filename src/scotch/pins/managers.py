@@ -11,9 +11,10 @@ from datetime        import UTC, datetime, timedelta
 from json            import dumps, loads
 from pathlib         import Path
 from pydantic        import AwareDatetime, BaseModel, ConfigDict, Field, JsonValue, TypeAdapter
-from re              import escape, findall, search
+from re              import findall, finditer
 from shutil          import copy2, copytree
 from tempfile        import TemporaryDirectory
+from typing          import Any
 
 from scotch.pins.schemas import (
     ALLOW_YOUNG,
@@ -334,10 +335,11 @@ class BunPins(Pins):
 class CargoPins(Pins):
     """
     The crates the crate's `Cargo.toml` requires, whose newest releases
-    `cargo search` reports and whose publication the sparse index at
-    `index.crates.io` dates, leaving out `wasm-bindgen`, which lifts with
-    the command line `.mise/config.toml` pins, and whose cleared advisories
-    `cargo-deny` reports for each release inside the window.
+    `cargo update --dry-run` reports as available and whose publication the
+    sparse index at `index.crates.io` dates, leaving out `wasm-bindgen`,
+    which lifts with the command line `.mise/config.toml` pins, and whose
+    cleared advisories `cargo-deny` reports for each release inside the
+    window.
     """
 
     def audit(self, folder: Path) -> frozenset[Advisory]:
@@ -403,6 +405,29 @@ class CargoPins(Pins):
 
             return self.audit(crate.path.parent) - self.audit(copy)
 
+    def index(self, name: str) -> tuple[dict[str, Any], ...]:
+        """
+        Reads the entries the sparse index holds for the crate `name`,
+        each carrying a release's `vers`, whether it is `yanked`, and the
+        `pubtime` Cargo holds a release to the window by.
+        """
+        name   = name.lower()
+        folder = {1: "1", 2: "2", 3: f"3/{name[0]}"}.get(
+            len(name),
+            f"{name[:2]}/{name[2:4]}"
+        )
+        return tuple(
+            map(
+                loads,
+                self.tree.read(
+                    "curl",
+                    "--fail",
+                    "--silent",
+                    f"https://index.crates.io/{folder}/{name}"
+                ).stdout.splitlines()
+            )
+        )
+
     def lifts(self) -> Iterator[Lift]:
         """
         Yields a lift for each required crate whose newest release differs
@@ -413,17 +438,44 @@ class CargoPins(Pins):
         path  = self.tree.relative(crate.path)
         found = []
 
+        available = {
+            match["name"]: match["version"]
+            for match in finditer(
+                r"(?m)^\s*Unchanged (?P<name>\S+) v\S+ "
+                r"\(available: v(?P<version>[^,)]+)",
+                self.tree.tool(
+                    "cargo",
+                    "update",
+                    "--manifest-path",
+                    crate.path,
+                    "--workspace",
+                    "--dry-run",
+                    "--verbose"
+                ).stderr
+            )
+        }
+
         for name, requirement in sorted(crate.requirements.items()):
             if name == "wasm-bindgen":
                 continue
 
             current = requirement.lstrip("<>=^~")
-            newest  = search(
-                rf'(?m)^{escape(name)} = "(?P<version>[^"]+)"',
-                self.tree.tool("cargo", "search", name, "--limit", "1").stdout
+
+            if not (compatible := available.get(name)):
+                continue
+
+            entries = self.index(name)
+            newest  = max(
+                (
+                    entry["vers"]
+                    for entry in entries
+                    if not entry.get("yanked") and "-" not in entry["vers"]
+                ),
+                default = compatible,
+                key     = release
             )
 
-            if newest and newest["version"] != current:
+            if newest != current:
                 found.append(
                     Lift(
                         current = current,
@@ -432,13 +484,23 @@ class CargoPins(Pins):
                                 name     = name,
                                 path     = path,
                                 spelling = Spelling.ASSIGNMENT,
-                                version  = newest["version"]
+                                version  = newest
                             ),
                         ),
                         name     = name,
-                        newest   = newest["version"],
+                        newest   = newest,
                         path     = path,
-                        released = self.published(name, newest["version"])
+                        released = next(
+                            (
+                                TypeAdapter(AwareDatetime).validate_python(
+                                    entry["pubtime"]
+                                )
+                                for entry in entries
+                                if entry["vers"] == newest and entry.get("pubtime")
+                            ),
+                            None
+                        ),
+                        relocked = True
                     )
                 )
 
@@ -464,43 +526,12 @@ class CargoPins(Pins):
                 self.window
             )
 
-    def published(self, name: str, version: str) -> AwareDatetime | None:
-        """
-        Reads the instant the sparse index records `version` of the crate
-        `name` names as published, the `pubtime` Cargo holds a release to
-        the window by.
-
-        Returns:
-            The instant, or `None` where the index records none.
-        """
-        name   = name.lower()
-        folder = {1: "1", 2: "2", 3: f"3/{name[0]}"}.get(
-            len(name),
-            f"{name[:2]}/{name[2:4]}"
-        )
-        entries = map(
-            loads,
-            self.tree.read(
-                "curl",
-                "--fail",
-                "--silent",
-                f"https://index.crates.io/{folder}/{name}"
-            ).stdout.splitlines()
-        )
-        return next(
-            (
-                TypeAdapter(AwareDatetime).validate_python(entry["pubtime"])
-                for entry in entries
-                if entry["vers"] == version and entry.get("pubtime")
-            ),
-            None
-        )
-
 
 class MisePins(Pins):
     """
-    The tools `.mise/config.toml` pins, whose newest releases `mise
-    outdated` reports, `node` stopping inside the major of the newest
+    The tools `.mise/config.toml` pins, whose newest releases inside the
+    window `[settings].minimum_release_age` sets `mise outdated` reports
+    and `mise lock` writes, `node` stopping inside the major of the newest
     `@types/node`, and the floor its `min_version` sets, whose newest
     release is the newest `mise ls-remote` lists for mise itself, each dated
     through `mise ls-remote`.
@@ -509,42 +540,60 @@ class MisePins(Pins):
     def lifts(self) -> Iterator[Lift]:
         """
         Yields a lift for each tool `mise outdated` reports against the
-        config that has a release to move to, then one for the floor where
-        mise has a newer release.
+        config that has a release to move to, a lift for each tool whose
+        newer release the window alone holds back, which stays where it
+        stands, then one for the floor where mise has a newer release.
         """
-        config = self.tree.checkout.mise
-        path   = self.tree.relative(config.path)
-        report = TypeAdapter(dict[str, Outdated]).validate_json(
-            self.tree.mise("outdated", "--bump", "--json", "--local").stdout
+        config     = self.tree.checkout.mise
+        path       = self.tree.relative(config.path)
+        unwindowed = self.tree.model_copy(
+            update = {
+                "environment": self.tree.environment | {
+                    "MISE_MINIMUM_RELEASE_AGE": "0s"
+                }
+            }
         )
+        windowed = self.outdated(self.tree)
 
-        for name, tool in sorted(report.items()):
-            if (
-                tool.source.resolve() == config.path.resolve()
-                and (newest := self.newest(name, tool)).version != tool.requested
+        for name, young in sorted(self.outdated(unwindowed).items()):
+            if (tool := windowed.get(name)) and (
+                lifted := self.newest(self.releases(name, self.tree), name, tool)
+            ).version != tool.requested:
+                yield Lift(
+                    bump     = f"{name}@{lifted.version}",
+                    current  = tool.requested,
+                    edits    = self.restatements(name, lifted.version),
+                    name     = name,
+                    newest   = lifted.version,
+                    path     = path,
+                    released = lifted.created
+                ).holding(self.now, (), self.window)
+            elif (
+                (not tool or young.latest != tool.latest)
+                and (
+                    held := self.newest(
+                        self.releases(name, unwindowed),
+                        name,
+                        young
+                    )
+                ).created
+                and held.version               != young.requested
+                and held.created + self.window  > self.now
             ):
                 yield Lift(
-                    current = tool.requested,
-                    edits   = (
-                        Edit(
-                            name     = name,
-                            path     = path,
-                            spelling = Spelling.ASSIGNMENT,
-                            version  = newest.version
-                        ),
-                        *self.restatements(name, newest.version)
-                    ),
+                    current  = young.requested,
+                    held     = held.created + self.window,
                     name     = name,
-                    newest   = newest.version,
+                    newest   = held.version,
                     path     = path,
-                    released = newest.created
+                    released = held.created
                 )
 
         if config.floor:
             newest = max(
                 (
                     listed
-                    for listed in self.releases("github:jdx/mise")
+                    for listed in self.releases("github:jdx/mise", self.tree)
                     if not listed.prerelease
                 ),
                 key = lambda listed: release(listed.version)
@@ -567,7 +616,12 @@ class MisePins(Pins):
                     released = newest.created
                 )
 
-    def newest(self, name: str, tool: Outdated) -> Listing:
+    def newest(
+        self,
+        listed : tuple[Listing, ...],
+        name   : str,
+        tool   : Outdated
+    ) -> Listing:
         """
         Finds the release the tool `name` names lifts to, the `latest` `mise
         outdated` reports in `tool`, except that `node` passing the major
@@ -576,11 +630,11 @@ class MisePins(Pins):
         `scotch.repo.checks` holds the two to one major.
 
         Returns:
-            The release as `mise ls-remote` lists it, undated where mise
-            lists it undated or not at all, or the pinned version where no
-            release inside that major is newer.
+            The release as `listed`, the releases `mise ls-remote` lists for
+            the tool, has it, undated where mise lists it undated or not at
+            all, or the pinned version where no release inside that major is
+            newer.
         """
-        listed  = self.releases(name)
         version = tool.latest
         current = release(tool.requested)
         typed   = "@types/node" in self.tree.checkout.site.packages
@@ -603,12 +657,29 @@ class MisePins(Pins):
             Listing(version=version)
         )
 
-    def releases(self, tool: str) -> tuple[Listing, ...]:
+    def outdated(self, tree: Tree) -> dict[str, Outdated]:
         """
-        Lists each release `mise ls-remote` reads for `tool`.
+        Reads each tool `.mise/config.toml` pins that `mise outdated --bump`
+        reports in `tree`, whose environment sets the window it holds a
+        release for.
+        """
+        config = self.tree.checkout.mise.path.resolve()
+
+        return {
+            name: tool
+            for name, tool in TypeAdapter(dict[str, Outdated]).validate_json(
+                tree.mise("outdated", "--bump", "--json", "--local").stdout
+            ).items()
+            if tool.source.resolve() == config
+        }
+
+    def releases(self, tool: str, tree: Tree) -> tuple[Listing, ...]:
+        """
+        Lists each release `mise ls-remote` reads for `tool` in `tree`,
+        whose environment sets the window it holds a release for.
         """
         return TypeAdapter(tuple[Listing, ...]).validate_json(
-            self.tree.mise("ls-remote", "--json", tool).stdout
+            tree.mise("ls-remote", "--json", tool).stdout
         )
 
     def restatements(self, tool: str, version: str) -> tuple[Edit, ...]:

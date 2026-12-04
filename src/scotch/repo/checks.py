@@ -731,9 +731,10 @@ class ReleaseAgeCheck(Check):
     `[tool.uv].exclude-newer` records, which is `3 days`, or where an
     exemption from it has outlived its window.
 
-    Three days is long enough for a registry or the authors to withdraw a
-    compromised release before a lockfile resolves it. The window restates
-    itself in each task script's `exclude-newer`, in the `minimumReleaseAge`
+    Three days is long enough for a registry or the authors to withdraw
+    a compromised release before a lockfile resolves it. The window
+    restates itself in each task script's `exclude-newer`, in the
+    `minimum_release_age` of `.mise/config.toml`, in the `minimumReleaseAge`
     of the site's `bunfig.toml`, and in the `global-min-publish-age` Cargo
     reads when it starts in the root and in the crate's folder, where none
     of them lets Cargo `allow` a release younger than the window.
@@ -855,6 +856,23 @@ class ReleaseAgeCheck(Check):
                     f"`{seconds}` seconds"
                 ),
                 path = bunfig.path
+            )
+
+        if checkout.mise.age is None:
+            yield Finding(
+                message = (
+                    "`.mise/config.toml` sets no `minimum_release_age`, so mise "
+                    f"holds a release for a day where the window is `{window}d`"
+                ),
+                path = checkout.mise.path
+            )
+        elif checkout.mise.age != (age := f"{window}d"):
+            yield Finding(
+                message = (
+                    f"`minimum_release_age` is `{checkout.mise.age}` where the "
+                    f"window is `{age}`"
+                ),
+                path = checkout.mise.path
             )
 
         for directory in (checkout.root, checkout.crate.path.parent):

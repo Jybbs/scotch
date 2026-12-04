@@ -671,6 +671,16 @@ class MiseConfig(ConfigFile):
     that restate them.
     """
 
+    age: str | None = Field(
+        None,
+        validation_alias = AliasPath("settings", "minimum_release_age")
+    )
+    """
+    The age a release has to reach before mise resolves it, which
+    `[settings].minimum_release_age` spells, or `None` where it sets none and
+    mise holds a release for its default of a day.
+    """
+
     bindgen: str | None = Field(
         None,
         validation_alias = AliasPath("tools", "github:wasm-bindgen/wasm-bindgen")
