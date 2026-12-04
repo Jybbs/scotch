@@ -260,7 +260,9 @@ def test_the_tasks_join_each_file_mise_prints_onto_the_root(
     )
     assert tasks["rs:wasm"].dir == Path("rust")
     assert tasks["rs:wasm"].sources == (
-        "../.mise/tasks/py/test", "Cargo.toml", "src/**/*.rs"
+        "../.mise/tasks/py/test", "../.github/ISSUE_TEMPLATE/**",
+        "!../.github/ISSUE_TEMPLATE/**", "Cargo.toml",
+        "src/**/*.rs"
     )
     assert tasks["repo:inline"].file is None
     assert tasks["repo:inline"].source == Path(".mise") / "config.toml"

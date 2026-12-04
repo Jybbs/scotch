@@ -361,6 +361,8 @@ on:
     branches:
       - main
     paths:
+      - .github/CONTRIBUTING.md
+      - .github/README.md
       - .github/actions/provision/action.yml
       - .github/workflows/deploy.yml
       - .mise/bin/**
@@ -374,6 +376,7 @@ on:
       - .mise/tasks/py/coverage
       - .mise/tasks/rs/wasm
       - .mise/tasks/site/**
+      - LICENSE.md
       - docs/**
       - '!docs/assets/badges/**'
       - '!docs/assets/readme/**'
