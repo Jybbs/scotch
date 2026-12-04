@@ -5,6 +5,7 @@
 #MISE sources     = [
 #MISE   ".mise/bin/**",
 #MISE   ".mise/config.toml",
+#MISE   ".mise/tasks/py/coverage",
 #MISE   "pyproject.toml",
 #MISE   "rust/Cargo.lock",
 #MISE   "rust/Cargo.toml",
