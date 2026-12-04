@@ -16,6 +16,12 @@ function linksOf(colophon: chrome.Colophon): string[] {
     .flatMap(run => typeof run === 'string' || run.href === undefined ? [] : [run.href])
 }
 
+describe('noticeOf', () => {
+  it("reads the pieces' notice on the faces page at the manifest's host", () => {
+    expect(chrome.noticeOf(FACTS)).toBe('https://example.org/identity/faces#the-pieces-license')
+  })
+})
+
 describe('colophonOf', () => {
   const colophon = chrome.colophonOf('0123456', FACTS, [MENTOR])
 

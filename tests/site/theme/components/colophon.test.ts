@@ -33,6 +33,9 @@ describe('Colophon', () => {
     ])
     expect(wells[1]!.find('b').html()).toContain('Owner/<wbr>game')
     expect(wells[1]!.find('svg').attributes('aria-hidden')).toBe('true')
+    expect(wells.map(well => well.find('use').attributes('href'))).toEqual([
+      '#piece-wk', '#piece-wq', '#piece-wr', '#piece-wb', '#piece-wn', '#piece-wp'
+    ])
   })
 
   it('spells out the fact of the well a pointer rests on and lifts its piece', async () => {

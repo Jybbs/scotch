@@ -79,8 +79,8 @@ function useStanding(chart: NodeRef): Standing {
 /**
  * The pale ground a dark piece stands on, drawn beneath its outline.
  */
-const HALO = '[&_*]:fill-[color-mix(in_oklab,var(--sc-light)_85%,transparent)]! '
-           + '[&_*]:stroke-[color-mix(in_oklab,var(--sc-light)_85%,transparent)]! [&_*]:[stroke-width:3.4]!'
+const HALO = '[--rf:color-mix(in_oklab,var(--sc-light)_85%,transparent)] '
+           + '[--rs:color-mix(in_oklab,var(--sc-light)_85%,transparent)] [--rw:3.4]'
 
 /**
  * Sets a piece's drawing to fill the element holding it.

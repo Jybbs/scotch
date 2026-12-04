@@ -93,7 +93,7 @@ function arrow(game: Party, party: Party): VNode {
 /**
  * The board's squares, the two marks of the last move, the layer its pieces are
  * drawn in, and the two arrows naming each game's next move, drawn on
- * python-chess's 45-unit squares at the ply the board opens on, so the build
+ * Burnett's 45-unit squares at the ply the board opens on, so the build
  * renders the position and the board's motion takes the same nodes over.
  */
 function drawing(
