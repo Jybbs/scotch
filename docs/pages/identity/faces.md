@@ -16,7 +16,7 @@ Three faces set the site, one for headings, one for reading, and one for anythin
 
 ## The Board and Pieces
 
-Every drawing on the site sets the same board in Cashmere and Walnut and the same pieces, so a position reads alike on every page. The pieces are Colin M.L. Burnett's set from [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces), under its BSD license. The files are the copies python-chess 1.11.2 ships of the 2012 drawings, re-encoded, with the black knight's highlights recolored, and the set's notice follows the table.
+Every drawing on the site sets the same board in Cashmere and Walnut and the same pieces, so a position reads alike on every page. The pieces are Colin M.L. Burnett's set from [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces), under its BSD license. Each file's Commons page records the drawing as Colin M.L. Burnett's own work, dated 2006-12-27. The site serves them re-encoded, with the black knight's highlights recolored, written once into each page as a set every piece refers to, and the set's notice follows the table.
 
 <!-- pieces -->
 | **Part** | **Name** | **Source** | **Value** |

@@ -36,10 +36,12 @@ export type Run = string | { code?: boolean, href?: string, italic?: boolean, te
 
 /**
  * The default theme's configuration beside the colophon the site sets beneath
- * every page in place of the default theme's footer.
+ * every page in place of the default theme's footer and the address of the
+ * pieces' notice the set of drawings every page carries links to.
  */
 export interface SiteTheme extends DefaultTheme.Config {
-  colophon: Colophon
+  colophon : Colophon
+  notice   : string
 }
 
 /**
@@ -82,6 +84,13 @@ const PIECES = {
   notice  : '/identity/faces#the-pieces-license',
   short   : 'Colin M.L. Burnett, BSD',
   source  : 'https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces'
+}
+/**
+ * Reads the address of the pieces' notice on the faces page, on the host the
+ * manifest declares.
+ */
+export function noticeOf(facts: ProjectFacts): string {
+  return new URL(PIECES.notice, facts.homepage).href
 }
 /**
  * Joins items as an English list, with a comma before *and* once three or more

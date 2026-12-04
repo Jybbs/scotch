@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import pieces         from '../../../../docs/.vitepress/lib/rendered/pieces.json' with { type: 'json' }
-import { exampleOf }  from '../../../../docs/.vitepress/lib/methods/example.ts'
-import * as squares   from '../../../../docs/.vitepress/lib/methods/squares.ts'
-import type { Piece } from '../../../../docs/.vitepress/lib/site/pieces.ts'
+import pieces                   from '../../../../docs/.vitepress/lib/rendered/pieces.json' with { type: 'json' }
+import { exampleOf }            from '../../../../docs/.vitepress/lib/methods/example.ts'
+import * as squares             from '../../../../docs/.vitepress/lib/methods/squares.ts'
+import { type Piece, symbolId } from '../../../../docs/.vitepress/lib/site/pieces.ts'
 
 const methods = exampleOf()
 
@@ -32,18 +32,30 @@ describe('marksAt', () => {
 })
 
 describe('pieceMarkup', () => {
-  it.each(Object.keys(pieces) as Piece[])('draws the %s with no id of its own', piece => {
-    expect(squares.pieceMarkup(piece)).not.toMatch(/ id="/u)
+  it.each(Object.keys(pieces) as Piece[])('draws the %s from its symbol, holding no drawing of its own', piece => {
+    expect(squares.pieceMarkup(piece)).not.toMatch(/<(?:path|circle|g)\b/u)
   })
 
   it.each(['P', 'N', 'B', 'R', 'Q', 'K'] as Piece[])('draws the white %s once, with no ring', piece => {
-    expect(squares.pieceMarkup(piece)).not.toContain(squares.HALO)
+    const markup = squares.pieceMarkup(piece)
+    expect(markup).not.toContain(squares.HALO)
+    expect(markup.match(/<use /gu)).toHaveLength(1)
   })
 
-  it.each(['p', 'n', 'b', 'r', 'q', 'k'] as Piece[])('draws the black %s over a ringed copy', piece => {
-    const markup = squares.pieceMarkup(piece)
-    const inner  = pieces[piece].replace(/ id="[^"]*"/u, '')
-    expect(markup).toContain(`<g class="${squares.HALO}">${inner}</g>${inner}</svg>`)
+  it.each(['p', 'n', 'b', 'r', 'q', 'k'] as Piece[])('draws the black %s over a ringed reference', piece => {
+    const href = `href="#${symbolId(piece)}"`
+    const size = 'width="45" height="45"'
+    expect(squares.pieceMarkup(piece)).toContain(`<use class="${squares.HALO}" ${size} ${href}/><use ${size} ${href}/></svg>`)
+  })
+})
+
+describe('HALO', () => {
+  it.each(['--rf', '--rs', '--rw'])('paints the reference it rings through %s', property => {
+    expect(squares.HALO).toContain(`[${property}:`)
+  })
+
+  it('hides the ring under a ghost', () => {
+    expect(squares.HALO).toContain('in-data-ghost:hidden')
   })
 })
 

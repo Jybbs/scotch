@@ -35,6 +35,7 @@ export default defineConfig<chrome.SiteTheme>({
   themeConfig: {
     colophon  : chrome.colophonOf(commit, facts, providers),
     nav       : buildNav(),
+    notice    : chrome.noticeOf(facts),
     notFound  : chrome.NOT_FOUND,
     outline   : { label: 'On This Page', level: [2, 3] },
     search    : { provider: 'local' },

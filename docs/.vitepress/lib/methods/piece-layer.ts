@@ -7,8 +7,8 @@ import * as squares from './squares.ts'
  * it, and a ghost's drawing hollow in the dark shade.
  */
 export const PIECE = 'absolute top-0 left-0 size-[12.5%] opacity-0 will-change-[transform,opacity] '
-                   + '[&_svg]:block [&_svg]:size-full data-ghost:[&_svg_*]:fill-transparent! '
-                   + 'data-ghost:[&_svg_*]:stroke-dark!'
+                   + '[&_svg]:block [&_svg]:size-full data-ghost:[--rf:transparent] '
+                   + 'data-ghost:[--rs:var(--color-dark)]'
 
 /**
  * The pieces of a board's layer, each node kept by the name it holds, so a
