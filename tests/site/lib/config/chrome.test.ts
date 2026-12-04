@@ -56,7 +56,7 @@ describe('colophonOf, its links and its edges', () => {
     'https://www.pgnmentor.com/',
     'https://docs.rs/shakmaty',
     'https://openfontlicense.org',
-    'https://commons.wikimedia.org/wiki/File:Chess_klt45.svg'
+    '/identity/faces#the-pieces-license'
   ])('links %s', address => {
     expect(linksOf(colophon)).toContain(address)
   })
