@@ -1,4 +1,12 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE description = "Build the index under .cache/data/index from the files data:fetch downloaded"
+#MISE outputs     = ["{{ get_env(name='SCOTCH_DATA', default='.cache/data') }}/index"]
+#MISE sources     = [
+#MISE   "{{ get_env(name='SCOTCH_DATA', default='.cache/data') }}/downloads/**",
+#MISE   "pyproject.toml",
+#MISE   "src/scotch/sources/sources.toml",
+#MISE   "{{ exec(command=\"grep -v '^!' src/scotch/index/code.txt | paste -sd, - | sed 's/.*/{&}/'\") }}",
+#MISE   "!{{ exec(command=\"sed -n 's/^!//p' src/scotch/index/code.txt\") }}"
+#MISE ]
 
 scotch index games

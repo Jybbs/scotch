@@ -13,6 +13,7 @@ from re               import DOTALL, escape, sub
 from syrupy.assertion import SnapshotAssertion
 
 from scotch.cli.index       import Indexed, Tally, code
+from scotch.cli.settings    import root
 from scotch.cli.style       import plain
 from scotch.index.tables    import PositionIndex
 from scotch.sources.schemas import Manifest, Source, Sources
@@ -389,6 +390,9 @@ def test_the_code_digest_changes_with_the_code_a_batch_runs(
         (tmp_path / folder).mkdir(parents=True)
 
     (tmp_path / "rust" / "src" / "lib.rs").write_text("one")
+    (tmp_path / "src/scotch/index/code.txt").write_text(
+        (root() / "src/scotch/index/code.txt").read_text()
+    )
     monkeypatch.setattr("scotch.cli.index.root", lambda: tmp_path)
 
     before = code()
@@ -433,3 +437,14 @@ def test_the_code_digest_changes_with_the_code_a_batch_runs(
         (tmp_path / path).unlink()
 
         assert code() == before
+
+
+def test_every_reader_of_a_batchs_code_reads_the_one_list():
+    """
+    Asserts that the `data:index` task's `sources` and the `♟️ Deploy` key
+    each read `code.txt`, the list `code()` digests.
+    """
+    base = root()
+
+    for file in (".mise/tasks/data/index", ".github/workflows/deploy.yml"):
+        assert "src/scotch/index/code.txt" in (base / file).read_text()
