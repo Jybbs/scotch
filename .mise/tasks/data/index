@@ -5,8 +5,8 @@
 #MISE   "{{ get_env(name='SCOTCH_DATA', default='.cache/data') }}/downloads/**",
 #MISE   "pyproject.toml",
 #MISE   "src/scotch/sources/sources.toml",
-#MISE   "{{ exec(command=\"grep -v '^!' src/scotch/index/code.txt | paste -sd, - | sed 's/.*/{&}/'\") }}",
-#MISE   "!{{ exec(command=\"sed -n 's/^!//p' src/scotch/index/code.txt\") }}"
+#MISE   "src/scotch/index/code.txt",
+#MISE   "{{ exec(command=\"ls -d $(grep -v '^!' src/scotch/index/code.txt) | awk 'NR==FNR{if(/^!/)x[substr($0,2)];next}!($0 in x)' src/scotch/index/code.txt - | paste -sd, - | sed 's/.*/{&}/'\") }}"
 #MISE ]
 
 scotch index games
