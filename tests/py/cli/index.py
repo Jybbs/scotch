@@ -373,6 +373,17 @@ def test_an_index_build_with_nothing_fetched_exits_naming_the_folder(data: Path)
     )
 
 
+def test_every_reader_of_a_batchs_code_reads_the_one_list():
+    """
+    Asserts that the `data:index` task's `sources` and the `♟️ Deploy` key
+    each read `code.txt`, the list `code()` digests.
+    """
+    base = root()
+
+    for file in (".mise/tasks/data/index", ".github/workflows/deploy.yml"):
+        assert "src/scotch/index/code.txt" in (base / file).read_text()
+
+
 def test_the_code_digest_changes_with_the_code_a_batch_runs(
     monkeypatch : MonkeyPatch,
     tmp_path    : Path
@@ -437,14 +448,3 @@ def test_the_code_digest_changes_with_the_code_a_batch_runs(
         (tmp_path / path).unlink()
 
         assert code() == before
-
-
-def test_every_reader_of_a_batchs_code_reads_the_one_list():
-    """
-    Asserts that the `data:index` task's `sources` and the `♟️ Deploy` key
-    each read `code.txt`, the list `code()` digests.
-    """
-    base = root()
-
-    for file in (".mise/tasks/data/index", ".github/workflows/deploy.yml"):
-        assert "src/scotch/index/code.txt" in (base / file).read_text()

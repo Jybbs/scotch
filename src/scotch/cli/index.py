@@ -265,12 +265,12 @@ def code() -> str:
     `scotch.index` lists as globs from the project's root, less the paths
     it marks with a leading `!`, so a batch kept under one digest is never
     read as another's and a built extension, which two builds of one source
-    do not share bytes in, never enters it. The `data:index` task and the
-    `♟️ Deploy` key read the same list.
+    do not share bytes in, never enters it. The `♟️ Deploy` key and the
+    `data:index` task read the same list.
     """
-    base   = root()
-    lines  = (base / "src/scotch/index/code.txt").read_text().split()
-    paths  = {
+    base  = root()
+    lines = (base / "src/scotch/index/code.txt").read_text().split()
+    paths = {
         path
         for line in lines
         if not line.startswith("!")
@@ -279,7 +279,7 @@ def code() -> str:
     digest = sha256()
 
     for path in sorted(paths):
-        digest.update(path.relative_to(base).as_posix().encode())
+        digest.update(bytes(path.relative_to(base)))
         digest.update(path.read_bytes())
 
     return digest.hexdigest()
