@@ -5,8 +5,10 @@ module of every command the help lists and names no other command, and the
 tables a command's messages and the steps of several commands take.
 """
 
-from inspect import getmodule
-from pytest  import mark, param
+from importlib.resources import files
+from inspect             import getmodule
+from pytest              import mark, param
+from tomllib             import loads
 
 from scotch.cli           import app
 from scotch.docs.commands import commands
@@ -105,9 +107,14 @@ def test_each_refusal_of_a_submitted_game_names_its_check_and_its_phrase():
     names the check it fails and the phrase the Guide's sentence reads it
     as.
     """
-    printed = list(Stops.read().printed("match game", naming="<pgn>"))
+    printed  = list(Stops.read().printed("match game", naming="<pgn>"))
+    declared = loads((files("scotch.docs") / "stops.toml").read_text(encoding="utf-8"))["stops"]
 
-    assert len(printed) == 5
+    assert len(printed) == sum(
+        "match game" in stop["commands"] and "<pgn>" in stop["message"]
+        for stop in declared
+    )
+    assert printed
     assert all(stop.check and stop.phrase for stop in printed)
 
 

@@ -32,11 +32,8 @@ from scotch.identity.schemas import Identity
 from scotch.index.tables     import PositionIndex
 from scotch.sources.schemas  import Download, Manifest, Sources
 
-RUNS = (
-    "fetch-games", "index-games", "match-game", "match-games",
-    "show-game", "show-position", "show-store"
-)
-STUDIED = ("plies", *RUNS[2:])
+RUNS    = tuple(f"{verb}-{noun}" for verb, noun in commands(app) if verb != "cite")
+STUDIED = ("plies", *(run for run in RUNS if run.split("-")[0] in {"match", "show"}))
 
 
 def marked(*names: str) -> str:
@@ -293,7 +290,7 @@ def test_an_index_adds_the_files_written_from_it(
         )[0].splitlines()[1:]
     ] == [str(number) for number in range(1, len(Outputs.glosses) + 1)]
 
-    for run in RUNS[2:]:
+    for run in STUDIED[1:]:
         with subtests.test(studied=run):
             assert text["reference/commands.md"].split(f"<!-- run-{run} -->")[1].split(
                 f"<!-- /run-{run} -->"
