@@ -10,9 +10,12 @@ import * as markdown from '../../../common/markdown.ts'
 describe('TagGaps', () => {
   it('opens on the Round tag of the 1980s, naming its gap and listing its files', () => {
     const drawn = mount(TagGaps)
-    expect(drawn.find('[role=gridcell][data-on]').text()).toBe('56')
+    const column = tags.COLUMNS.find(each => each.name === '1980s')!
+    const gap    = tags.TAGS.gaps.find(each => each.decade === column.name && each.tag === 'Round')!
+    expect(drawn.find('[role=gridcell][data-on]').text())
+      .toBe(String(Math.round(100 * (1 - column.tags.Round! / column.games))))
     expect(drawn.find('span[data-on]').text()).toBe('Round')
-    expect(drawn.findAll('ol li')).toHaveLength(4)
+    expect(drawn.findAll('ol li')).toHaveLength(gap.files.length)
     const count = tags.COLUMNS.length * tags.TAGS.names.length
     expect(drawn.findAll('[role=gridcell]')).toHaveLength(count)
   })

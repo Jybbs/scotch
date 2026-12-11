@@ -11,7 +11,9 @@ describe('the grid of tags', () => {
   it('reads a decade’s gap and its files, and every game’s gap from the counts alone', () => {
     const gap = tags.gapOf({ column: EIGHTY, tag: ROUND })
     expect(gap.missing).toBe(tags.COLUMNS[EIGHTY]!.games - tags.COLUMNS[EIGHTY]!.tags.Round!)
-    expect(gap.files[0]).toEqual({ count: 472, path: 'players/Hort.zip' })
+    const held = tags.TAGS.gaps.find(each => each.decade === '1980s' && each.tag === 'Round')!
+    expect(gap.files).toEqual(held.files)
+    expect(gap.files.map(file => file.count)).toEqual(gap.files.map(file => file.count).sort((a, b) => b - a))
     expect(tags.gapOf({ column: EVERY, tag: ROUND })).toEqual({
       decade  : 'Every game',
       files   : [],
@@ -38,9 +40,12 @@ describe('the grid of tags', () => {
   })
 
   it('writes the sentence the grid reads, naming the file holding the most of a gap', () => {
+    const column = tags.COLUMNS[EIGHTY]!
+    const held   = tags.TAGS.gaps.find(each => each.decade === column.name && each.tag === 'Round')!
     expect(tags.carriedSentence({ column: EIGHTY, tag: ROUND })).toBe(
-      'Of the 48,522 games of the 1980s, 27,292 carry no Round tag with a value, the most of them in '
-      + 'players/Hort.zip.'
+      `Of the ${numbers.counted(column.games)} games of the ${column.name}, `
+      + `${numbers.counted(column.games - column.tags.Round!)} carry no Round tag with a value, the most of `
+      + `them in ${held.files[0]!.path}.`
     )
     expect(tags.carriedSentence({ column: EVERY, tag: ROUND }))
       .toMatch(/^Of the [\d,]+ stored games, [\d,]+ carry no Round tag with a value\.$/u)

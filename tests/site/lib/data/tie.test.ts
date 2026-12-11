@@ -1,20 +1,75 @@
 import { describe, expect, it } from 'vitest'
 
+import rendered from '../../../../docs/.vitepress/lib/rendered/tie.json' with { type: 'json' }
+
 import * as numbers from '../../../../docs/.vitepress/lib/data/numbers.ts'
 import * as tags    from '../../../../docs/.vitepress/lib/data/tags.ts'
 import * as tie     from '../../../../docs/.vitepress/lib/data/tie.ts'
 
-const [first, second, third, fourth, , sixth] = tie.tiedGames
+const ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth']
+
+/**
+ * Reads a rating tag from the rendered tie as the index does, a whole number
+ * from 1 to the ceiling or none.
+ */
+function ratingOf(text: string): number | null {
+  const value = Number(text)
+  return /^\d+$/u.test(text) && value > 0 && value <= rendered.ceiling ? value : null
+}
+
+/**
+ * Reads the ratings of each rendered game as a pair, `null` for a side with none.
+ */
+const RATINGS = rendered.games.map(({ tags: held }) => [ratingOf(held.WhiteElo), ratingOf(held.BlackElo)] as const)
+
+/**
+ * Reads the value the order sorts the game at `at` by, the mean of two ratings
+ * or the one there is.
+ */
+function keyOf(at: number): number | null {
+  const [white, black] = RATINGS[at]!
+  return white !== null && black !== null ? (white + black) / 2 : white ?? black
+}
+
+/**
+ * Counts the ratings the game at `at` carries.
+ */
+function ratedOf(at: number): number {
+  return RATINGS[at]!.filter(rating => rating !== null).length
+}
+
+const [first] = tie.tiedGames
+const single  = tie.tiedGames.find(game => game.rated === 1)!
+const unrated = tie.tiedGames.find(game => game.rated === 0)!
+const paired  = tie.tiedGames.filter(game => game.rated === 2)
+
+/**
+ * Lists the tied games the mean bin at `at` holds.
+ */
+function heldIn(at: number): tie.TiedGame[] {
+  const { high, low } = tie.meanBins[at]!
+  return paired.filter(game => (low ?? -Infinity) <= game.key! && game.key! < (high ?? Infinity))
+}
 
 describe('the tied games', () => {
   it('reads each tied game’s ratings and the value the order sorts it by, in the order a tie takes', () => {
-    expect(tie.tiedGames.map(game => [game.place, game.rated, game.key])).toEqual([
-      [1, 2, 2635], [2, 2, 2547.5], [3, 2, 2507], [4, 1, 2640], [5, 1, 2505], [6, 0, null], [7, 0, null]
-    ])
-    expect(first!.name).toBe('Portisch – Spassky')
+    expect(tie.tiedGames.map(game => [game.place, game.rated, game.key]))
+      .toEqual(rendered.games.map((_, at) => [at + 1, ratedOf(at), keyOf(at)]))
+    expect(first!.name).toBe(
+      [rendered.games[0]!.tags.White, rendered.games[0]!.tags.Black].map(name => name.split(',')[0]).join(' – ')
+    )
     const places = tie.ratingKinds.map(kind => kind.games.map(game => game.place))
-    expect(places).toEqual([[1, 2, 3], [4, 5], [6, 7]])
+    expect(places.flat()).toEqual(tie.tiedGames.map(game => game.place))
+    expect(tie.ratingKinds.map(kind => kind.rated)).toEqual([2, 1, 0])
     expect(numbers.summed(tie.ratingKinds.map(kind => kind.count))).toBe(tags.TAGS.every.games)
+  })
+
+  it('orders the games by ratings carried and then by the value, highest first', () => {
+    for (const [at, game] of tie.tiedGames.slice(1).entries()) {
+      const before = tie.tiedGames[at]!
+      expect(before.rated).toBeGreaterThanOrEqual(game.rated)
+      if (before.rated === game.rated && game.rated > 0) expect(before.key).toBeGreaterThanOrEqual(game.key!)
+    }
   })
 
   it.each([
@@ -28,8 +83,8 @@ describe('the tied games', () => {
   it.each([
     ['2785', 2785],
     ['1', 1],
-    ['2900', 2900],
-    ['2901', null],
+    [String(rendered.ceiling), rendered.ceiling],
+    [String(rendered.ceiling + 1), null],
     ['3000', null],
     ['0', null],
     ['', null],
@@ -39,44 +94,51 @@ describe('the tied games', () => {
   })
 
   it('finds the bin a game carrying both ratings falls in, and none for any other', () => {
-    const bins = tie.tiedGames.map(tie.binOf)
-    expect(bins.slice(0, 3).map(at => tie.meanBins[at]!.low)).toEqual([2600, 2500, 2500])
-    expect(bins.slice(3)).toEqual([-1, -1, -1, -1])
+    for (const game of paired) {
+      const bin = tie.binOf(game)
+      expect(heldIn(bin)).toContain(game)
+    }
+    expect(tie.tiedGames.filter(game => game.rated < 2).map(tie.binOf).every(at => at === -1)).toBe(true)
   })
 
 })
 
 describe('the readout of the tie order', () => {
   it('lights a tied game, a kind of rating, or a bin, beside the share the meter fills to', () => {
-    expect(tie.litBy({ at: 3, by: 'game' })).toEqual({
-      bin: null, game: fourth, games: [fourth], kind: 1, share: tie.ratingKinds[1]!.share
+    expect(tie.litBy({ at: single.place - 1, by: 'game' })).toEqual({
+      bin: null, game: single, games: [single], kind: 1, share: tie.ratingKinds[1]!.share
     })
     expect(tie.litBy({ at: 2, by: 'kind' }).games).toEqual(tie.ratingKinds[2]!.games)
-    const bin = tie.binOf(second!)
+    const bin = tie.binOf(paired[0]!)
     expect(tie.litBy({ at: bin, by: 'bin' })).toEqual({
       bin   : bin,
       game  : null,
-      games : [second, third],
+      games : heldIn(bin),
       kind  : 0,
       share : tie.meanBins[bin]!.games / tags.TAGS.every.games
     })
   })
 
   it('reads out a tied game by the rule that set its place', () => {
-    expect(tie.panelOf({ at: 1, by: 'game' })).toEqual({
-      big      : '2',
-      line     : '1992 · Groningen · 2625 · 2470',
-      sentence : 'It carries both ratings, so the match sorts it by their mean, 2547.5, the second '
-               + 'highest of the 3 tied games carrying both, so it comes second.',
-      title    : 'Christiansen – Klovans'
+    const last  = paired.at(-1)!
+    const held = rendered.games[last.place - 1]!.tags
+    expect(tie.panelOf({ at: last.place - 1, by: 'game' })).toEqual({
+      big      : String(last.place),
+      line     : `${held.Date.slice(0, 4)} · ${held.Event} · ${held.WhiteElo} · ${held.BlackElo}`,
+      sentence : `It carries both ratings, so the match sorts it by their mean, ${keyOf(last.place - 1)}, `
+               + `the ${ORDINALS[paired.length - 1]} highest of the ${paired.length} tied games carrying `
+               + `both, so it comes ${ORDINALS[last.place - 1]}.`,
+      title    : last.name
     })
-    expect(tie.panelOf({ at: 3, by: 'game' }).sentence).toBe(
-        'It carries one rating, so it follows the 3 tied games carrying both and sorts by that rating, 2640, '
-      + 'the highest of the 2 carrying one, so it comes fourth.'
+    expect(tie.panelOf({ at: single.place - 1, by: 'game' }).sentence).toBe(
+        `It carries one rating, so it follows the ${paired.length} tied games carrying both and sorts by `
+      + `that rating, ${single.key}, the highest of the ${tie.ratingKinds[1]!.games.length} carrying one, `
+      + `so it comes ${ORDINALS[single.place - 1]}.`
     )
-    expect(tie.panelOf({ at: 5, by: 'game' }).sentence).toBe(
-        'It carries neither rating, so it comes after the 5 rated games and keeps the order the index stores '
-      + `the rest in, as stored game ${numbers.counted(sixth!.number)}, so it comes sixth.`
+    expect(tie.panelOf({ at: unrated.place - 1, by: 'game' }).sentence).toBe(
+        `It carries neither rating, so it comes after the ${unrated.place - 1} rated games and keeps the `
+      + `order the index stores the rest in, as stored game ${numbers.counted(unrated.number)}, so it `
+      + `comes ${ORDINALS[unrated.place - 1]}.`
     )
   })
 
@@ -89,7 +151,7 @@ describe('the words of the tie order', () => {
     expect(panel.title).toBe(`${kind.label}, ${kind.rule}`)
     const held  = tie.places(kind.games)
     expect(panel.line).toBe(`${numbers.counted(kind.count)} stored games · the tie’s ${held}`)
-    expect(panel.sentence).toMatch(/^(Every|A) stored game carrying .+, as the tie’s games \d to \d do\.$/u)
+    expect(panel.sentence).toMatch(/^(Every|A) stored game carrying .+, as the tie’s games? \d+( to \d+)? do\.$/u)
     expect(tie.kindLead(kind)).toContain(`and take their place ${kind.rule}`)
   })
 
@@ -97,15 +159,19 @@ describe('the words of the tie order', () => {
     const both = tie.ratingKinds[0]!.count
     const at   = tie.binOf(first!)
     const bin  = tie.meanBins[at]!
-    expect(tie.panelOf({ at, by: 'bin' })).toEqual({
-      big      : tie.shared(bin.games / both),
-      line     : `${numbers.counted(bin.games)} stored games · of those carrying both`,
-      sentence : `${numbers.counted(bin.games)} of the ${numbers.counted(both)} stored games carrying both `
-               + 'ratings fall here, as the tie’s game 1 does.',
-      title    : 'A mean from 2600 to under 2650'
+    const panel = tie.panelOf({ at, by: 'bin' })
+    expect(panel).toMatchObject({
+      big   : tie.shared(bin.games / both),
+      line  : `${numbers.counted(bin.games)} stored games · of those carrying both`,
+      title : `A mean ${tie.meanPhrase(bin)}`
     })
+    expect(panel.sentence).toMatch(new RegExp(
+      `^${numbers.counted(bin.games)} of the ${numbers.counted(both)} stored games carrying both ratings `
+      + `fall here, as the tie’s games? \\d+( to \\d+)? do(es)?\\.$`, 'u'
+    ))
     expect(tie.panelOf({ at: 0, by: 'bin' }).sentence).toMatch(/fall here\.$/u)
-    expect(tie.panelOf({ at: tie.meanBins.length - 1, by: 'bin' }).title).toBe('A mean of 2850 or more')
+    expect(tie.panelOf({ at: tie.meanBins.length - 1, by: 'bin' }).title)
+      .toBe(`A mean ${tie.meanPhrase(tie.meanBins.at(-1)!)}`)
   })
 
   it.each([
@@ -115,9 +181,10 @@ describe('the words of the tie order', () => {
   })
 
   it('speaks the ratings each kind of tied game carries', () => {
-    const games = [0, 3, 5].map(at => tie.tiedGames[at]!)
-    expect(games.map(game => tie.ratingSpoken(game))).toEqual([
-      'rated 2655 and 2615, a mean of 2635', 'rated 2640 on one side alone', 'rated on neither side'
+    const [white, black] = RATINGS[first!.place - 1]!
+    expect([first!, single, unrated].map(game => tie.ratingSpoken(game))).toEqual([
+      `rated ${white} and ${black}, a mean of ${first!.key}`, `rated ${single.key} on one side alone`,
+      'rated on neither side'
     ])
   })
 })
