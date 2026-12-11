@@ -1,8 +1,8 @@
 """
-Pins which changes make a second `mise run rs:coverage` run the task
-again, meaning an edit under `rust/src/` or `tests/py/`, other arguments, or
-a deleted `rust/target/lcov.info`, and that a second run on an unchanged
-tree runs nothing.
+Pins which changes make a second `mise run rs:coverage` run the task again,
+meaning an edit under `rust/src/` or `tests/py/`, other arguments, or a
+deleted `rust/target/lcov.info`, and that a second run on an unchanged tree
+runs nothing.
 
 Each case runs the task through `mise run` from a scratch git checkout
 holding a copy of it, with stand-ins for `cargo`, `pytest`, `rustc`, `uv`,
@@ -37,7 +37,8 @@ def edit(path: str) -> Callable[[Path], object]:
         ),
         param(
             lambda checkout: (checkout / "rust" / "target" / "lcov.info").unlink(),
-            [], True,
+            [],
+            True,
             id = "report-deleted"
         )
     ]
@@ -54,8 +55,8 @@ def test_mise_runs_the_coverage_again_only_where_a_source_or_output_moved(
 ):
     """
     Asserts that a second `mise run rs:coverage` runs `pytest` again only
-    where a file under `rust/src/` or `tests/py/` changed, it received other
-    arguments, or `rust/target/lcov.info` is gone since the first, and
+    where a file under `rust/src/` or `tests/py/` changed, it received
+    other arguments, or `rust/target/lcov.info` is gone since the first, and
     otherwise exits without running it.
     """
     (checkout := tmp_path / "checkout").mkdir()
@@ -67,11 +68,9 @@ def test_mise_runs_the_coverage_again_only_where_a_source_or_output_moved(
     )
     (checkout / ".gitignore").write_text("*.so\n/rust/target\n")
     for source in (
-        "rust/src/lib.rs",
-        "src/scotch/games/readers.x.so",
-        "tests/py/test_x.py"
+        "rust/src/lib.rs", "src/scotch/games/readers.x.so", "tests/py/test_x.py"
     ):
-        (checkout / source).parent.mkdir(parents=True, exist_ok=True)
+        (checkout / source).parent.mkdir(exist_ok=True, parents=True)
         (checkout / source).touch()
     (checkout / "rust" / "target").mkdir()
     run(["git", "init", "-q"], check=True, cwd=checkout)
@@ -86,7 +85,7 @@ def test_mise_runs_the_coverage_again_only_where_a_source_or_output_moved(
     stand_in("rustc", f'echo "{tmp_path / "lib"}"')
     stand_in("uv")
     pytest = stand_in("pytest", f'touch "{tmp_path / "ran"}"')
-    ran = tmp_path / "ran"
+    ran    = tmp_path / "ran"
 
     first = pytest.start(["mise", "run", "rs:coverage"], checkout)
     assert first.returncode == 0, first.stderr
