@@ -264,35 +264,45 @@ class ContributingCheck(Check):
 
 class DeployCheck(Check):
     """
-    Fails where the `push` filter of `deploy.yml` leaves a tracked file its
-    jobs build from firing none of them, or holds a glob matching no tracked
-    file, a negated one included, those files being:
+    Fails where the filter of a workflow's path-filtered event, the `push`
+    event of `deploy.yml` and the `pull_request` event of `site.yml`, leaves
+    a tracked file its jobs build from firing none of them, or holds a glob
+    matching no tracked file, a negated one included, those files being:
 
     - Each task file a job other than the gate runs, and each task file
-      in the chain of tasks its `depends` reaches
+      in the chain of tasks its `depends` reaches, leaving out `repo:audit`,
+      which reads the whole repository
     - Each file the `sources` of those tasks match, leaving out a file a
       `!` pattern of the filter names, since the filter omits it on purpose
     - The provisioning action's manifest, the wrappers, and the mise config
       and lockfile, through which every job installs and runs its tools
     """
 
+    events: ClassVar[dict[str, str]] = {
+        "deploy.yml" : "push",
+        "site.yml"   : "pull_request"
+    }
+    audits: ClassVar[str] = "repo:audit"
+
     def scan(self) -> Iterator[Finding]:
         """
-        Yields a finding at `deploy.yml` for each such file and each such
-        glob, leaving out a file a `!` pattern of the `push` filter names,
+        Yields a finding at the workflow for each such file and each such
+        glob, leaving out a file a `!` pattern of the event's filter names,
         since the filter omits it on purpose.
         """
         root    = self.checkout.root
         tracked = set(self.checkout.tracked)
         named   = {task.name: task for task in self.checkout.tasks}
 
-        for deploy in (
-            workflow
+        for filtered, event in (
+            (workflow, self.events[workflow.path.name])
             for workflow in self.checkout.workflows
-            if workflow.path.name == "deploy.yml"
+            if workflow.path.name in self.events
         ):
-            steps   = [step for job in deploy.rows for step in job.instances]
-            reached = {name for step in steps for name in step.tasks}
+            steps   = [step for job in filtered.rows for step in job.instances]
+            reached = {
+                name for step in steps for name in step.tasks if name != self.audits
+            }
 
             while grown := {
                 dependency
@@ -315,29 +325,31 @@ class DeployCheck(Check):
                 *(wrapper.relative_to(root) for wrapper in self.checkout.wrappers)
             } & tracked
 
-            push    = deploy.triggers.get("push", Trigger())
+            trigger = filtered.triggers.get(event, Trigger())
             omitted = tuple(
                 pattern.removeprefix("!")
-                for pattern in push.paths
+                for pattern in trigger.paths
                 if pattern.startswith("!")
             )
 
             for path in sorted(built):
-                if not deploy.fires("push", path) and not any(
+                if not filtered.fires(event, path) and not any(
                     map(path.full_match, omitted)
                 ):
                     yield Finding(
                         message = (
-                            f"No `push` filter starting `{deploy.path.name}` "
+                            f"No `{event}` filter starting `{filtered.path.name}` "
                             f"matches `{path}`, which its jobs build from"
                         ),
-                        path = deploy.path
+                        path = filtered.path
                     )
 
-            for glob in push.unmatched(tracked):
+            for glob in trigger.unmatched(tracked):
                 yield Finding(
-                    message = f"The `push` filter's `{glob}` matches no tracked file",
-                    path    = deploy.path
+                    message = (
+                        f"The `{event}` filter's `{glob}` matches no tracked file"
+                    ),
+                    path    = filtered.path
                 )
 
     def sourced(self, path: Path, task: Task) -> bool:

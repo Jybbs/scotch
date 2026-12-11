@@ -261,7 +261,7 @@ jobs:
           tools: gh
       - name: Hash the inputs of the site
         env:
-          HASH: ${{ hashFiles('.mise/**', 'docs/**', 'pyproject.toml', 'rust/**', 'src/**', 'uv.lock') }}
+          HASH: ${{ hashFiles('.github/CONTRIBUTING.md', '.github/README.md', '.mise/**', 'LICENSE.md', 'docs/**', 'pyproject.toml', 'rust/**', 'src/**', 'uv.lock') }}
         id: inputs
         run: echo "hash=$HASH" >> "$GITHUB_OUTPUT"
       - name: Restore the site

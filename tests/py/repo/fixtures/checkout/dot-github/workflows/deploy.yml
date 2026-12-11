@@ -33,6 +33,7 @@ on:
       - .github/workflows/deploy.yml
       - .mise/bin/**
       - .mise/config.toml
+      - .mise/mise.lock
       - .mise/tasks/py/coverage
       - .mise/tasks/py/test
       - .mise/tasks/rs/wasm

@@ -47,8 +47,14 @@ on:
     paths:
       - .github/actions/provision/action.yml
       - .github/workflows/site.yml
+      - .mise/bin/**
       - .mise/config.toml
       - .mise/mise.lock
+      - .mise/tasks/gha/scoresheet
+      - .mise/tasks/py/test
+      - .mise/tasks/rs/wasm
+      - .mise/tasks/site.toml
+      - .mise/tasks/site/**
       - docs/**
       - rust/**
     types:
