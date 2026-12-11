@@ -50,7 +50,7 @@ timeout     = "5s"
 
 [env]
 _.path                    = ".mise/bin"
-AUDIT_IGNORE              = "CVE-2026-124249 GHSA-fc5q-39xc-vjpf"
+AUDIT_IGNORE              = "GHSA-fc5q-39xc-vjpf"
 BUN_INSTALL_CACHE_DIR     = "{{config_root}}/.cache/bun"
 CARGO_DENY_DB_PATH        = "{{config_root}}/.cache/cargo-deny"
 JITI_FS_CACHE             = "false"
@@ -85,5 +85,5 @@ mr-boxington                       = "1.31.0"
 node                               = "26.13.1"
 python                             = "3.15.2"
 rust                               = { components = "clippy,llvm-tools,rustfmt", mr_boxington = true, profile = "minimal", targets = "wasm32-unknown-unknown", version = "1.100.0" }
-uv                                 = "0.13.9"
+uv                                 = "0.13.13"
 zizmor                             = "1.32.0"
