@@ -697,6 +697,30 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
             ],
             id = "wrappers"
         ),
+        param(
+            DeployCheck,
+            [(".github/workflows/site.yml", "      - .mise/tasks/rs/wasm\n", "")],
+            [(
+                ".github/workflows/site.yml",
+                None,
+                "No `pull_request` filter starting `site.yml` matches "
+                "`.mise/tasks/rs/wasm`, which its jobs build from"
+            )],
+            id = "task-file-of-a-dependency-in-site"
+        ),
+        param(
+            DeployCheck,
+            [(".github/workflows/site.yml", "      - .mise/bin/**\n", "")],
+            [
+                (
+                    ".github/workflows/site.yml", None,
+                    "No `pull_request` filter starting `site.yml` matches "
+                    f"`.mise/bin/{name}`, which its jobs build from"
+                )
+                for name in ("prose", "pytest")
+            ],
+            id = "wrappers-in-site"
+        ),
         *[
             param(
                 DeployCheck,
@@ -718,17 +742,20 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
                 DeployCheck,
                 [(
                     f".github/workflows/{workflow}.yml",
-                    "  workflow_dispatch:\n",
-                    f"      - {line}\n  workflow_dispatch:\n"
+                    f"{after}:\n",
+                    f"      - {line}\n{after}:\n"
                 )],
                 [(
                     f".github/workflows/{workflow}.yml",
                     None,
-                    f"The `push` filter's `{glob}` matches no tracked file"
+                    f"The `{event}` filter's `{glob}` matches no tracked file"
                 )],
                 id = f"{kind}-glob-in-{workflow}"
             )
-            for workflow in ("deploy",)
+            for workflow, event, after in (
+                ("deploy", "push", "  workflow_dispatch"),
+                ("site", "pull_request", "    types")
+            )
             for kind, line, glob in (
                 ("negated", "'!src/gone.py'", "!src/gone.py"),
                 ("plain", "docs/gone/**", "docs/gone/**")
