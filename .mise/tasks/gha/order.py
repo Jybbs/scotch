@@ -6,8 +6,8 @@ run, writing `commit` and `store` to the outputs of the `⏳ Order` job.
 
 The store jobs run where a file the store is built from changed between
 `BASE` and the commit, and on a run with no `BASE`, which a dispatch with no
-`base` input and a push finding no commit in the live store's manifest both
-are. A dispatch, on `main` for a commit other than the one `main` points
+`base` input, a push finding no commit in the live store's manifest, and a
+base sharing no ancestor with the commit all are. A dispatch, on `main` for a commit other than the one `main` points
 at, builds the commit `main` points at instead, so an older commit cannot
 publish over a newer one.
 
@@ -20,7 +20,7 @@ from dataclasses     import dataclass
 from enum            import StrEnum, auto
 from os              import environ
 from pathlib         import Path, PurePosixPath
-from subprocess      import run
+from subprocess      import CalledProcessError, run
 from typing          import Self
 
 LISTED = 300
@@ -135,6 +135,9 @@ class Deploy:
 
         files = changed(self.base, commit)
 
+        if files is None:
+            return True
+
         return len(files) >= LISTED or any(
             PurePosixPath(file).full_match(pattern)
             for file in files
@@ -142,18 +145,28 @@ class Deploy:
         )
 
 
-def changed(base: str, commit: str) -> list[str]:
+def changed(base: str, commit: str) -> list[str] | None:
     """
     Lists the files that differ between `base` and `commit`, through the
     first page of the compare endpoint of GitHub's API, which lists `LISTED`
     files at most.
+
+    Returns:
+        The files, or `None` where the endpoint answers that the two commits
+        share no ancestor, so no base exists to read the changes against.
+        Every other failure raises `CalledProcessError`.
     """
-    return printed(
-        "api",
-        f"repos/{{owner}}/{{repo}}/compare/{base}...{commit}",
-        "--jq",
-        ".files[].filename"
-    ).splitlines()
+    try:
+        return printed(
+            "api",
+            f"repos/{{owner}}/{{repo}}/compare/{base}...{commit}",
+            "--jq",
+            ".files[].filename"
+        ).splitlines()
+    except CalledProcessError as error:
+        if "No common ancestor" in error.stderr:
+            return None
+        raise
 
 
 def printed(*arguments: str) -> str:
