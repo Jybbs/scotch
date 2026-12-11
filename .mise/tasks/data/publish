@@ -1,4 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE description = "Write the store the site matches against under .cache/data/store from the index data:index built"
+#MISE outputs     = ["{{ get_env(name='SCOTCH_DATA', default='.cache/data') }}/store"]
+#MISE sources     = ["{{ get_env(name='SCOTCH_DATA', default='.cache/data') }}/index/**"]
 
 scotch publish store

@@ -261,33 +261,25 @@ class Indexed:
 
 def code() -> str:
     """
-    Digests the code a batch runs under, the crate's manifest, lockfile,
-    and sources apart from `wasm.rs`, the modules of `scotch.games` and
-    `scotch.index`, `scotch.sources.schemas`, and `uv.lock`, each read from
-    the project's root, so a batch kept under one digest is never read as
-    another's and a built extension, which two builds of one source do not
-    share bytes in, never enters it.
+    Digests the code a batch runs under, the files `code.txt` beside
+    `scotch.index` lists as globs from the project's root, less the paths
+    it marks with a leading `!`, so a batch kept under one digest is never
+    read as another's and a built extension, which two builds of one source
+    do not share bytes in, never enters it. The `data:index` task and the
+    `♟️ Deploy` key read the same list.
     """
     base   = root()
-    digest = sha256()
+    lines  = (base / "src/scotch/index/code.txt").read_text().split()
     paths  = {
         path
-        for pattern in (
-            "rust/Cargo.lock", "rust/Cargo.toml", "rust/src/*.rs",
-            "src/scotch/games/*.py", "src/scotch/index/*.py",
-            "src/scotch/sources/schemas.py", "uv.lock"
-        )
-        for path in base.glob(pattern)
-    } - {base / "rust" / "src" / "wasm.rs"}
+        for line in lines
+        if not line.startswith("!")
+        for path in base.glob(line)
+    } - {base / line[1:] for line in lines if line.startswith("!")}
+    digest = sha256()
 
     for path in sorted(paths):
-        digest.update(
-            (
-                path.relative_to(base)
-                    .as_posix()
-                    .encode()
-            )
-        )
+        digest.update(path.relative_to(base).as_posix().encode())
         digest.update(path.read_bytes())
 
     return digest.hexdigest()
