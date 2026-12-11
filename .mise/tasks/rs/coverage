@@ -1,5 +1,11 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE description = "Run the crate's tests and the Python suite under cargo-llvm-cov, write one LCOV report to `rust/target/lcov.info`, and print a summary per file"
+#MISE outputs     = ["rust/target/lcov.info"]
+#MISE sources     = [
+#MISE   "**",
+#MISE   "!.claude/**",
+#MISE   "!@gitignore"
+#MISE ]
 
 restore() {
   cargo clean --manifest-path rust/Cargo.toml --package scotch
