@@ -721,6 +721,26 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
             ],
             id = "wrappers-in-site"
         ),
+        param(
+            DeployCheck,
+            [
+                (
+                    ".github/workflows/site.yml",
+                    "        run: mise run site:press\n",
+                    "        run: mise run site:press\n"
+                    "      - name: Audit the repository\n"
+                    "        run: mise run repo:audit\n"
+                ),
+                (
+                    ".mise/tasks/site.toml",
+                    '["site:links"]\n',
+                    '["repo:audit"]\nrun     = "scotch audit"\n'
+                    'sources = ["**"]\n\n["site:links"]\n'
+                )
+            ],
+            [],
+            id = "audit-task-in-site"
+        ),
         *[
             param(
                 DeployCheck,

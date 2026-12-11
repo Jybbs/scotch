@@ -278,11 +278,11 @@ class DeployCheck(Check):
       and lockfile, through which every job installs and runs its tools
     """
 
-    events: ClassVar[dict[str, str]] = {
+    audits : ClassVar[str]            = "repo:audit"
+    events : ClassVar[dict[str, str]] = {
         "deploy.yml" : "push",
         "site.yml"   : "pull_request"
     }
-    audits: ClassVar[str] = "repo:audit"
 
     def scan(self) -> Iterator[Finding]:
         """
@@ -345,10 +345,9 @@ class DeployCheck(Check):
                     )
 
             for glob in trigger.unmatched(tracked):
+                subject = f"The `{event}` filter's `{glob}`"
                 yield Finding(
-                    message = (
-                        f"The `{event}` filter's `{glob}` matches no tracked file"
-                    ),
+                    message = f"{subject} matches no tracked file",
                     path    = filtered.path
                 )
 
