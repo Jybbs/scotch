@@ -85,5 +85,5 @@ mr-boxington                       = "1.31.0"
 node                               = "26.13.1"
 python                             = "3.15.2"
 rust                               = { components = "clippy,llvm-tools,rustfmt", mr_boxington = true, profile = "minimal", targets = "wasm32-unknown-unknown", version = "1.100.0" }
-uv                                 = "0.13.9"
+uv                                 = "0.13.13"
 zizmor                             = "1.32.0"
