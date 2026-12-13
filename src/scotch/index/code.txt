@@ -1,0 +1,8 @@
+rust/Cargo.lock
+rust/Cargo.toml
+rust/src/*.rs
+!rust/src/wasm.rs
+src/scotch/games/*.py
+src/scotch/index/*.py
+src/scotch/sources/schemas.py
+uv.lock

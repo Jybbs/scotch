@@ -7,7 +7,7 @@
 #MISE   "../docs/.vitepress/lib/games/crate/scotch_bg.wasm",
 #MISE   "../docs/.vitepress/lib/games/crate/scotch_bg.wasm.d.ts"
 #MISE ]
-#MISE sources     = ["Cargo.lock", "Cargo.toml", "src/**/*.rs"]
+#MISE sources     = ["../.mise/config.toml", "Cargo.lock", "Cargo.toml", "src/**/*.rs"]
 
 out=../docs/.vitepress/lib/games/crate
 

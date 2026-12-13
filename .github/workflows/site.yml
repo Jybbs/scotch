@@ -153,15 +153,18 @@ on:
       - .github/actions/provision/action.yml
       - .github/scripts/summaries/**
       - .github/workflows/site.yml
+      - .mise/bin/**
       - .mise/config.toml
       - .mise/mise.lock
       - .mise/tasks/gha/scoresheet.py
       - .mise/tasks/gha/scoresheet.py.lock
       - .mise/tasks/rs/wasm
       - .mise/tasks/site/**
+      - LICENSE.md
       - docs/**
       - pyproject.toml
       - rust/**
+      - src/scotch/sources/sources.toml
       - tests/site/**
     types:
       - opened
