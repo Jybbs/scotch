@@ -217,7 +217,8 @@ def test_a_failed_lookup_fails_the_job(
     register(answers, fp)
     fp.register(
         ["gh", "api", fp.regex(rf"repos/.*/{failing}/.*"), fp.any()],
-        returncode = 1
+        returncode = 1,
+        stderr     = "gh: Not Found (HTTP 404)"
     )
 
     with raises(CalledProcessError):
