@@ -377,8 +377,8 @@ def test_an_index_build_with_nothing_fetched_exits_naming_the_folder(data: Path)
 
 def test_every_reader_of_a_batchs_code_reads_the_one_list():
     """
-    Asserts that `data:index` reads `pyproject.toml`, `sources.toml`, and
-    each file `code.txt` lists less its `!` paths, and writes under
+    Asserts that `data:index` reads `pyproject.toml`, `sources.toml`,
+    and each file `code.txt` lists less its `!` paths, and writes under
     `SCOTCH_DATA`, that `data:publish` reads and writes under it too, and
     that the `♟️ Deploy` key hashes the list the step before it reads.
     """
@@ -400,9 +400,7 @@ def test_every_reader_of_a_batchs_code_reads_the_one_list():
 
     assert declared == [
         f"{data}/downloads/**",
-        "pyproject.toml",
-        "src/scotch/sources/sources.toml",
-        "src/scotch/index/code.txt"
+        "pyproject.toml", "src/scotch/sources/sources.toml", "src/scotch/index/code.txt"
     ]
     assert index["outputs"] == [f"{data}/index"]
     assert publish["sources"] == [f"{data}/index/**"]
