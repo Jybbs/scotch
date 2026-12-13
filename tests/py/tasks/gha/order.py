@@ -217,7 +217,8 @@ def test_a_failed_lookup_fails_the_job(
     register(answers, fp)
     fp.register(
         ["gh", "api", fp.regex(rf"repos/.*/{failing}/.*"), fp.any()],
-        returncode = 1
+        returncode = 1,
+        stderr     = "gh: Not Found (HTTP 404)"
     )
 
     with raises(CalledProcessError):
@@ -232,6 +233,34 @@ def test_a_failed_lookup_fails_the_job(
         )
 
     assert not outputs.exists()
+
+
+def test_a_base_with_no_common_ancestor_runs_the_store(
+    fp       : FakeProcess,
+    task     : ModuleType,
+    tmp_path : Path
+):
+    """
+    Asserts that a compare answering that the base and the commit share no
+    ancestor runs the store jobs, as a run with no base does.
+    """
+    outputs = tmp_path / "outputs"
+
+    fp.register(
+        ["gh", "api", fp.regex(r"repos/.*/compare/.*"), fp.any()],
+        returncode = 1,
+        stderr     = f"gh: No common ancestor between {BASE} and {HEAD}. (HTTP 404)"
+    )
+    task.Deploy(
+        base   = BASE,
+        commit = HEAD,
+        event  = task.Event.PUSH,
+        ref    = "refs/heads/main"
+    ).order(
+        outputs
+    )
+
+    assert outputs.read_text() == f"commit={HEAD}\nstore=true\n"
 
 
 def test_the_run_reads_the_variables_the_step_sets(task: ModuleType):

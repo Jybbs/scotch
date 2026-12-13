@@ -697,6 +697,30 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
             ],
             id = "wrappers"
         ),
+        param(
+            DeployCheck,
+            [(".github/workflows/site.yml", "      - .mise/tasks/rs/wasm\n", "")],
+            [(
+                ".github/workflows/site.yml",
+                None,
+                "No `pull_request` filter starting `site.yml` matches "
+                "`.mise/tasks/rs/wasm`, which its jobs build from"
+            )],
+            id = "task-file-of-a-dependency-in-site"
+        ),
+        param(
+            DeployCheck,
+            [(".github/workflows/site.yml", "      - .mise/bin/**\n", "")],
+            [
+                (
+                    ".github/workflows/site.yml", None,
+                    "No `pull_request` filter starting `site.yml` matches "
+                    f"`.mise/bin/{name}`, which its jobs build from"
+                )
+                for name in ("prose", "pytest")
+            ],
+            id = "wrappers-in-site"
+        ),
         *[
             param(
                 DeployCheck,
@@ -718,17 +742,20 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
                 DeployCheck,
                 [(
                     f".github/workflows/{workflow}.yml",
-                    "  workflow_dispatch:\n",
-                    f"      - {line}\n  workflow_dispatch:\n"
+                    f"{after}:\n",
+                    f"      - {line}\n{after}:\n"
                 )],
                 [(
                     f".github/workflows/{workflow}.yml",
                     None,
-                    f"The `push` filter's `{glob}` matches no tracked file"
+                    f"The `{event}` filter's `{glob}` matches no tracked file"
                 )],
                 id = f"{kind}-glob-in-{workflow}"
             )
-            for workflow in ("deploy",)
+            for workflow, event, after in (
+                ("deploy", "push", "  workflow_dispatch"),
+                ("site", "pull_request", "    types")
+            )
             for kind, line, glob in (
                 ("negated", "'!src/gone.py'", "!src/gone.py"),
                 ("plain", "docs/gone/**", "docs/gone/**")
@@ -1944,6 +1971,27 @@ def test_a_literal_string_alias_is_a_finding_at_its_line(
     )]
 
 
+def test_a_name_quoted_before_the_alias_leaves_the_finding_at_the_alias(
+    fp     : FakeProcess,
+    sample : Sample
+):
+    """
+    Asserts that a colliding alias whose name a `description` quotes on an
+    earlier line draws its finding at the line declaring the alias.
+    """
+    sample.edit(
+        ".mise/tasks/py/test",
+        new = '#MISE description = \'Wraps "audit"\'\n#MISE alias = "audit"\nuv run',
+        old = "uv run"
+    )
+    sample.answer(fp, aliases={"py:test": ("audit",)})
+
+    assert scan(AliasCheck, sample) == [(
+        Path(".mise/tasks/py/test"),
+        3, "`mise audit` runs mise's own `audit` command rather than `py:test`"
+    )]
+
+
 @mark.parametrize(
     "path",
     [
@@ -1994,27 +2042,6 @@ def test_each_listed_directive_fails(
     ] == [(2, directive)]
 
 
-def test_a_name_quoted_before_the_alias_leaves_the_finding_at_the_alias(
-    fp     : FakeProcess,
-    sample : Sample
-):
-    """
-    Asserts that a colliding alias whose name a `description` quotes on an
-    earlier line draws its finding at the line declaring the alias.
-    """
-    sample.edit(
-        ".mise/tasks/py/test",
-        new = '#MISE description = \'Wraps "audit"\'\n#MISE alias = "audit"\nuv run',
-        old = "uv run"
-    )
-    sample.answer(fp, aliases={"py:test": ("audit",)})
-
-    assert scan(AliasCheck, sample) == [(
-        Path(".mise/tasks/py/test"),
-        3, "`mise audit` runs mise's own `audit` command rather than `py:test`"
-    )]
-
-
 def test_a_trailing_comma_in_a_rule_list_names_no_empty_table(
     fp     : FakeProcess,
     sample : Sample
@@ -2033,6 +2060,20 @@ def test_a_trailing_comma_in_a_rule_list_names_no_empty_table(
         "directive of Prose, in place of a `[tool.prose.rules.step-narration]` "
         "table in `pyproject.toml`, or the URL of an issue at "
         "`https://github.com/Jybbs/prose/issues` beside it"
+    ]
+
+
+def test_a_wrapper_that_is_a_symlink_fails(sample: Sample):
+    """
+    Asserts that a wrapper that is a symlink draws a finding naming it as
+    one.
+    """
+    wrapper = sample.root / ".mise" / "bin" / "pytest"
+    wrapper.unlink()
+    wrapper.symlink_to("prose")
+
+    assert scan(WrapperCheck, sample) == [
+        (Path(".mise/bin/pytest"), None, "The wrapper is a symlink rather than a copy")
     ]
 
 
@@ -2156,18 +2197,25 @@ def test_each_listed_marker_fails(
     )]
 
 
-def test_a_wrapper_that_is_a_symlink_fails(sample: Sample):
+def test_an_alias_in_a_multi_line_list_is_a_finding_at_its_line(
+    fp     : FakeProcess,
+    sample : Sample
+):
     """
-    Asserts that a wrapper that is a symlink draws a finding naming it as
-    one.
+    Asserts that a colliding alias in a list wrapped one name to a line
+    draws a finding at the line holding that name.
     """
-    wrapper = sample.root / ".mise" / "bin" / "pytest"
-    wrapper.unlink()
-    wrapper.symlink_to("prose")
+    sample.edit(
+        ".mise/tasks/py/test",
+        new = '#MISE alias = [\n#MISE   "lockfile",\n#MISE   "audit",\n#MISE ]\nuv run',
+        old = "uv run"
+    )
+    sample.answer(fp, aliases={"py:test": ("lockfile", "audit")})
 
-    assert scan(WrapperCheck, sample) == [
-        (Path(".mise/bin/pytest"), None, "The wrapper is a symlink rather than a copy")
-    ]
+    assert scan(AliasCheck, sample) == [(
+        Path(".mise/tasks/py/test"),
+        4, "`mise audit` runs mise's own `audit` command rather than `py:test`"
+    )]
 
 
 @mark.parametrize(
@@ -2360,27 +2408,6 @@ def test_a_task_alias_a_mise_command_takes_fails(
     )]
 
 
-def test_an_alias_in_a_multi_line_list_is_a_finding_at_its_line(
-    fp     : FakeProcess,
-    sample : Sample
-):
-    """
-    Asserts that a colliding alias in a list wrapped one name to a line
-    draws a finding at the line holding that name.
-    """
-    sample.edit(
-        ".mise/tasks/py/test",
-        new = '#MISE alias = [\n#MISE   "lockfile",\n#MISE   "audit",\n#MISE ]\nuv run',
-        old = "uv run"
-    )
-    sample.answer(fp, aliases={"py:test": ("lockfile", "audit")})
-
-    assert scan(AliasCheck, sample) == [(
-        Path(".mise/tasks/py/test"),
-        4, "`mise audit` runs mise's own `audit` command rather than `py:test`"
-    )]
-
-
 def test_an_alias_of_a_task_an_included_file_declares_is_a_finding_at_its_line(
     fp     : FakeProcess,
     sample : Sample
@@ -2442,6 +2469,66 @@ def test_an_alias_of_an_inline_task_is_a_finding_at_the_config(
         Path(".mise/config.toml"),
         None, "`mise audit` runs mise's own `audit` command rather than `repo:inline`"
     )]
+
+
+def test_each_problem_mise_reports_is_a_finding_at_its_task(
+    fp     : FakeProcess,
+    sample : Sample
+):
+    """
+    Asserts that each problem `mise tasks validate` reports becomes a
+    finding at the file declaring the task, its script or the TOML file
+    `mise tasks ls` names as its source, or at `.mise/config.toml` for a
+    task the listing leaves out, keeping the severity mise reports.
+    """
+    sample.answer(
+        fp,
+        issues = (
+            {
+                "details"  : "Tasks: a, b",
+                "message"  : "Alias 'x' is shared",
+                "severity" : "error",
+                "task"     : "repo:ci"
+            },
+            {
+                "message"  : "Description is empty",
+                "severity" : "warning",
+                "task"     : "repo:inline"
+            },
+            {
+                "message"  : "Description is empty",
+                "severity" : "warning",
+                "task"     : "site:links"
+            },
+            {
+                "message"  : "Description is empty",
+                "severity" : "warning",
+                "task"     : "global:lint"
+            }
+        )
+    )
+
+    assert [
+        (finding.path.relative_to(sample.root), finding.level, finding.message)
+        for finding in TaskCheck(checkout=sample.checkout).scan()
+    ] == [
+        (
+            Path(".mise/tasks/repo/ci"),
+            Level.ERROR, "`repo:ci`: Alias 'x' is shared (Tasks: a, b)"
+        ),
+        (
+            Path(".mise/config.toml"),
+            Level.WARNING, "`repo:inline`: Description is empty"
+        ),
+        (
+            Path(".mise/tasks/site.toml"),
+            Level.WARNING, "`site:links`: Description is empty"
+        ),
+        (
+            Path(".mise/config.toml"),
+            Level.WARNING, "`global:lint`: Description is empty"
+        )
+    ]
 
 
 @mark.parametrize(
@@ -2631,66 +2718,6 @@ def test_the_relative_file_of_a_toml_task_is_read_from_the_dir_mise_prints(
     ]
 
 
-def test_each_problem_mise_reports_is_a_finding_at_its_task(
-    fp     : FakeProcess,
-    sample : Sample
-):
-    """
-    Asserts that each problem `mise tasks validate` reports becomes a
-    finding at the file declaring the task, its script or the TOML file
-    `mise tasks ls` names as its source, or at `.mise/config.toml` for a
-    task the listing leaves out, keeping the severity mise reports.
-    """
-    sample.answer(
-        fp,
-        issues = (
-            {
-                "details"  : "Tasks: a, b",
-                "message"  : "Alias 'x' is shared",
-                "severity" : "error",
-                "task"     : "repo:ci"
-            },
-            {
-                "message"  : "Description is empty",
-                "severity" : "warning",
-                "task"     : "repo:inline"
-            },
-            {
-                "message"  : "Description is empty",
-                "severity" : "warning",
-                "task"     : "site:links"
-            },
-            {
-                "message"  : "Description is empty",
-                "severity" : "warning",
-                "task"     : "global:lint"
-            }
-        )
-    )
-
-    assert [
-        (finding.path.relative_to(sample.root), finding.level, finding.message)
-        for finding in TaskCheck(checkout=sample.checkout).scan()
-    ] == [
-        (
-            Path(".mise/tasks/repo/ci"),
-            Level.ERROR, "`repo:ci`: Alias 'x' is shared (Tasks: a, b)"
-        ),
-        (
-            Path(".mise/config.toml"),
-            Level.WARNING, "`repo:inline`: Description is empty"
-        ),
-        (
-            Path(".mise/tasks/site.toml"),
-            Level.WARNING, "`site:links`: Description is empty"
-        ),
-        (
-            Path(".mise/config.toml"),
-            Level.WARNING, "`global:lint`: Description is empty"
-        )
-    ]
-
-
 def test_each_rendered_file_that_drifted_is_a_finding_at_its_place(
     monkeypatch : MonkeyPatch,
     references  : References,
@@ -2760,6 +2787,27 @@ def test_each_rendered_file_that_drifted_is_a_finding_at_its_place(
     ]
 
 
+def test_markers_sharing_a_line_each_fail(fp: FakeProcess, sample: Sample):
+    """
+    Asserts that a line carrying both a lint comment and a compiler
+    directive draws one finding for each, in the order the check lists its
+    markers.
+    """
+    (file := sample.root / "docs" / ".vitepress" / "lib" / "listed.ts").parent.mkdir(
+        exist_ok = True,
+        parents  = True
+    )
+    file.write_text("// @ts-ignore eslint-disable-line\n")
+    sample.answer(fp)
+
+    assert [message.split("`")[1] for _, _, message in scan(
+        check  = SuppressionCheck,
+        sample = sample
+    )] == [
+        "eslint-disable-line", "@ts-ignore"
+    ]
+
+
 @mark.parametrize(
     "alias",
     [
@@ -2785,27 +2833,6 @@ def test_a_task_alias_no_mise_command_takes_passes(
     sample.answer(fp, aliases={"py:test": (alias,)})
 
     assert scan(AliasCheck, sample) == []
-
-
-def test_markers_sharing_a_line_each_fail(fp: FakeProcess, sample: Sample):
-    """
-    Asserts that a line carrying both a lint comment and a compiler
-    directive draws one finding for each, in the order the check lists its
-    markers.
-    """
-    (file := sample.root / "docs" / ".vitepress" / "lib" / "listed.ts").parent.mkdir(
-        exist_ok = True,
-        parents  = True
-    )
-    file.write_text("// @ts-ignore eslint-disable-line\n")
-    sample.answer(fp)
-
-    assert [message.split("`")[1] for _, _, message in scan(
-        check  = SuppressionCheck,
-        sample = sample
-    )] == [
-        "eslint-disable-line", "@ts-ignore"
-    ]
 
 
 def test_only_the_colliding_alias_of_a_list_fails(fp: FakeProcess, sample: Sample):
@@ -2847,6 +2874,39 @@ def test_the_relative_file_of_a_toml_task_naming_no_file_under_its_dir_is_not_re
     )
 
     assert scan(CommandCheck, sample) == []
+
+
+def test_the_site_filter_leaves_out_the_sources_of_the_repo_audit(
+    fp     : FakeProcess,
+    sample : Sample
+):
+    """
+    Asserts that a step of `site.yml` running `repo:audit`, whose
+    `sources` take in the whole repository, draws no finding for a file its
+    `pull_request` filter leaves out.
+    """
+    sample.edit(
+        ".github/workflows/site.yml",
+        new = (
+            "        run: mise run site:press\n"
+            "      - name: Audit the repository\n"
+            "        run: mise run repo:audit\n"
+        ),
+        old = "        run: mise run site:press\n"
+    )
+    sample.answer(
+        fp,
+        listed = [{
+            "file"    : None,
+            "dir"     : str(sample.root.resolve()),
+            "name"    : "repo:audit",
+            "depends" : [],
+            "source"  : str((sample.root / ".mise/tasks/site.toml").resolve()),
+            "sources" : ["**"]
+        }]
+    )
+
+    assert scan(DeployCheck, sample) == []
 
 
 @mark.parametrize(
