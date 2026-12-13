@@ -57,24 +57,26 @@ function readingsFor(names: string[]): string[][] {
 describe('commands', () => {
   it('reads every command the help lists and every file of the layout, split at its folder', () => {
     expect(commands.COMMANDS.map(({ name }) => name)).toEqual(NAMES)
-    expect(NAMES).toEqual([...new Set(NAMES)].sort())
+    expect(NAMES).toEqual([...new Set(NAMES)].toSorted())
     expect(commands.FILES.map(({ path }) => path)).toEqual(LAYOUT.map(({ path }) => path))
     expect(commands.FILES.map(({ folder, name }) => folder + name))
       .toEqual(LAYOUT.map(({ path }) => path.replace(/^(\w+\/)www\./u, '$1')))
     expect(commands.FOLDERS).toEqual(FOLDERS)
-    for (const folder of FOLDERS) {
-      expect(commands.filesOf(folder).map(({ path }) => path))
-        .toEqual(LAYOUT.map(({ path }) => path).filter(path => path.startsWith(folder)))
-    }
     expect(commands.commandsOf('show').map(({ name }) => name))
       .toEqual(NAMES.filter(name => name.startsWith('show ')))
   })
 
-  it('reads what each command does to each file', () => {
-    for (const { path } of LAYOUT) {
-      for (const name of NAMES) expect(commands.edgeOf(name, path)).toBe(doesTo(name, path))
-    }
+  it.each(FOLDERS)('lists the files of the layout that sit in %s', folder => {
+    expect(commands.filesOf(folder).map(({ path }) => path))
+      .toEqual(LAYOUT.map(({ path }) => path).filter(path => path.startsWith(folder)))
   })
+
+  it.each(NAMES.flatMap(name => LAYOUT.map(({ path }) => [name, path] as const)))(
+    'reads what each command does to each file',
+    (name, path) => {
+      expect(commands.edgeOf(name, path)).toBe(doesTo(name, path))
+    }
+  )
 })
 
 describe('reaches', () => {
@@ -125,7 +127,7 @@ describe('readingsOf', () => {
     const column = LAYOUT.indexOf(written)
     expect(commands.readingsOf({ square: [NAMES.indexOf(idle), column] }, 'all')).toEqual([
       ['Command', idle], ['File', written.path.replace(/^\w+\/(www\.)?/u, '')],
-      ['Does', doesTo(idle, written.path) ?? 'Neither'], ['Folder', SIZES[folderOf(written.path)]]
+      ['Does', 'Neither'], ['Folder', SIZES[folderOf(written.path)]]
     ])
   })
 })

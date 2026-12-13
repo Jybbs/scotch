@@ -9,6 +9,17 @@ import { Commands } from '../../../../../docs/.vitepress/theme/components/data/c
 import { pressed }  from '../../../common/keys.ts'
 
 /**
+ * Lists the text of each mark the grid draws, row by row.
+ */
+const MARKS = rendered.commands.flatMap(({ noun, verb }) => {
+  const name = `scotch ${verb} ${noun}`
+  return rendered.files.flatMap(file => [
+    ...[file.writer].filter(writer => writer === name).map(() => 'writes'),
+    ...file.readers.filter(reader => reader === name).map(() => 'reads')
+  ].map(kind => `${name} ${kind} ${file.path.replace('.cache/data/', '')}`))
+})
+
+/**
  * Reads the label of each reading beneath the grid.
  */
 function readings(grid: ReturnType<typeof mount>): string[] {
@@ -22,12 +33,7 @@ describe('Commands', () => {
     expect(grid.findAll('td[data-kind="writes"]')).toHaveLength(rendered.files.length)
     expect(grid.findAll('td[data-kind="reads"]'))
       .toHaveLength(rendered.files.reduce((total, file) => total + file.readers.length, 0))
-    const [command, file] = rendered.commands
-      .flatMap(({ noun, verb }) => rendered.files.map(each => [`scotch ${verb} ${noun}`, each] as const))
-      .find(([name, each]) => each.writer === name || each.readers.includes(name))!
-    expect(grid.find('td[data-kind] span').text()).toBe(
-      `${command} ${file.writer === command ? 'writes' : 'reads'} ${file.path.replace('.cache/data/', '')}`
-    )
+    expect(grid.findAll('td[data-kind] span').map(mark => mark.text())).toEqual(MARKS)
     const folders = [...new Set(rendered.files.map(({ path }) => /^\.cache\/data\/(\w+\/)/u.exec(path)![1]!))]
     expect(grid.findAll('thead th[scope=colgroup]').map(folder => folder.text()))
       .toEqual(folders.map(folder => `${folder}${disk[folder as keyof typeof disk]}`))

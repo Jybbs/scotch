@@ -108,7 +108,9 @@ def test_each_refusal_of_a_submitted_game_names_its_check_and_its_phrase():
     as.
     """
     printed  = list(Stops.read().printed("match game", naming="<pgn>"))
-    declared = loads((files("scotch.docs") / "stops.toml").read_text(encoding="utf-8"))["stops"]
+    declared = loads(
+        (files("scotch.docs") / "stops.toml").read_text(encoding="utf-8")
+    )["stops"]
 
     assert len(printed) == sum(
         "match game" in stop["commands"] and "<pgn>" in stop["message"]

@@ -65,11 +65,13 @@ describe('the tied games', () => {
   })
 
   it('orders the games by ratings carried and then by the value, highest first', () => {
-    for (const [at, game] of tie.tiedGames.slice(1).entries()) {
-      const before = tie.tiedGames[at]!
-      expect(before.rated).toBeGreaterThanOrEqual(game.rated)
-      if (before.rated === game.rated && game.rated > 0) expect(before.key).toBeGreaterThanOrEqual(game.key!)
-    }
+    const rated = tie.tiedGames.map(game => game.rated)
+    expect(rated).toEqual(rated.toSorted((a, b) => b - a))
+  })
+
+  it.each([2, 1])('orders the games carrying %i ratings by the value, highest first', count => {
+    const keys = tie.tiedGames.filter(game => game.rated === count).map(game => game.key!)
+    expect(keys).toEqual(keys.toSorted((a, b) => b - a))
   })
 
   it.each([
@@ -94,13 +96,9 @@ describe('the tied games', () => {
   })
 
   it('finds the bin a game carrying both ratings falls in, and none for any other', () => {
-    for (const game of paired) {
-      const bin = tie.binOf(game)
-      expect(heldIn(bin)).toContain(game)
-    }
-    expect(tie.tiedGames.filter(game => game.rated < 2).map(tie.binOf).every(at => at === -1)).toBe(true)
+    expect(paired.every(game => heldIn(tie.binOf(game)).includes(game))).toBe(true)
+    expect(tie.tiedGames.filter(game => game.rated < 2).map(game => tie.binOf(game)).every(at => at === -1)).toBe(true)
   })
-
 })
 
 describe('the readout of the tie order', () => {
@@ -120,7 +118,7 @@ describe('the readout of the tie order', () => {
   })
 
   it('reads out a tied game by the rule that set its place', () => {
-    const last  = paired.at(-1)!
+    const last = paired.at(-1)!
     const held = rendered.games[last.place - 1]!.tags
     expect(tie.panelOf({ at: last.place - 1, by: 'game' })).toEqual({
       big      : String(last.place),
@@ -156,9 +154,9 @@ describe('the words of the tie order', () => {
   })
 
   it('reads out a bin by its share of the games carrying both and the tied games it holds', () => {
-    const both = tie.ratingKinds[0]!.count
-    const at   = tie.binOf(first!)
-    const bin  = tie.meanBins[at]!
+    const both  = tie.ratingKinds[0]!.count
+    const at    = tie.binOf(first!)
+    const bin   = tie.meanBins[at]!
     const panel = tie.panelOf({ at, by: 'bin' })
     expect(panel).toMatchObject({
       big   : tie.shared(bin.games / both),
