@@ -245,7 +245,6 @@ def test_a_base_with_no_common_ancestor_runs_the_store(
     """
     outputs = tmp_path / "outputs"
 
-    register({"heads/main": HEAD, HEAD: HEAD}, fp)
     fp.register(
         ["gh", "api", fp.regex(r"repos/.*/compare/.*"), fp.any()],
         returncode = 1,
