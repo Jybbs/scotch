@@ -273,7 +273,10 @@ class DeployCheck(Check):
       in the chain of tasks its `depends` reaches, leaving out `repo:audit`,
       which reads the whole repository
     - Each file the `sources` of those tasks match, leaving out a file a
-      `!` pattern of the filter names, since the filter omits it on purpose
+      `!` pattern of the filter names, since the filter omits it on purpose,
+      and a task whose `sources` open on `**`, since it freshens on the whole
+      tree and the workflow's own hash of its inputs names the files that
+      matter
     - The provisioning action's manifest, the wrappers, and the mise config
       and lockfile, through which every job installs and runs its tools
     """
@@ -318,6 +321,7 @@ class DeployCheck(Check):
                 *(
                     path
                     for task in tasks
+                    if "**" not in task.sources
                     for path in tracked
                     if self.sourced(path, task)
                 ),

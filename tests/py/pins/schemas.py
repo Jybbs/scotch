@@ -601,12 +601,12 @@ def test_an_exact_pin_lifts_to_the_release_a_package_resolves():
         param(
             Exemption.UV,
             "pyproject.toml",
-            '[tool.uv]\nexclude-newer = "3 days"\nrequired-version = "==0.13.9"\n',
+            '[tool.uv]\nexclude-newer = "3 days"\nrequired-version = "==0.13.13"\n',
             ("polars", "2026-10-22T09:00:01Z"),
             "[tool.uv]\n"
             'exclude-newer         = "3 days"\n'
             'exclude-newer-package = { polars = "2026-10-22T09:00:01Z" }\n'
-            'required-version      = "==0.13.9"\n',
+            'required-version      = "==0.13.13"\n',
             id = "uv-first"
         ),
         param(
