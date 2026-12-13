@@ -22,9 +22,17 @@ jobs:
           key: uv-${{ hashFiles('uv.lock') }}
           path: ~/.cache/uv
           restore-keys: uv-
+      - name: Read the paths a batch's code covers
+        id: paths
+        run: |
+          {
+            echo 'list<<EOF'
+            cat src/scotch/index/code.txt
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
       - name: Hash the code a batch runs under
         env:
-          HASH: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'rust/src/**', '!rust/src/wasm.rs', 'src/scotch/games/*.py', 'src/scotch/index/*.py', 'src/scotch/sources/schemas.py', 'uv.lock') }}
+          HASH: ${{ hashFiles(steps.paths.outputs.list) }}
         id: code
         run: echo "hash=$HASH" >> "$GITHUB_OUTPUT"
       - name: Restore the downloads
