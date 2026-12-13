@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import rendered from '../../../../docs/.vitepress/lib/rendered/tie.json' with { type: 'json' }
 
@@ -202,5 +202,21 @@ describe('the words of the tie order', () => {
       `rated ${white} and ${black}, a mean of ${first!.key}`, `rated ${single.key} on one side alone`,
       'rated on neither side'
     ])
+  })
+})
+
+describe('the verb of a kind holding one tied game', () => {
+  it('reads does in the head and the readout', async () => {
+    expect(tie.kindLead({ ...tie.ratingKinds[1]!, games: [single] }).endsWith(`, as the tie’s game ${single.place} does.`))
+      .toBe(true)
+    vi.resetModules()
+    vi.doMock('../../../../docs/.vitepress/lib/rendered/tie.json', () => ({
+      default: { ...rendered, games: rendered.games.slice(0, -1) }
+    }))
+    const lean = await import('../../../../docs/.vitepress/lib/data/tie.ts')
+    vi.doUnmock('../../../../docs/.vitepress/lib/rendered/tie.json')
+    const [lone] = lean.ratingKinds[2]!.games
+    expect(lean.ratingKinds[2]!.games).toHaveLength(1)
+    expect(lean.panelOf({ at: 2, by: 'kind' }).sentence.endsWith(`, as the tie’s game ${lone!.place} does.`)).toBe(true)
   })
 })
