@@ -165,8 +165,11 @@ describe('the words of the tie order', () => {
     expect(panel.title).toBe(`${kind.label}, ${kind.rule}`)
     const held  = tie.places(kind.games)
     expect(panel.line).toBe(`${numbers.counted(kind.count)} stored games · the tie’s ${held}`)
-    expect(panel.sentence).toMatch(/^(Every|A) stored game carrying .+, as the tie’s games? \d+( to \d+)? do\.$/u)
+    const verb  = kind.games.length === 1 ? 'does' : 'do'
+    expect(panel.sentence).toMatch(/^(Every|A) stored game carrying .+, as the tie’s games? \d+( to \d+)? (does|do)\.$/u)
+    expect(panel.sentence.endsWith(`${held} ${verb}.`)).toBe(true)
     expect(tie.kindLead(kind)).toContain(`and take their place ${kind.rule}`)
+    expect(tie.kindLead(kind).endsWith(`${held} ${verb}.`)).toBe(true)
   })
 
   it('reads out a bin by its share of the games carrying both and the tied games it holds', () => {

@@ -106,12 +106,20 @@ export const ratingKinds: readonly RatingKind[] = ([
 }))
 
 /**
+ * Writes the verb that follows the places of `games`, `does` for one and `do`
+ * for several.
+ */
+function verbOf(games: TiedGame[]): string {
+  return games.length === 1 ? 'does' : 'do'
+}
+
+/**
  * Writes the tied games a bin holds, `as the tie’s game 1 does` where it holds
  * any.
  */
 function heldBy(bin: number): string {
   const held = tiedGames.filter(game => binOf(game) === bin)
-  return held.length > 0 ? `, as the tie’s ${places(held)} ${held.length === 1 ? 'does' : 'do'}` : ''
+  return held.length > 0 ? `, as the tie’s ${places(held)} ${verbOf(held)}` : ''
 }
 
 /**
@@ -119,7 +127,7 @@ function heldBy(bin: number): string {
  * tests a game of its kind passes.
  */
 function kindSentence(kind: RatingKind): string {
-  const tied = `as the tie’s ${places(kind.games)} do`
+  const tied = `as the tie’s ${places(kind.games)} ${verbOf(kind.games)}`
   if (kind.rated === 2)
     return 'Every stored game carrying both ratings passes the first test and takes its place by the mean '
          + `of the two, ${tied}.`
@@ -194,7 +202,7 @@ export function binOf(game: TiedGame): number {
  */
 export function kindLead(kind: RatingKind): string {
   return `Of every stored game, ${shared(kind.share)} carry ${kind.label.toLowerCase()} and take their `
-       + `place ${kind.rule}, as the tie’s ${places(kind.games)} do.`
+       + `place ${kind.rule}, as the tie’s ${places(kind.games)} ${verbOf(kind.games)}.`
 }
 
 /**
