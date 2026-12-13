@@ -50,7 +50,7 @@ timeout     = "5s"
 
 [env]
 _.path                    = ".mise/bin"
-AUDIT_IGNORE              = "CVE-2026-124249 GHSA-fc5q-39xc-vjpf"
+AUDIT_IGNORE              = "GHSA-fc5q-39xc-vjpf"
 BUN_INSTALL_CACHE_DIR     = "{{config_root}}/.cache/bun"
 CARGO_DENY_DB_PATH        = "{{config_root}}/.cache/cargo-deny"
 JITI_FS_CACHE             = "false"
