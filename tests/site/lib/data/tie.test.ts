@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import rendered from '../../../../docs/.vitepress/lib/rendered/tie.json' with { type: 'json' }
 
@@ -61,7 +61,7 @@ function highestAt(rank: number): string {
 /**
  * Writes the places of `games` and the verb that follows them, as the readout does.
  */
-function placesOf(games: tie.TiedGame[]): string {
+function placesOf(games: readonly tie.TiedGame[]): string {
   return games.length === 1
     ? `game ${games[0]!.place} does`
     : `games ${games[0]!.place} to ${games.at(-1)!.place} do`
@@ -165,8 +165,10 @@ describe('the words of the tie order', () => {
     expect(panel.title).toBe(`${kind.label}, ${kind.rule}`)
     const held  = tie.places(kind.games)
     expect(panel.line).toBe(`${numbers.counted(kind.count)} stored games · the tie’s ${held}`)
-    expect(panel.sentence).toMatch(/^(Every|A) stored game carrying .+, as the tie’s games? \d+( to \d+)? do\.$/u)
-    expect(tie.kindLead(kind)).toContain(`and take their place ${kind.rule}`)
+    const tied  = `, as the tie’s ${placesOf(kind.games)}.`
+    expect(panel.sentence.endsWith(tied)).toBe(true)
+    expect(tie.kindLead(kind)).toContain(`and take their place ${kind.rule}${tied}`)
+    expect(tie.kindLead(kind).endsWith(tied)).toBe(true)
   })
 
   it('reads out a bin by its share of the games carrying both and the tied games it holds', () => {
@@ -200,5 +202,21 @@ describe('the words of the tie order', () => {
       `rated ${white} and ${black}, a mean of ${first!.key}`, `rated ${single.key} on one side alone`,
       'rated on neither side'
     ])
+  })
+})
+
+describe('the verb of a kind holding one tied game', () => {
+  it('reads does in the head and the readout', async () => {
+    expect(tie.kindLead({ ...tie.ratingKinds[1]!, games: [single] }).endsWith(`, as the tie’s game ${single.place} does.`))
+      .toBe(true)
+    vi.resetModules()
+    vi.doMock('../../../../docs/.vitepress/lib/rendered/tie.json', () => ({
+      default: { ...rendered, games: rendered.games.slice(0, -1) }
+    }))
+    const lean = await import('../../../../docs/.vitepress/lib/data/tie.ts')
+    vi.doUnmock('../../../../docs/.vitepress/lib/rendered/tie.json')
+    const [lone] = lean.ratingKinds[2]!.games
+    expect(lean.ratingKinds[2]!.games).toHaveLength(1)
+    expect(lean.panelOf({ at: 2, by: 'kind' }).sentence.endsWith(`, as the tie’s game ${lone!.place} does.`)).toBe(true)
   })
 })
