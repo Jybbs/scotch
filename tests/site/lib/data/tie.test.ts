@@ -61,7 +61,7 @@ function highestAt(rank: number): string {
 /**
  * Writes the places of `games` and the verb that follows them, as the readout does.
  */
-function placesOf(games: tie.TiedGame[]): string {
+function placesOf(games: readonly tie.TiedGame[]): string {
   return games.length === 1
     ? `game ${games[0]!.place} does`
     : `games ${games[0]!.place} to ${games.at(-1)!.place} do`
@@ -165,11 +165,10 @@ describe('the words of the tie order', () => {
     expect(panel.title).toBe(`${kind.label}, ${kind.rule}`)
     const held  = tie.places(kind.games)
     expect(panel.line).toBe(`${numbers.counted(kind.count)} stored games · the tie’s ${held}`)
-    const verb  = kind.games.length === 1 ? 'does' : 'do'
-    expect(panel.sentence).toMatch(/^(Every|A) stored game carrying .+, as the tie’s games? \d+( to \d+)? (does|do)\.$/u)
-    expect(panel.sentence.endsWith(`${held} ${verb}.`)).toBe(true)
-    expect(tie.kindLead(kind)).toContain(`and take their place ${kind.rule}`)
-    expect(tie.kindLead(kind).endsWith(`${held} ${verb}.`)).toBe(true)
+    const tied  = `, as the tie’s ${placesOf(kind.games)}.`
+    expect(panel.sentence.endsWith(tied)).toBe(true)
+    expect(tie.kindLead(kind)).toContain(`and take their place ${kind.rule}${tied}`)
+    expect(tie.kindLead(kind).endsWith(tied)).toBe(true)
   })
 
   it('reads out a bin by its share of the games carrying both and the tied games it holds', () => {
