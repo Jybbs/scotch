@@ -261,7 +261,7 @@ class Indexed:
 
 def code() -> str:
     """
-    Digests the code a batch runs under, the files `code.txt` beside
+    Digests the code a batch runs under, the files `code.txt` in
     `scotch.index` lists as globs from the project's root, less the paths
     it marks with a leading `!`, so a batch kept under one digest is never
     read as another's and a built extension, which two builds of one source

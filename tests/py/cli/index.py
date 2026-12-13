@@ -375,13 +375,33 @@ def test_an_index_build_with_nothing_fetched_exits_naming_the_folder(data: Path)
 
 def test_every_reader_of_a_batchs_code_reads_the_one_list():
     """
-    Asserts that the `data:index` task's `sources` and the `♟️ Deploy` key
-    each read `code.txt`, the list `code()` digests.
+    Asserts that `data:index` declares the files `code.txt` lists less its
+    `!` paths as sources and writes under `SCOTCH_DATA`, that `data:publish`
+    reads and writes under it too, and that the `♟️ Deploy` key hashes the
+    list the step before it reads.
     """
     base = root()
+    data = "{{ get_env(name='SCOTCH_DATA', default='.cache/data') }}"
 
-    for file in (".mise/tasks/data/index", ".github/workflows/deploy.yml"):
-        assert "src/scotch/index/code.txt" in (base / file).read_text()
+    for file, parts in {
+        ".github/workflows/deploy.yml": [
+            "cat src/scotch/index/code.txt",
+            "HASH: ${{ hashFiles(steps.paths.outputs.list) }}"
+        ],
+        ".mise/tasks/data/index": [
+            f'outputs     = ["{data}/index"]',
+            f'"{data}/downloads/**"',
+            "exec(command=",
+            "grep -v '^!' src/scotch/index/code.txt"
+        ],
+        ".mise/tasks/data/publish": [
+            f'outputs     = ["{data}/store"]',
+            f'sources     = ["{data}/index/**"]'
+        ]
+    }.items():
+        text = (base / file).read_text()
+
+        assert [part for part in parts if part not in text] == []
 
 
 def test_the_code_digest_changes_with_the_code_a_batch_runs(
