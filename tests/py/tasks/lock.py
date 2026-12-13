@@ -40,7 +40,7 @@ GH    = f'jq -r "$3" "{ADVISORIES}/${{4##*/}}.json"'
 CVE   = "CVE-2026-124249"
 TOOLS = {
     "go"     : [{"version": "1.26.0", "source": {"path": "/parent/.mise/config.toml"}}],
-    "python" : [{"version": "3.15.2", "source": {"path": "%s/.mise/config.toml"}}]
+    "python" : [{"version": "3.15.3", "source": {"path": "%s/.mise/config.toml"}}]
 }
 
 
@@ -108,7 +108,7 @@ def report(*vulnerabilities: dict[str, object], **unchecked: str) -> str:
 def vulnerability(*fixed: str, aliases: tuple[str, ...] = ()) -> dict[str, object]:
     """
     Writes the fields `lock:audit` reads of a record `mise audit --json`
-    reports for `CVE` against Python 3.15.2, carrying `aliases` and fixed in
+    reports for `CVE` against Python 3.15.3, carrying `aliases` and fixed in
     each release `fixed` names.
     """
     return {
@@ -117,7 +117,7 @@ def vulnerability(*fixed: str, aliases: tuple[str, ...] = ()) -> dict[str, objec
         "id"      : CVE,
         "summary" : "`http.cookiejar` applies expired `Set-Cookie` to cookie store",
         "tool"    : "python",
-        "version" : "3.15.2"
+        "version" : "3.15.3"
     }
 
 
@@ -177,10 +177,10 @@ def test_a_lockfile_matching_its_manifest_passes(scratch: Scratch):
             False,
             "exit 0",
             "exit 0",
-            "echo 'python 3.15.2 has no locked entry' >&2; exit 1",
+            "echo 'python 3.15.3 has no locked entry' >&2; exit 1",
             "exit 0",
             ["uv lock --check", CARGO, "mise lock --check"],
-            "python 3.15.2 has no locked entry",
+            "python 3.15.3 has no locked entry",
             id = "lockfile-drifting"
         ),
         param(
@@ -517,7 +517,7 @@ def test_audit_sets_aside_each_tool_advisory_naming_no_fixed_release(
             ADVISORY,
             vulnerability(),
             (
-                f"{CVE} affects python 3.15.2 and mise audit names no fixed "
+                f"{CVE} affects python 3.15.3 and mise audit names no fixed "
                 "release, so check it by hand, then lift python to a fixed "
                 "release or add it to AUDIT_IGNORE in .mise/config.toml"
             ),
@@ -525,36 +525,36 @@ def test_audit_sets_aside_each_tool_advisory_naming_no_fixed_release(
         ),
         param(
             "",
-            vulnerability("3.15.3", "3.14.11"),
+            vulnerability("3.15.4", "3.14.12"),
             (
-                f"{CVE} affects python 3.15.2 and is fixed in python 3.15.3 or "
-                "3.14.11, so lift python in .mise/config.toml to a fixed release"
+                f"{CVE} affects python 3.15.3 and is fixed in python 3.15.4 or "
+                "3.14.12, so lift python in .mise/config.toml to a fixed release"
             ),
             id = "unlisted-fixed"
         ),
         param(
             f"{ADVISORY} {CVE}",
-            vulnerability("3.15.3"),
+            vulnerability("3.15.4"),
             (
-                f"{CVE} is fixed in python 3.15.3, so delete {CVE} from "
+                f"{CVE} is fixed in python 3.15.4, so delete {CVE} from "
                 "AUDIT_IGNORE in .mise/config.toml and lift python to a fixed release"
             ),
             id = "listed-fixed"
         ),
         param(
             ALIAS,
-            vulnerability("3.15.3", aliases=(ALIAS,)),
+            vulnerability("3.15.4", aliases=(ALIAS,)),
             (
-                f"{CVE} is fixed in python 3.15.3, so delete {ALIAS} from "
+                f"{CVE} is fixed in python 3.15.4, so delete {ALIAS} from "
                 "AUDIT_IGNORE in .mise/config.toml and lift python to a fixed release"
             ),
             id = "listed-alias-fixed"
         ),
         param(
             f"{ALIAS} {CVE}",
-            vulnerability("3.15.3", aliases=(ALIAS,)),
+            vulnerability("3.15.4", aliases=(ALIAS,)),
             (
-                f"{CVE} is fixed in python 3.15.3, so delete {CVE} and {ALIAS} from "
+                f"{CVE} is fixed in python 3.15.4, so delete {CVE} and {ALIAS} from "
                 "AUDIT_IGNORE in .mise/config.toml and lift python to a fixed release"
             ),
             id = "listed-id-and-alias-fixed"
@@ -597,7 +597,7 @@ def test_audit_reads_the_project_each_script_and_the_site(scratch: Scratch):
         "uv audit --preview-features audit-command",
         f"uv audit --preview-features audit-command --script {scratch.script}",
         DENY, "mise config ls --json", "mise ls --json --no-global",
-        "mise audit --json python@3.15.2", "bun audit --cwd docs"
+        "mise audit --json python@3.15.3", "bun audit --cwd docs"
     ]
 
 
@@ -653,7 +653,7 @@ def test_audit_skips_a_non_github_entry_no_pinned_tool_carries(scratch: Scratch)
                 ]
             },
             (
-                f"case $3 in python@3.15.2) echo {report(vulnerability())};; "
+                f"case $3 in python@3.15.3) echo {report(vulnerability())};; "
                 f"*) echo {report()}; echo 'mise ERROR did not resolve' >&2;; esac; "
                 "exit 1"
             ),
@@ -680,7 +680,7 @@ def test_audit_fails_where_no_tool_is_checked_or_osv_cannot_be_read(
     assert result.returncode != 0
     assert not any(call.startswith("bun ") for call in scratch.calls)
     assert stderr in result.stderr
-    assert ("mise audit --json python@3.15.2" in scratch.calls) == bool(tools)
+    assert ("mise audit --json python@3.15.3" in scratch.calls) == bool(tools)
 
 
 def test_lift_hands_its_arguments_to_the_lift_command(scratch: Scratch):
