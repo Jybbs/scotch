@@ -10,7 +10,9 @@ from common.sources   import FULL, fill, zipped
 from pathlib          import Path
 from pytest           import CaptureFixture, MonkeyPatch, raises
 from re               import DOTALL, escape, sub
+from subprocess       import run
 from syrupy.assertion import SnapshotAssertion
+from tomllib          import loads
 
 from scotch.cli.index       import Indexed, Tally, code
 from scotch.cli.settings    import root
@@ -375,33 +377,50 @@ def test_an_index_build_with_nothing_fetched_exits_naming_the_folder(data: Path)
 
 def test_every_reader_of_a_batchs_code_reads_the_one_list():
     """
-    Asserts that `data:index` declares the files `code.txt` lists less its
-    `!` paths as sources and writes under `SCOTCH_DATA`, that `data:publish`
-    reads and writes under it too, and that the `♟️ Deploy` key hashes the
-    list the step before it reads.
+    Asserts that `data:index` reads `pyproject.toml`, `sources.toml`, and
+    each file `code.txt` lists less its `!` paths, and writes under
+    `SCOTCH_DATA`, that `data:publish` reads and writes under it too, and
+    that the `♟️ Deploy` key hashes the list the step before it reads.
     """
     base = root()
     data = "{{ get_env(name='SCOTCH_DATA', default='.cache/data') }}"
 
-    for file, parts in {
-        ".github/workflows/deploy.yml": [
-            "cat src/scotch/index/code.txt",
-            "HASH: ${{ hashFiles(steps.paths.outputs.list) }}"
-        ],
-        ".mise/tasks/data/index": [
-            f'outputs     = ["{data}/index"]',
-            f'"{data}/downloads/**"',
-            "exec(command=",
-            "grep -v '^!' src/scotch/index/code.txt"
-        ],
-        ".mise/tasks/data/publish": [
-            f'outputs     = ["{data}/store"]',
-            f'sources     = ["{data}/index/**"]'
-        ]
-    }.items():
-        text = (base / file).read_text()
+    index, publish = (
+        loads(
+            "\n".join(
+                line.removeprefix("#MISE")
+                for line in (base / f".mise/tasks/data/{task}").read_text().splitlines()
+                if line.startswith("#MISE")
+            )
+        )
+        for task in ("index", "publish")
+    )
+    *declared, expanded = index["sources"]
+    command = expanded.removeprefix('{{ exec(command="').removesuffix('") }}')
 
-        assert [part for part in parts if part not in text] == []
+    assert declared == [
+        f"{data}/downloads/**",
+        "pyproject.toml",
+        "src/scotch/sources/sources.toml",
+        "src/scotch/index/code.txt"
+    ]
+    assert index["outputs"] == [f"{data}/index"]
+    assert publish["sources"] == [f"{data}/index/**"]
+    assert publish["outputs"] == [f"{data}/store"]
+
+    covered = run(
+        ["bash", "-c", command],
+        capture_output = True,
+        check          = True,
+        cwd            = base,
+        text           = True
+    ).stdout.strip("{}\n").split(",")
+
+    assert "src/scotch/index/tables.py" in covered
+    assert "rust/src/wasm.rs" not in covered
+    assert "HASH: ${{ hashFiles(steps.paths.outputs.list) }}" in (
+        base / ".github/workflows/deploy.yml"
+    ).read_text()
 
 
 def test_the_code_digest_changes_with_the_code_a_batch_runs(
