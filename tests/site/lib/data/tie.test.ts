@@ -51,6 +51,22 @@ function heldIn(at: number): tie.TiedGame[] {
   return paired.filter(game => (low ?? -Infinity) <= game.key! && game.key! < (high ?? Infinity))
 }
 
+/**
+ * Writes how a sentence ranks a game at `rank` among its kind, counted from 0.
+ */
+function highestAt(rank: number): string {
+  return rank ? `the ${ORDINALS[rank]} highest` : 'the highest'
+}
+
+/**
+ * Writes the places of `games` and the verb that follows them, as the readout does.
+ */
+function placesOf(games: tie.TiedGame[]): string {
+  return games.length === 1
+    ? `game ${games[0]!.place} does`
+    : `games ${games[0]!.place} to ${games.at(-1)!.place} do`
+}
+
 describe('the tied games', () => {
   it('reads each tied game’s ratings and the value the order sorts it by, in the order a tie takes', () => {
     expect(tie.tiedGames.map(game => [game.place, game.rated, game.key]))
@@ -124,7 +140,7 @@ describe('the readout of the tie order', () => {
       big      : String(last.place),
       line     : `${held.Date.slice(0, 4)} · ${held.Event} · ${held.WhiteElo} · ${held.BlackElo}`,
       sentence : `It carries both ratings, so the match sorts it by their mean, ${keyOf(last.place - 1)}, `
-               + `the ${ORDINALS[paired.length - 1]} highest of the ${paired.length} tied games carrying `
+               + `${highestAt(paired.length - 1)} of the ${paired.length} tied games carrying `
                + `both, so it comes ${ORDINALS[last.place - 1]}.`,
       title    : last.name
     })
@@ -163,10 +179,10 @@ describe('the words of the tie order', () => {
       line  : `${numbers.counted(bin.games)} stored games · of those carrying both`,
       title : `A mean ${tie.meanPhrase(bin)}`
     })
-    expect(panel.sentence).toMatch(new RegExp(
-      `^${numbers.counted(bin.games)} of the ${numbers.counted(both)} stored games carrying both ratings `
-      + `fall here, as the tie’s games? \\d+( to \\d+)? do(es)?\\.$`, 'u'
-    ))
+    expect(panel.sentence).toBe(
+      `${numbers.counted(bin.games)} of the ${numbers.counted(both)} stored games carrying both ratings `
+      + `fall here, as the tie’s ${placesOf(heldIn(at))}.`
+    )
     expect(tie.panelOf({ at: 0, by: 'bin' }).sentence).toMatch(/fall here\.$/u)
     expect(tie.panelOf({ at: tie.meanBins.length - 1, by: 'bin' }).title)
       .toBe(`A mean ${tie.meanPhrase(tie.meanBins.at(-1)!)}`)
