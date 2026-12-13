@@ -108,7 +108,7 @@ def report(*vulnerabilities: dict[str, object], **unchecked: str) -> str:
 def vulnerability(*fixed: str, aliases: tuple[str, ...] = ()) -> dict[str, object]:
     """
     Writes the fields `lock:audit` reads of a record `mise audit --json`
-    reports for `CVE` against Python 3.15.3, carrying `aliases` and fixed in
+    reports for `CVE` against Python 3.15.2, carrying `aliases` and fixed in
     each release `fixed` names.
     """
     return {
@@ -117,7 +117,7 @@ def vulnerability(*fixed: str, aliases: tuple[str, ...] = ()) -> dict[str, objec
         "id"      : CVE,
         "summary" : "`http.cookiejar` applies expired `Set-Cookie` to cookie store",
         "tool"    : "python",
-        "version" : "3.15.3"
+        "version" : "3.15.2"
     }
 
 
@@ -517,7 +517,7 @@ def test_audit_sets_aside_each_tool_advisory_naming_no_fixed_release(
             ADVISORY,
             vulnerability(),
             (
-                f"{CVE} affects python 3.15.3 and mise audit names no fixed "
+                f"{CVE} affects python 3.15.2 and mise audit names no fixed "
                 "release, so check it by hand, then lift python to a fixed "
                 "release or add it to AUDIT_IGNORE in .mise/config.toml"
             ),
@@ -525,36 +525,36 @@ def test_audit_sets_aside_each_tool_advisory_naming_no_fixed_release(
         ),
         param(
             "",
-            vulnerability("3.15.4", "3.14.12"),
+            vulnerability("3.15.3", "3.14.11"),
             (
-                f"{CVE} affects python 3.15.3 and is fixed in python 3.15.4 or "
-                "3.14.12, so lift python in .mise/config.toml to a fixed release"
+                f"{CVE} affects python 3.15.2 and is fixed in python 3.15.3 or "
+                "3.14.11, so lift python in .mise/config.toml to a fixed release"
             ),
             id = "unlisted-fixed"
         ),
         param(
             f"{ADVISORY} {CVE}",
-            vulnerability("3.15.4"),
+            vulnerability("3.15.3"),
             (
-                f"{CVE} is fixed in python 3.15.4, so delete {CVE} from "
+                f"{CVE} is fixed in python 3.15.3, so delete {CVE} from "
                 "AUDIT_IGNORE in .mise/config.toml and lift python to a fixed release"
             ),
             id = "listed-fixed"
         ),
         param(
             ALIAS,
-            vulnerability("3.15.4", aliases=(ALIAS,)),
+            vulnerability("3.15.3", aliases=(ALIAS,)),
             (
-                f"{CVE} is fixed in python 3.15.4, so delete {ALIAS} from "
+                f"{CVE} is fixed in python 3.15.3, so delete {ALIAS} from "
                 "AUDIT_IGNORE in .mise/config.toml and lift python to a fixed release"
             ),
             id = "listed-alias-fixed"
         ),
         param(
             f"{ALIAS} {CVE}",
-            vulnerability("3.15.4", aliases=(ALIAS,)),
+            vulnerability("3.15.3", aliases=(ALIAS,)),
             (
-                f"{CVE} is fixed in python 3.15.4, so delete {CVE} and {ALIAS} from "
+                f"{CVE} is fixed in python 3.15.3, so delete {CVE} and {ALIAS} from "
                 "AUDIT_IGNORE in .mise/config.toml and lift python to a fixed release"
             ),
             id = "listed-id-and-alias-fixed"
