@@ -74,7 +74,7 @@ describe('pawnAt', () => {
     expect(decades.pawnAt(10, 20)).toBe('translate(-1.43 -0.32) scale(0.5079)')
   })
 
-  it('reads the pawn as an outline python-chess draws', () => {
+  it('reads the pawn as the outline of Burnett’s drawing', () => {
     expect(decades.pawn).toMatch(/^M22\.5 9c/u)
   })
 })

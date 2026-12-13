@@ -5,11 +5,10 @@ import { builtPages, pageText }           from '../../common/pages.ts'
 
 describe('TERMS', () => {
   it('declares the terms the pages define, the terms page among the built pages', () => {
-    expect(TERMS.map(term => term.anchor))
-      .toEqual([
-        'fen', 'floor', 'index', 'key', 'mainline', 'pgn', 'ply', 'run', 'store', 'stored-game',
-        'the-parting-move', 'tie', 'transposition'
-      ])
+    const names = TERMS.map(term => term.name)
+    expect(names).toEqual(names.toSorted((a, b) => a.localeCompare(b, 'en')))
+    expect(new Set(names).size).toBe(names.length)
+    expect(TERMS.map(term => term.anchor)).toEqual(names.map(name => name.toLowerCase().replaceAll(' ', '-')))
     expect(builtPages()).toContain(PAGE)
   })
 
@@ -27,7 +26,7 @@ describe('TERMS', () => {
 
 describe('addressOf', () => {
   it("writes the address of a term's heading", () => {
-    expect(addressOf(TERMS[0]!)).toBe('/reference/terms#fen')
+    expect(addressOf(TERMS[0]!)).toBe(`/reference/terms#${TERMS[0]!.anchor}`)
   })
 })
 

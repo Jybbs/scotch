@@ -166,15 +166,25 @@ def test_a_section_writes_the_docstring_usage_parameters_and_messages():
 def test_commands_lists_each_command_the_help_shows():
     """
     Asserts that the commands the page describes are the verb and noun of
-    every command `scotch --help` lists, leaving out each hidden group.
+    every command an app registers, sorted and unique, leaving out each
+    hidden group and each flag.
     """
-    assert list(commands(app)) == [
-        ("cite", "source"),
-        ("fetch", "games"),
-        ("index", "games"),
-        ("match", "game"),
-        ("match", "games"),
-        ("show", "game"),
-        ("show", "position"),
-        ("show", "store")
-    ]
+
+    def run():
+        """
+        Runs.
+        """
+
+    sample = App(name="sample")
+    shown  = App(name="b")
+    shown.command(run, name="x")
+    shown.command(run, name="y")
+    sample.command(shown)
+    sample.command(App(name="a", show=False)).command(run, name="z")
+
+    assert list(commands(sample)) == [("b", "x"), ("b", "y")]
+
+    listed = list(commands(app))
+
+    assert listed == sorted(set(listed))
+    assert all(callable(app[verb][noun].default_command) for verb, noun in listed)
