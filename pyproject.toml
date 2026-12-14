@@ -116,7 +116,7 @@ filterwarnings           = [
 ]
 markers                  = [
     "network: reaches a service over the network, so the default run deselects it and a selected run lets it open a connection",
-    "slow: runs longer than a few seconds, so a fast local run deselects it"
+    "slow: runs longer than a few seconds"
 ]
 norecursedirs            = ["common", "fixtures"]
 python_files             = ["*.py"]

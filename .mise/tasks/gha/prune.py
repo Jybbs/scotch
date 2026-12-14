@@ -45,7 +45,8 @@ class Entry:
     opens on the runner's platform and architecture, then `-mbx-`, the
     cache generation, the toolchain's hash, and the commit, which a dispatch
     save follows with its run, and for a download or batch cache opens on
-    `batches-`, `deployed-`, `downloads-`, `store-`, or `uv-`.
+    `batches-`, `deployed-`, `downloads-`, `site-`, `store-`, `total-`, or
+    `uv-`.
     """
 
     ref: str
