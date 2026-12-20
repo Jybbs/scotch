@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from 'node:child_process'
+import { type ChildProcess, execFile, execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
@@ -17,6 +17,11 @@ function browserSession() {
   const env = { AGENT_BROWSER_EXECUTABLE_PATH, HOME, PATH, SystemRoot, TEMP, TMPDIR, USERPROFILE }
   const args = ['--config', config, '--session', randomUUID(), '--args', '--mute-audio']
   const run = (...command: string[]) => execute(name, [...args, ...command], { env })
+  const opening = new Set<ChildProcess>()
+
+  function cancelOpen() {
+    for (const child of opening) child.kill('SIGKILL')
+  }
 
   function detach() {
     process.off('exit', stop)
@@ -24,6 +29,7 @@ function browserSession() {
   }
 
   function stop() {
+    cancelOpen()
     execFileSync(name, [...args, 'close'], { env, timeout: 10_000 })
     detach()
   }
@@ -40,8 +46,18 @@ function browserSession() {
   for (const signal of signals) process.prependOnceListener(signal, interrupt)
   return {
     async close() {
+      cancelOpen()
       await run('close')
       detach()
+    },
+    async open(url: string) {
+      const pending = run('open', url)
+      opening.add(pending.child)
+      try {
+        await pending
+      } finally {
+        opening.delete(pending.child)
+      }
     },
     run
   }
@@ -76,7 +92,7 @@ export const canvasBrowser = defineBrowserProvider({
         connection = undefined
         page = next
         session ??= browserSession()
-        await session.run('open', url)
+        await session.open(url)
       },
       async getCDPSession(sessionId) {
         if (!session || !page || page.searchParams.get('sessionId') !== sessionId) throw new Error('Unknown canvas session')

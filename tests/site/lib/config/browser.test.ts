@@ -1,6 +1,8 @@
-import { spawnSync } from 'node:child_process'
+import { fork } from 'node:child_process'
+import { once } from 'node:events'
 import fs from 'node:fs'
 import path from 'node:path'
+import { text } from 'node:stream/consumers'
 
 import { expect, it, vi } from 'vitest'
 
@@ -44,28 +46,48 @@ it('connects coverage only to the requested orchestrator and session', async () 
   expect(connected).toHaveBeenCalledExactlyOnceWith(target.webSocketDebuggerUrl)
 })
 
-test.for(['close', 'SIGTERM', 'exit'])('isolates the browser and closes its own session on %s', (end, { repo }) => {
-  const cli = repo.write(
-    'agent-browser',
-    [
-      `#!${process.execPath}`,
-      "const { appendFileSync } = require('node:fs')",
-      "const browser = Object.keys(process.env).filter(key => key.startsWith('AGENT_BROWSER_'))",
-      "appendFileSync('calls', JSON.stringify({ args: process.argv.slice(2), browser }) + '\\n')"
-    ].join('\n')
-  )
-  fs.chmodSync(cli, 0o700)
-  const provider = new URL('../../../../docs/.vitepress/config/browser.ts', import.meta.url)
-  const script = `
-    import { canvasBrowser } from '${provider.href}'
-    process.once('SIGTERM', () => process.exit(143))
-    const provider = canvasBrowser.providerFactory({ browser: { registerCommand() {} } })
-    await provider.openPage('canvas', '${url}')
-    if (process.argv[2] === 'close') await provider.close()
-    if (process.argv[2] === 'SIGTERM') process.kill(process.pid, 'SIGTERM')
+function browserCli(interrupt: boolean) {
+  return `#!${process.execPath}
+    const { appendFileSync } = require('node:fs')
+    const browser = Object.keys(process.env).filter(key => key.startsWith('AGENT_BROWSER_'))
+    const args = process.argv.slice(2)
+    appendFileSync('calls', JSON.stringify({ args, browser }) + '\\n')
+    if (${interrupt} && args.includes('open')) {
+      // Keep open pending until canceled or the provider exits and closes stdin.
+      process.stdin.resume()
+      process.kill(process.ppid, 'SIGTERM')
+    }
   `
-  const result = spawnSync(process.execPath, [repo.write('check.mjs', script), end], {
+}
+
+const provider = new URL('../../../../docs/.vitepress/config/browser.ts', import.meta.url)
+const script = `
+  import assert from 'node:assert/strict'
+  import { canvasBrowser } from '${provider.href}'
+  const provider = canvasBrowser.providerFactory({ browser: { registerCommand() {} } })
+  const end = process.argv[2]
+  process.once('SIGTERM', () => {
+    process.exitCode = 143
+    process.channel.unref()
+  })
+  const opening = provider.openPage('canvas', '${url}')
+  if (end === 'SIGTERM during open') await assert.rejects(opening, { signal: 'SIGKILL' })
+  else await opening
+  if (end === 'close') await provider.close()
+  if (end === 'SIGTERM') {
+    process.channel.ref()
+    process.send('ready')
+  }
+`
+
+const endings = ['close', 'SIGTERM', 'SIGTERM during open', 'exit']
+
+test.for(endings)('isolates the browser and closes its own session on %s', async (end, { repo, onTestFinished }) => {
+  fs.chmodSync(repo.write('agent-browser', browserCli(end === 'SIGTERM during open')), 0o700)
+  const child = fork(repo.write('check.mjs', script), [end], {
     cwd: repo.root,
+    execArgv: [],
+    silent: true,
     env: {
       AGENT_BROWSER_AUTO_CONNECT: 'true',
       AGENT_BROWSER_CDP: '9222',
@@ -75,8 +97,15 @@ test.for(['close', 'SIGTERM', 'exit'])('isolates the browser and closes its own 
       PATH: [repo.root, path.dirname(process.execPath)].join(path.delimiter)
     }
   })
-  expect(result.stderr.toString()).toBe('')
-  expect(result.status).toBe(end === 'SIGTERM' ? 143 : 0)
+  onTestFinished(() => {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
+  })
+  child.once('message', (message) => {
+    if (message === 'ready') child.kill('SIGTERM')
+  })
+  const [[status], stderr] = await Promise.all([once(child, 'exit'), text(child.stderr!)])
+  expect(stderr).toBe('')
+  expect(status).toBe(end.startsWith('SIGTERM') ? 143 : 0)
   const calls = fs
     .readFileSync(path.join(repo.root, 'calls'), 'utf8')
     .trim()
