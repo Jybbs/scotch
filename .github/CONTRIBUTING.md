@@ -7,7 +7,9 @@ Every change to *Scotch* starts from an issue, lands on a branch named for that 
 1. Clone the repository and install its tools through the commands the **[Guide](https://scotch.fyi/guide/)** gives, which install every tool `.mise/config.toml` pins at the checksum `.mise/mise.lock` records
 2. Run `mise doctor project`, which names each condition the clone still lacks beside the command that supplies it
 
-Bun and uv share downloads across worktrees through their default caches. Each worktree has its own `docs/node_modules`, `tests/node_modules` link, and `.venv`. Run `mise run site:install` before the first browser test. The canvas tests run in a muted Chrome session through `agent-browser`. Set `AGENT_BROWSER_EXECUTABLE_PATH` if Chrome is outside the usual search path. CI verifies the pinned Chrome headless shell before each run, including on a cache hit.
+Bun and uv share downloads across worktrees through their default caches. Each worktree has its own `docs/node_modules`, `tests/node_modules` link, and `.venv`. Run `mise run site:install` before the first browser test.
+
+The canvas tests start a muted Chrome session with a fresh profile. Set `AGENT_BROWSER_EXECUTABLE_PATH` if Chrome is outside the usual search path. The tests ignore other browser settings. CI installs the system libraries and fonts and verifies the pinned Chrome headless shell even on a cache hit. `mise lift` updates the archive version and SHA-256 digest together when Chrome for Testing publishes a newer stable release. It also updates both package URLs in `hk.pkl` with the hk version.
 
 An existing `rust/target` directory can keep its contents under the pinned compiler cache. Run `mise x -- mbx adopt --dry-run rust` to preview the move and `mise x -- mbx adopt rust` to make it. The project enables mbx through mise, so no global setup is needed.
 

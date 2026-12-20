@@ -12,11 +12,15 @@ standard library alone, and calls the `gh` that `.mise/config.toml` pins.
 from dataclasses import dataclass
 from json        import loads
 from operator    import attrgetter
+from re          import compile
 from subprocess  import run
 from typing      import Self
 
 DATA     = ("batches-", "deployed-", "downloads-", "site-", "store-", "total-")
-PLATFORM = ("bun-", "chrome-", "uv-")
+RUNNER   = r"(?:Linux|macOS|Windows)-(?:X64|ARM64|X86|ARM)"
+PLATFORM = compile(
+    rf"(?:bun|uv)-{RUNNER}-[0-9a-f]{{64}}|chrome-{RUNNER}-[0-9]+(?:\.[0-9]+){{3}}"
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -83,7 +87,7 @@ class Entry:
         """
         fields = self.key.split("-")
 
-        if self.key.startswith(PLATFORM):
+        if PLATFORM.fullmatch(self.key):
             return self.ref, self.key.rpartition("-")[0]
 
         if self.key.startswith(DATA):
@@ -147,7 +151,8 @@ class Store:
             entries = tuple(
                 Entry(**entry)
                 for entry in loads(listing.stdout)
-                if entry["key"].startswith(("mise-v1-", "v0-rust-", *DATA, *PLATFORM))
+                if entry["key"].startswith(("mise-v1-", "v0-rust-", *DATA))
+                or PLATFORM.fullmatch(entry["key"])
                 or "-mbx-" in entry["key"]
             )
         )

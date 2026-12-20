@@ -9,6 +9,7 @@ advisories it clears, beside the error an answer that is no JSON raises.
 from collections.abc import Callable
 from common.sample   import Sample
 from datetime        import UTC, datetime, timedelta
+from hashlib         import sha256
 from json            import dumps, loads as from_json
 from pathlib         import Path
 from pydantic        import ValidationError
@@ -18,10 +19,12 @@ from pytest_subprocess.fake_process import FakeProcess
 from subprocess import CalledProcessError
 from tomllib    import loads
 
-from scotch.pins.managers import ActionPins, BunPins, CargoPins, MisePins, UvPins
-from scotch.pins.schemas  import Advisory, Edit, Exemption, Lift, Pardon, Spelling
-from scotch.pins.trees    import Tree
-from scotch.repo.checks   import NodeTypesCheck, PinCheck, ScriptCheck
+from scotch.pins.managers import (
+    ActionPins, BunPins, CargoPins, ChromePins, MisePins, UvPins
+)
+from scotch.pins.schemas import Advisory, Edit, Exemption, Lift, Pardon, Spelling
+from scotch.pins.trees   import Tree
+from scotch.repo.checks  import NodeTypesCheck, PinCheck, ScriptCheck
 
 
 def crossing(outdated: Callable[..., None], releases: Callable[..., None]):
@@ -1062,6 +1065,81 @@ def test_an_npm_package_the_window_holds_back_is_held_or_exempted(
             value = "5.1.0"
         ),
     )
+
+
+def test_chrome_lifts_the_archive_and_its_digest_together(fp: FakeProcess, tree: Tree):
+    """
+    Checks a patch release, a stale listing, and a malformed response.
+    """
+    action = tree.root / ".github/actions/provision/action.yml"
+    action.write_text("CHROME_REVISION: '159.0.1.9'\nCHROME_SHA256: 'old'\n")
+    pins = ChromePins(tree=tree)
+
+    def download(process: FakePopen):
+        """
+        Writes the archive where curl would have saved it.
+        """
+        Path(process.args[-2]).write_bytes(b"archive")
+
+    for version in ("159.0.1.10", "159.0.1.9", "invalid"):
+        fp.register(
+            [
+                "curl",
+                "--fail",
+                "--silent",
+                "https://googlechromelabs.github.io/chrome-for-testing/"
+                "LATEST_RELEASE_STABLE"
+            ],
+            stdout = version
+        )
+
+    fp.register(
+        [
+            "curl", "--fail", "--location", "--silent", "--output",
+            fp.any(),
+            "https://storage.googleapis.com/chrome-for-testing-public/159.0.1.10/"
+            "linux64/chrome-headless-shell-linux64.zip"
+        ],
+        callback = download
+    )
+
+    [lift] = pins.lifts()
+    lift.write(tree.root)
+
+    assert lift.name == "chrome"
+    assert action.read_text() == (
+        "CHROME_REVISION: '159.0.1.10'\n"
+        f"CHROME_SHA256: '{sha256(b'archive').hexdigest()}'\n"
+    )
+    assert list(pins.lifts()) == []
+
+    with raises(ValueError, match="Invalid Chrome"):
+        list(pins.lifts())
+
+    action.write_text("")
+    assert list(pins.lifts()) == []
+
+
+def test_hk_lifts_both_package_urls_with_the_tool(
+    outdated : Callable[..., None],
+    releases : Callable[..., None],
+    tree     : Tree
+):
+    """
+    Checks both occurrences of the version in each Pkl package URL.
+    """
+    config  = tree.root / "hk.pkl"
+    package = "package://github.com/jdx/hk/releases/download/v1.0/hk@1.0"
+    text    = f'amends "{package}#/Config.pkl"\nimport "{package}#/Builtins.pkl"'
+    config.write_text(text)
+    outdated(hk=("1.0", "1.1"))
+    releases("hk", {"version": "1.1"})
+
+    [lift] = MisePins(tree=tree).lifts()
+    lift.write(tree.root)
+
+    assert lift.bump == "hk@1.1"
+    assert config.read_text() == text.replace("1.0", "1.1")
 
 
 def test_node_inside_the_major_of_the_newest_types_waits_out_the_window(

@@ -100,12 +100,14 @@ runs:
         path: ${{ steps.bun-dir.outputs.path }}
         restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
     - name: Install the site's packages and select Chrome for Testing
+      env:
+        CHROME_REVISION: '159.0.8154.6'
       id: browser
       if: ${{ inputs.browser == 'true' }}
       shell: bash
       run: |
         mise run site:install
-        echo "revision=159.0.8154.6" >> "$GITHUB_OUTPUT"
+        echo "revision=$CHROME_REVISION" >> "$GITHUB_OUTPUT"
     - name: Save Bun downloads
       if: ${{ github.ref == 'refs/heads/main' && inputs.downloads == 'warm' && steps.bun.outputs.cache-primary-key && steps.bun.outputs.cache-hit != 'true' }}
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
@@ -128,11 +130,25 @@ runs:
         mkdir -p .cache
         curl -fsSL "https://storage.googleapis.com/chrome-for-testing-public/$REVISION/linux64/chrome-headless-shell-linux64.zip" -o .cache/chrome.zip
     - name: Verify and unpack Chrome
+      env:
+        CHROME_SHA256: '77a6442fd3c8acd3bef9e1067fc26f5ef464277d22f0e8cb58dc3e4077a3e458'
       if: ${{ inputs.browser == 'true' }}
       shell: bash
       run: |
-        echo "77a6442fd3c8acd3bef9e1067fc26f5ef464277d22f0e8cb58dc3e4077a3e458  .cache/chrome.zip" | sha256sum --check
+        echo "$CHROME_SHA256  .cache/chrome.zip" | sha256sum --check
         unzip -q .cache/chrome.zip -d "$RUNNER_TEMP"
+    - name: Install Chrome's system dependencies
+      if: ${{ inputs.browser == 'true' }}
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          fonts-freefont-ttf fonts-ipafont-gothic fonts-liberation fonts-noto-color-emoji \
+          fonts-tlwg-loma-otf fonts-unifont fonts-wqy-zenhei libasound2t64 libatk-bridge2.0-0t64 \
+          libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 libdbus-1-3 libdrm2 libfontconfig1 \
+          libfreetype6 libgbm1 libglib2.0-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 \
+          libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 xfonts-cyrillic \
+          xfonts-scalable xvfb
     - name: Save the browser
       if: ${{ github.ref == 'refs/heads/main' && inputs.downloads == 'warm' && inputs.browser == 'true' && steps.chromium.outputs.cache-hit != 'true' }}
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9

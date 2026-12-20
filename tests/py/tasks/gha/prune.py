@@ -121,16 +121,24 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
             "refs/heads/175/mbx-rust-build", "2026-10-03T12:00:00Z"
         ),
         (
-            26, "bun-Linux-X64-aaaa", "refs/heads/main", "2026-09-30T12:00:00Z"
+            26,
+            "bun-Linux-X64-" + "a" * 64,
+            "refs/heads/main", "2026-09-30T12:00:00Z"
         ),
         (
-            27, "bun-Linux-X64-bbbb", "refs/heads/main", "2026-10-02T12:00:00Z"
+            27,
+            "bun-Linux-X64-" + "b" * 64,
+            "refs/heads/main", "2026-10-02T12:00:00Z"
         ),
-        (28, "bun-Linux-ARM64-aaaa", "refs/heads/main", "2026-09-30T12:00:00Z"),
-        (29, "uv-Linux-X64-aaaa", "refs/heads/main", "2026-09-30T12:00:00Z"),
-        (30, "uv-Linux-X64-bbbb", "refs/heads/main", "2026-10-02T12:00:00Z"),
-        (31, "chrome-Linux-X64-1", "refs/heads/main", "2026-09-30T12:00:00Z"),
-        (32, "chrome-Linux-X64-2", "refs/heads/main", "2026-10-02T12:00:00Z")
+        (28, "bun-Linux-ARM64-" + "a" * 64, "refs/heads/main", "2026-09-30T12:00:00Z"),
+        (29, "uv-Linux-X64-" + "a" * 64, "refs/heads/main", "2026-09-30T12:00:00Z"),
+        (30, "uv-Linux-X64-" + "b" * 64, "refs/heads/main", "2026-10-02T12:00:00Z"),
+        (31, "chrome-Linux-X64-1.0.0.1", "refs/heads/main", "2026-09-30T12:00:00Z"),
+        (32, "chrome-Linux-X64-1.0.0.2", "refs/heads/main", "2026-10-02T12:00:00Z"),
+        (33, "bun-aaaa", "refs/heads/main", "2026-09-30T12:00:00Z"),
+        (34, "bun-bbbb", "refs/heads/main", "2026-10-02T12:00:00Z"),
+        (35, "chrome-Linux-X64-1", "refs/heads/main", "2026-09-30T12:00:00Z"),
+        (36, "uv-Linux-X64-aaaa", "refs/heads/main", "2026-09-30T12:00:00Z")
     )
     fp.register(["gh", "cache", "delete", fp.any()], occurrences=14)
 

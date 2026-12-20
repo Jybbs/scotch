@@ -2,6 +2,7 @@ import { once } from 'node:events'
 
 interface Target {
   type: string
+  url: string
   webSocketDebuggerUrl: string
 }
 
@@ -26,14 +27,14 @@ export class CoverageSession extends EventTarget {
     })
   }
 
-  static async connect(endpoint: string): Promise<CoverageSession> {
+  static async connect(endpoint: string, orchestrator: string): Promise<CoverageSession> {
     const url = new URL('/json/list', endpoint)
     url.protocol = 'http:'
     const response = await fetch(url)
     if (!response.ok) throw new Error(`Chrome target listing failed with ${response.status}`)
     const targets: Target[] = await response.json()
-    const page = targets.find((target) => target.type === 'page')
-    if (!page) throw new Error('No canvas page is open')
+    const page = targets.find((target) => target.type === 'page' && target.url === orchestrator)
+    if (!page) throw new Error(`No canvas page matches ${orchestrator}`)
     const socket = new WebSocket(page.webSocketDebuggerUrl)
     await new Promise<void>((resolve, reject) => {
       socket.addEventListener('open', () => resolve(), { once: true })

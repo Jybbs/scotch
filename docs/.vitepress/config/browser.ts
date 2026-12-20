@@ -1,5 +1,6 @@
-import { execFile } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
 import { defineBrowserProvider } from '@vitest/browser'
@@ -8,6 +9,43 @@ import { CoverageSession } from './chrome.ts'
 
 const execute = promisify(execFile)
 const name = 'agent-browser'
+const config = fileURLToPath(new URL('./agent-browser.json', import.meta.url))
+const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
+
+function browserSession() {
+  const { AGENT_BROWSER_EXECUTABLE_PATH, HOME, PATH, SystemRoot, TEMP, TMPDIR, USERPROFILE } = process.env
+  const env = { AGENT_BROWSER_EXECUTABLE_PATH, HOME, PATH, SystemRoot, TEMP, TMPDIR, USERPROFILE }
+  const args = ['--config', config, '--session', randomUUID(), '--args', '--mute-audio']
+  const run = (...command: string[]) => execute(name, [...args, ...command], { env })
+
+  function detach() {
+    process.off('exit', stop)
+    for (const signal of signals) process.off(signal, interrupt)
+  }
+
+  function stop() {
+    execFileSync(name, [...args, 'close'], { env, timeout: 10_000 })
+    detach()
+  }
+
+  function interrupt(signal: NodeJS.Signals) {
+    try {
+      stop()
+    } finally {
+      if (!process.listenerCount(signal)) process.kill(process.pid, signal)
+    }
+  }
+
+  process.once('exit', stop)
+  for (const signal of signals) process.prependOnceListener(signal, interrupt)
+  return {
+    async close() {
+      await run('close')
+      detach()
+    },
+    run
+  }
+}
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
@@ -19,33 +57,39 @@ export const canvasBrowser = defineBrowserProvider({
   name,
   supportedBrowser: ['chrome'],
   providerFactory(project) {
-    const session = randomUUID()
-    const run = (...args: string[]) => execute(name, ['--session', session, ...args])
+    let session: ReturnType<typeof browserSession> | undefined
+    let page: URL | undefined
     let connection: CoverageSession | undefined
-    let started = false
 
     project.browser!.registerCommand('__vitest_viewport', async (_, { height, width }) => {
-      await run('set', 'viewport', String(width), String(height))
+      await session!.run('set', 'viewport', String(width), String(height))
     })
 
     return {
       name,
       supportsParallelism: false,
       getCommandsContext: () => ({}),
-      async openPage(_, url) {
-        started = true
-        await run('--args', '--mute-audio', 'open', url)
+      async openPage(sessionId, url) {
+        const next = new URL(url)
+        if (next.searchParams.get('sessionId') !== sessionId) throw new Error('Invalid canvas session URL')
+        connection?.close()
+        connection = undefined
+        page = next
+        session ??= browserSession()
+        await session.run('open', url)
       },
-      async getCDPSession() {
+      async getCDPSession(sessionId) {
+        if (!session || !page || page.searchParams.get('sessionId') !== sessionId) throw new Error('Unknown canvas session')
         if (!connection) {
-          const { stdout } = await run('get', 'cdp-url')
-          connection = await CoverageSession.connect(stdout.trim())
+          const { stdout } = await session.run('get', 'cdp-url')
+          connection = await CoverageSession.connect(stdout.trim(), page.href)
         }
         return connection
       },
       async close() {
         connection?.close()
-        if (started) await run('close')
+        await session?.close()
+        session = undefined
       }
     }
   }
