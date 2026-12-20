@@ -1,6 +1,6 @@
 import { clamp } from '@vueuse/core'
 
-import * as timing   from '../motion/timing.ts'
+import * as timing from '../motion/timing.ts'
 import type { Cell } from './mosaic.ts'
 
 /**
@@ -9,9 +9,9 @@ import type { Cell } from './mosaic.ts'
  * opacity.
  */
 export interface Placed {
-  alpha : number
-  away  : number
-  turn  : number
+  alpha: number
+  away: number
+  turn: number
 }
 
 /**
@@ -23,12 +23,12 @@ export interface Placed {
  * starts.
  */
 export interface PourTuning {
-  fade  : number
-  lift  : number
-  pour  : number
-  reach : number
-  spin  : number
-  wait  : number
+  fade: number
+  lift: number
+  pour: number
+  reach: number
+  spin: number
+  wait: number
 }
 
 /**
@@ -36,21 +36,21 @@ export interface PourTuning {
  * its course it stands as a share, and the moment its course resumes.
  */
 interface Course {
-  on    : boolean
-  share : number
-  wait  : number
+  on: boolean
+  share: number
+  wait: number
 }
 
 /**
  * The pour every reader meets, timed by the site's pour and lift.
  */
 export const POUR_TUNING: Readonly<PourTuning> = {
-  fade  : 1 / 3,
-  lift  : timing.DURATIONS.lift,
-  pour  : timing.DURATIONS.pour,
-  reach : 0.42,
-  spin  : 2.4,
-  wait  : 140
+  fade: 1 / 3,
+  lift: timing.DURATIONS.lift,
+  pour: timing.DURATIONS.pour,
+  reach: 0.42,
+  spin: 2.4,
+  wait: 140
 }
 
 /**
@@ -60,10 +60,10 @@ export const POUR_TUNING: Readonly<PourTuning> = {
  * the site's boards does.
  */
 export class Pour {
-  readonly #cells   : readonly Cell[]
-  readonly #courses : Course[]
-  readonly #ease    = timing.bezier(timing.CURVES.glide)
-  readonly #tuning  : PourTuning
+  readonly #cells: readonly Cell[]
+  readonly #courses: Course[]
+  readonly #ease = timing.bezier(timing.CURVES.glide)
+  readonly #tuning: PourTuning
 
   /**
    * Starts every piece out of its cell.
@@ -73,9 +73,9 @@ export class Pour {
    *   tuning : How the pieces pour.
    */
   constructor(cells: readonly Cell[], tuning: PourTuning = POUR_TUNING) {
-    this.#cells   = cells
+    this.#cells = cells
     this.#courses = cells.map(() => ({ on: false, share: 0, wait: 0 }))
-    this.#tuning  = tuning
+    this.#tuning = tuning
   }
 
   /**
@@ -96,12 +96,12 @@ export class Pour {
     for (const [index, course] of this.#courses.entries()) {
       const on = progress >= this.#cells[index]!.at
       if (on !== course.on) {
-        course.on   = on
+        course.on = on
         course.wait = on ? now + this.#cells[index]!.drift * this.#tuning.wait : now
       }
-      const step   = on ? elapsed / this.#tuning.pour : -elapsed / this.#tuning.lift
-      const held   = now < course.wait
-      const moved  = held ? course.share : clamp(course.share + step, 0, 1)
+      const step = on ? elapsed / this.#tuning.pour : -elapsed / this.#tuning.lift
+      const held = now < course.wait
+      const moved = held ? course.share : clamp(course.share + step, 0, 1)
       course.share = moving ? moved : Number(on)
       if (course.share !== Number(on)) short = true
     }
@@ -121,9 +121,9 @@ export class Pour {
     if (share <= 0) return undefined
     const left = 1 - this.#ease(share)
     return {
-      alpha : Math.min(1, share / this.#tuning.fade),
-      away  : left * reach * this.#tuning.reach,
-      turn  : left * (this.#cells[index]!.drift - 0.5) * this.#tuning.spin
+      alpha: Math.min(1, share / this.#tuning.fade),
+      away: left * reach * this.#tuning.reach,
+      turn: left * (this.#cells[index]!.drift - 0.5) * this.#tuning.spin
     }
   }
 }

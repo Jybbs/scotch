@@ -1,10 +1,10 @@
-import type { HeadConfig }      from 'vitepress'
+import type { HeadConfig } from 'vitepress'
 import { describe, expect, it } from 'vitest'
 
-import { CARD }               from '../../../../docs/.vitepress/lib/cards/draw.ts'
+import { CARD } from '../../../../docs/.vitepress/lib/cards/draw.ts'
 import { pageHead, siteHead } from '../../../../docs/.vitepress/lib/config/head.ts'
-import { builtPages }         from '../../common/pages.ts'
-import { FACTS as COMMON }    from '../../common/repo.ts'
+import { builtPages } from '../../common/pages.ts'
+import { FACTS as COMMON } from '../../common/repo.ts'
 
 const FACTS = { ...COMMON, homepage: 'https://scotch.fyi', host: 'scotch.fyi' }
 
@@ -12,8 +12,7 @@ const headOf = (relativePath: string, description = 'Keys.', title = 'Position K
   pageHead(FACTS, { description, relativePath, title }, 'Scotch')
 
 const read = (head: HeadConfig[], key: string): string | undefined => {
-  const tag = head.find(([, attributes]) =>
-    [attributes.property, attributes.name, attributes.rel].includes(key))
+  const tag = head.find(([, attributes]) => [attributes.property, attributes.name, attributes.rel].includes(key))
   return tag?.[1][key === 'canonical' ? 'href' : 'content']
 }
 
@@ -54,7 +53,7 @@ describe('pageHead', () => {
     ['og:title', 'Scotch'],
     ['og:type', 'website']
   ])("gives the front page and the not-found page the site's own %s", (key, value) => {
-    const heads = ['index.md', '404.md'].map(page => read(headOf(page, 'Ignored.', 'Ignored'), key))
+    const heads = ['index.md', '404.md'].map((page) => read(headOf(page, 'Ignored.', 'Ignored'), key))
     expect(heads).toEqual([value, value])
   })
 })
@@ -68,19 +67,19 @@ describe('pageHead on any page', () => {
     ['index.md', 'WebSite'],
     ['methods/keys.md', 'TechArticle']
   ])('describes %s as a schema.org %s naming its title, address, and description', (page, type) => {
-    const head   = headOf(page)
+    const head = headOf(page)
     const script = head.find(([tag]) => tag === 'script')
     expect(script?.[1]).toEqual({ type: 'application/ld+json' })
     expect(JSON.parse(String(script?.[2]))).toEqual({
-      '@context'  : 'https://schema.org',
-      '@type'     : type,
-      description : read(head, 'og:description'),
-      name        : read(head, 'og:title'),
-      url         : read(head, 'og:url')
+      '@context': 'https://schema.org',
+      '@type': type,
+      description: read(head, 'og:description'),
+      name: read(head, 'og:title'),
+      url: read(head, 'og:url')
     })
   })
 
-  it.each(builtPages())('keeps the image text of %s within the 420 characters X reads', page => {
+  it.each(builtPages())('keeps the image text of %s within the 420 characters X reads', (page) => {
     expect(read(headOf(page), 'twitter:image:alt')?.length).toBeLessThanOrEqual(420)
   })
 })

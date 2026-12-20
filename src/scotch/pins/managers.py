@@ -789,11 +789,12 @@ class UvPins(Pins):
             if (pin := pinned(requirement))
         ]
 
-    def audit(self, *targets: Path) -> frozenset[Advisory]:
+    def audit(self, *targets: Path, upgraded: bool = False) -> frozenset[Advisory]:
         """
         Runs `uv audit` over the project at each of `targets` that is a
         directory and over the task script at each that is a file, which
-        exits 1 where it reports any advisory.
+        exits 1 where it reports any advisory. For the upgraded scratch
+        project, use the same cutoff that produced its lock.
 
         Raises:
             subprocess.CalledProcessError: Where an audit exits with any
@@ -808,11 +809,12 @@ class UvPins(Pins):
                 self.tree.audit(
                     "uv",
                     "audit",
-                    "--frozen",
+                    "--locked",
                     "--output-format",
                     "json",
                     "--preview-features",
                     "audit-command,json-output",
+                    *("--exclude-newer", instant(self.now)) if upgraded else (),
                     *("--project", target) if target.is_dir() else ("--script", target)
                 )
             ).vulnerabilities
@@ -850,7 +852,7 @@ class UvPins(Pins):
             cleared = self.audit(
                 self.tree.root,
                 *(script.path for script in checkout.scripts)
-            ) - self.audit(upgraded, required)
+            ) - self.audit(upgraded, upgraded=True) - self.audit(required)
 
             for package in locked.packages:
                 if (

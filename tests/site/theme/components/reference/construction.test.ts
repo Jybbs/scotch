@@ -2,12 +2,12 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
-import { SUBPATHS }     from '../../../../../docs/.vitepress/lib/reference/construction.ts'
-import { MARKS }        from '../../../../../docs/.vitepress/lib/reference/marks.ts'
+import { SUBPATHS } from '../../../../../docs/.vitepress/lib/reference/construction.ts'
+import { MARKS } from '../../../../../docs/.vitepress/lib/reference/marks.ts'
 import { Construction } from '../../../../../docs/.vitepress/theme/components/reference/construction.ts'
-import { test }         from '../../../common/clock.ts'
+import { test } from '../../../common/clock.ts'
 import { reduceMotion } from '../../../common/motion.ts'
-import { onScreen }     from '../../../common/unfold.ts'
+import { onScreen } from '../../../common/unfold.ts'
 
 const LAST = MARKS.guides.length - 1
 
@@ -22,14 +22,14 @@ function settled(clock: typeof vi): ReturnType<typeof mount> {
 describe('Construction', () => {
   test('rests on the last length, with each before it seen', ({ clock }) => {
     const drawn = settled(clock)
-    const state = drawn.findAll('g[data-state]').map(guide => guide.attributes('data-state'))
+    const state = drawn.findAll('g[data-state]').map((guide) => guide.attributes('data-state'))
     expect(state.at(-1)).toBe('now')
-    expect(state.slice(0, -1).every(item => item === 'seen')).toBe(true)
+    expect(state.slice(0, -1).every((item) => item === 'seen')).toBe(true)
     expect(drawn.find('b').text()).toBe(String(MARKS.guides[LAST]!.length))
   })
 
   test('reserves the digits of the longest length beside its figure', ({ clock }) => {
-    const digits = Math.max(...MARKS.guides.map(item => String(item.length).length))
+    const digits = Math.max(...MARKS.guides.map((item) => String(item.length).length))
     expect(settled(clock).find('b').attributes('style')).toContain(`min-width: ${digits}ch`)
   })
 
@@ -52,7 +52,10 @@ describe('Construction', () => {
   test('steps through the lengths, naming each by its units', async ({ clock }) => {
     const drawn = settled(clock)
     expect(drawn.find('output [data-at]').text()).toContain(`${MARKS.guides[LAST]!.length} units`)
-    await drawn.findAll('button').find(button => button.text() === 'Back')!.trigger('click')
+    await drawn
+      .findAll('button')
+      .find((button) => button.text() === 'Back')!
+      .trigger('click')
     expect(drawn.find('output [data-at]').text()).toContain(`${MARKS.guides[LAST - 1]!.length} units`)
   })
 })
@@ -61,16 +64,15 @@ describe('Construction, as it unfolds', () => {
   test('traces the outline with its nib and then draws each length as it unfolds', async ({ clock }) => {
     const show = onScreen()
     Object.assign(SVGElement.prototype, {
-      getPointAtLength : vi.fn<() => { x: number, y: number }>(() => ({ x: 1, y: 2 })),
-      getTotalLength   : vi.fn<() => number>(() => 100)
+      getPointAtLength: vi.fn<() => { x: number; y: number }>(() => ({ x: 1, y: 2 })),
+      getTotalLength: vi.fn<() => number>(() => 100)
     })
     const drawn = mount(Construction, { attachTo: document.body })
     await show()
     await flushPromises()
     expect(drawn.find('[data-at] h4').text()).toBe('The outline')
     expect(drawn.find('b').text()).toBe('0')
-    expect(drawn.findAll('g[data-state]').every(guide => guide.attributes('data-state') === 'next'))
-      .toBe(true)
+    expect(drawn.findAll('g[data-state]').every((guide) => guide.attributes('data-state') === 'next')).toBe(true)
     clock.advanceTimersByTime(2900)
     await flushPromises()
     expect(drawn.find('[data-at] h4').text()).toBe(MARKS.guides[0]!.name)

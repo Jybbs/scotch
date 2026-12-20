@@ -1,28 +1,24 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }            from '@vue/test-utils'
-import { afterEach, describe, expect, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { describe, expect, vi } from 'vitest'
 
-import { counted }                     from '../../../../../docs/.vitepress/lib/data/numbers.ts'
+import { counted } from '../../../../../docs/.vitepress/lib/data/numbers.ts'
 import { SQUARES, decadesOf, fillsOf } from '../../../../../docs/.vitepress/lib/front/census.ts'
-import { Store }                       from '../../../../../docs/.vitepress/theme/components/front/store.ts'
-import { homed, test }                 from '../../../common/clock.ts'
-import { reduceMotion }                from '../../../common/motion.ts'
+import { Store } from '../../../../../docs/.vitepress/theme/components/front/store.ts'
+import { homed, test } from '../../../common/clock.ts'
+import { reduceMotion } from '../../../common/motion.ts'
 
 const decades = decadesOf()
 
-vi.mock('../../../../../docs/.vitepress/lib/front/census.ts', async original => {
+vi.mock('../../../../../docs/.vitepress/lib/front/census.ts', async (original) => {
   const census = await original<typeof import('../../../../../docs/.vitepress/lib/front/census.ts')>()
   return { ...census, fillsOf: vi.fn<typeof census.fillsOf>(census.fillsOf) }
 })
 
-vi.mock('@vueuse/core', async original => ({
-  ...await original<typeof import('@vueuse/core')>(),
+vi.mock('@vueuse/core', async (original) => ({
+  ...(await original<typeof import('@vueuse/core')>()),
   useElementVisibility: () => ({ value: true })
 }))
-
-afterEach(() => {
-  sessionStorage.clear()
-})
 
 describe('Store', () => {
   test('leaves a square no decade fills empty', async () => {

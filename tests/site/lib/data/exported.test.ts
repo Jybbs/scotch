@@ -4,9 +4,9 @@ import * as exported from '../../../../docs/.vitepress/lib/data/exported.ts'
 
 const STORED = {
   stored: {
-    headers    : { Black: 'B', Date: '1981', Event: 'E', Round: '1', White: 'W' },
-    moves      : ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6'],
-    placements : ['p1', 'p2', 'p3']
+    headers: { Black: 'B', Date: '1981', Event: 'E', Round: '1', White: 'W' },
+    moves: ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6'],
+    placements: ['p1', 'p2', 'p3']
   }
 }
 
@@ -27,8 +27,6 @@ describe('rowsOf', () => {
   })
 
   it('writes a number field on one row', () => {
-    expect(exported.rowsOf('ties', { ties: 2 }).map(({ lines }) => lines)).toEqual([
-      [{ depth: 0, text: '"ties": 2' }]
-    ])
+    expect(exported.rowsOf('ties', { ties: 2 }).map(({ lines }) => lines)).toEqual([[{ depth: 0, text: '"ties": 2' }]])
   })
 })

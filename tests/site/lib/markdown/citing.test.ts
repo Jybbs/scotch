@@ -1,9 +1,9 @@
 import { createMarkdownRenderer } from 'vitepress'
-import { describe, expect, it }   from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { CITE, SOURCES, citeMark } from '../../../../docs/.vitepress/lib/markdown/citing.ts'
 
-const md   = await createMarkdownRenderer('/tmp', { config: citeMark })
+const md = await createMarkdownRenderer('/tmp', { config: citeMark })
 const PAGE = [
   "A claim.[^zobrist1970] Another.[^zobrist1970][^fide2023] An aside.^[A note of the page's own.]",
   '',
@@ -43,7 +43,7 @@ describe('citeMark in the text', () => {
 
   it('holds a run of citations in one strip and a citation standing alone in its own', () => {
     const strips = html.match(/<sup class="footnote-ref">.*?<\/sup>/gu)!
-    expect(strips.map(strip => strip.match(new RegExp(CITE, 'gu'))!.length)).toEqual([1, 2, 1])
+    expect(strips.map((strip) => strip.match(new RegExp(CITE, 'gu'))!.length)).toEqual([1, 2, 1])
   })
 })
 
@@ -67,7 +67,8 @@ describe('citeMark in the Sources block', () => {
   })
 
   it('escapes a label for use inside an attribute, as a label may hold a quote', () => {
-    expect(md.render('A claim.[^a"b]\n\n[^a"b]: A source.\n', { relativePath: 'methods/keys.md' }))
-      .toContain('<li id="footnote-a&quot;b" class="footnote-item"')
+    expect(md.render('A claim.[^a"b]\n\n[^a"b]: A source.\n', { relativePath: 'methods/keys.md' })).toContain(
+      '<li id="footnote-a&quot;b" class="footnote-item"'
+    )
   })
 })

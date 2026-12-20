@@ -18,4 +18,4 @@ if [[ -n "$component" ]]; then
   printf '%s is a single-file component, which tsc cannot read\n' "$component" >&2
   exit 1
 fi
-node_modules/.bin/tsc --project .vitepress/tsconfig.json "$@"
+bun --no-orphans run ./node_modules/.bin/tsc --project .vitepress/tsconfig.json "$@"

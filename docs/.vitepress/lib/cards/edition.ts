@@ -1,9 +1,9 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
-import examples         from '../rendered/examples.json' with { type: 'json' }
+import examples from '../rendered/examples.json' with { type: 'json' }
 import { projectFacts } from '../site/manifest.ts'
-import { docsDir }      from '../site/paths.ts'
+import { docsDir } from '../site/paths.ts'
 import type { Edition } from './draw.ts'
 
 /**
@@ -15,9 +15,9 @@ import type { Edition } from './draw.ts'
 export function editionOf(metaUrl: string): Edition {
   const facts = projectFacts(metaUrl)
   return {
-    host     : facts.host,
-    run      : examples.front.span,
-    version  : facts.version,
-    wordmark : fs.readFileSync(path.join(docsDir(metaUrl), 'assets', 'wordmark.svg'), 'utf8')
+    host: facts.host,
+    run: examples.front.span,
+    version: facts.version,
+    wordmark: fs.readFileSync(path.join(docsDir(metaUrl), 'assets', 'wordmark.svg'), 'utf8')
   }
 }

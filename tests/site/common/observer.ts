@@ -5,8 +5,8 @@ import { vi } from 'vitest'
  * observes.
  */
 interface Watcher {
-  callback : ResizeObserverCallback
-  targets  : Set<Element>
+  callback: ResizeObserverCallback
+  targets: Set<Element>
 }
 
 /**
@@ -19,35 +19,38 @@ interface Watcher {
  *   across, as a browser does once it lays the page out, and how many elements
  *   are still observed.
  */
-export function observeResizes(): { observed: () => number, resize: (width?: number) => void } {
+export function observeResizes(): { observed: () => number; resize: (width?: number) => void } {
   const watchers = [] as Watcher[]
-  vi.stubGlobal('ResizeObserver', class {
-    readonly #watcher: Watcher
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      readonly #watcher: Watcher
 
-    constructor(callback: ResizeObserverCallback) {
-      this.#watcher = { callback, targets: new Set() }
-      watchers.push(this.#watcher)
-    }
+      constructor(callback: ResizeObserverCallback) {
+        this.#watcher = { callback, targets: new Set() }
+        watchers.push(this.#watcher)
+      }
 
-    disconnect(): void {
-      this.#watcher.targets.clear()
-    }
+      disconnect(): void {
+        this.#watcher.targets.clear()
+      }
 
-    observe(target: Element): void {
-      this.#watcher.targets.add(target)
-    }
+      observe(target: Element): void {
+        this.#watcher.targets.add(target)
+      }
 
-    unobserve(target: Element): void {
-      this.#watcher.targets.delete(target)
+      unobserve(target: Element): void {
+        this.#watcher.targets.delete(target)
+      }
     }
-  })
+  )
   return {
     observed: () => watchers.reduce((count, { targets }) => count + targets.size, 0),
 
     resize: (width = 0) => {
       for (const { callback, targets } of watchers) {
         if (targets.size === 0) continue
-        const entries = [...targets].map(target => ({ contentRect: { height: 0, width }, target }))
+        const entries = [...targets].map((target) => ({ contentRect: { height: 0, width }, target }))
         callback(entries as unknown as ResizeObserverEntry[], undefined as unknown as ResizeObserver)
       }
     }

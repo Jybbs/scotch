@@ -36,7 +36,7 @@ export function targetOf(link: Element, page: Document): HTMLElement | null {
 export function citationOf(link: Element, page: Document): HTMLAnchorElement | null {
   if (link.matches(MARK)) return link as HTMLAnchorElement
   const cited = link.matches(BACK) ? targetOf(link, page) : null
-  return cited?.matches(MARK) ? cited as HTMLAnchorElement : null
+  return cited?.matches(MARK) ? (cited as HTMLAnchorElement) : null
 }
 
 /**
@@ -46,11 +46,11 @@ export function citationOf(link: Element, page: Document): HTMLAnchorElement | n
  * block spans nothing.
  */
 export function clauseOf(mark: Element): Range | null {
-  const run   = mark.closest('sup') ?? mark
+  const run = mark.closest('sup') ?? mark
   const block = run.parentElement!.closest('p, li, td, dd, blockquote') ?? run.parentElement!
-  const page  = block.ownerDocument
-  const walk  = page.createTreeWalker(block, NodeFilter.SHOW_TEXT)
-  const nodes: { node: Text, start: number }[] = []
+  const page = block.ownerDocument
+  const walk = page.createTreeWalker(block, NodeFilter.SHOW_TEXT)
+  const nodes: { node: Text; start: number }[] = []
   let text = ''
   for (let node = walk.nextNode() as Text | null; node; node = walk.nextNode() as Text | null) {
     if (run.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) break
@@ -59,9 +59,9 @@ export function clauseOf(mark: Element): Range | null {
     text += node.data
   }
   const sentences = [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)]
-  const last      = sentences.at(-1)
+  const last = sentences.at(-1)
   if (!last?.segment.trim()) return null
-  const from  = last.index + last.segment.length - last.segment.trimStart().length
+  const from = last.index + last.segment.length - last.segment.trimStart().length
   const first = nodes.findLast(({ start }) => start <= from)!
   const range = page.createRange()
   range.setStart(first.node, from - first.start)
@@ -81,7 +81,7 @@ export function clauseOf(mark: Element): Range | null {
 export function pick(mark: HTMLAnchorElement, page: Document): void {
   for (const node of page.querySelectorAll(`[${PICKED}]`)) node.removeAttribute(PICKED)
   for (const node of page.querySelectorAll(`${BACK}[aria-current]`)) node.removeAttribute('aria-current')
-  const back   = page.querySelector(`${BACK}[href="#${CSS.escape(mark.id)}"]`)
+  const back = page.querySelector(`${BACK}[href="#${CSS.escape(mark.id)}"]`)
   const clause = clauseOf(mark)
   mark.setAttribute(PICKED, '')
   targetOf(mark, page)?.setAttribute(PICKED, '')

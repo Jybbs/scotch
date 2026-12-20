@@ -3,8 +3,8 @@ import { clamp } from '@vueuse/core'
 import rendered from '../rendered/shared.json' with { type: 'json' }
 
 import type { CornerMark } from './corner.ts'
-import { stepped }         from './keys.ts'
-import * as numbers        from './numbers.ts'
+import { stepped } from './keys.ts'
+import * as numbers from './numbers.ts'
 
 /**
  * One opening line the stored games play from the start: the games playing it,
@@ -12,10 +12,10 @@ import * as numbers        from './numbers.ts'
  * moves, and its moves in SAN.
  */
 export interface OpeningLine {
-  games     : number
-  placement : string
-  reach     : number
-  sans      : readonly string[]
+  games: number
+  placement: string
+  reach: number
+  sans: readonly string[]
 }
 
 /**
@@ -25,12 +25,12 @@ export interface OpeningLine {
  * sharing a position at each move.
  */
 export interface Parting {
-  alone   : readonly number[]
-  games   : number
-  half    : number
-  name    : string
-  playing : readonly number[]
-  sharing : readonly number[]
+  alone: readonly number[]
+  games: number
+  half: number
+  name: string
+  playing: readonly number[]
+  sharing: readonly number[]
 }
 
 /**
@@ -38,8 +38,8 @@ export interface Parting {
  * the decades, the topmost first, and its move.
  */
 export interface PartingCell {
-  decade : number
-  move   : number
+  decade: number
+  move: number
 }
 
 /**
@@ -47,14 +47,14 @@ export interface PartingCell {
  * each move beneath it, and the axis of moves sit at a width.
  */
 export interface PartingLayout {
-  base   : number
-  height : number
-  left   : number
-  plot   : number
-  strip  : number
-  tall   : number
-  top    : number
-  width  : number
+  base: number
+  height: number
+  left: number
+  plot: number
+  strip: number
+  tall: number
+  top: number
+  width: number
 }
 
 /**
@@ -62,14 +62,14 @@ export interface PartingLayout {
  * decade picked beneath it sit at a width.
  */
 export interface PartingsLayout {
-  cell   : number
-  grid   : number
-  height : number
-  left   : number
-  line   : number
-  row    : number
-  tall   : number
-  width  : number
+  cell: number
+  grid: number
+  height: number
+  left: number
+  line: number
+  row: number
+  tall: number
+  width: number
 }
 
 /**
@@ -78,10 +78,10 @@ export interface PartingsLayout {
  * stored game's, and the opening lines the most stored games play.
  */
 export interface Shared {
-  crowd   : number
-  decades : readonly Parting[]
-  every   : Parting
-  lines   : readonly OpeningLine[]
+  crowd: number
+  decades: readonly Parting[]
+  every: Parting
+  lines: readonly OpeningLine[]
 }
 
 /**
@@ -127,7 +127,7 @@ export function aloneAt(parting: Parting, move: number): number {
  */
 export function aloneBy(parting: Parting, share: number): number | null {
   const parted = numbers.summed(parting.alone)
-  const at     = numbers.reaching(numbers.accumulated([...parting.alone, parting.games - parted]), share)
+  const at = numbers.reaching(numbers.accumulated([...parting.alone, parting.games - parted]), share)
   return at < parting.alone.length ? at : null
 }
 
@@ -137,15 +137,15 @@ export function aloneBy(parting: Parting, share: number): number | null {
  * the move above it, held to the decades and the moves drawn.
  */
 export function cellNear(
-  cell    : PartingCell,
-  layout  : PartingsLayout,
-  x       : number,
-  y       : number,
-  decades : number = SHARED.decades.length
+  cell: PartingCell,
+  layout: PartingsLayout,
+  x: number,
+  y: number,
+  decades: number = SHARED.decades.length
 ): PartingCell {
   return {
-    decade : y < layout.grid ? clamp(Math.floor(y / layout.row), 0, decades - 1) : cell.decade,
-    move   : clamp(Math.floor((x - layout.left) / layout.cell), 0, LAST_MOVE)
+    decade: y < layout.grid ? clamp(Math.floor(y / layout.row), 0, decades - 1) : cell.decade,
+    move: clamp(Math.floor((x - layout.left) / layout.cell), 0, LAST_MOVE)
   }
 }
 
@@ -157,11 +157,7 @@ export function cellNear(
  *   The cell the key moves to, or `undefined` for a key the grid does not
  *   answer.
  */
-export function cellStepped(
-  cell    : PartingCell,
-  key     : string,
-  decades : number = SHARED.decades.length
-): PartingCell | undefined {
+export function cellStepped(cell: PartingCell, key: string, decades: number = SHARED.decades.length): PartingCell | undefined {
   const rows: Partial<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 }
   const by = rows[key]
   if (by !== undefined) return { decade: clamp(cell.decade + by, 0, decades - 1), move: cell.move }
@@ -190,14 +186,14 @@ export function middleHalf(parting: Parting): string {
  * at `left` and runs `plot` pixels, held to the moves drawn.
  */
 export function moveNear(layout: Pick<PartingLayout, 'left' | 'plot'>, x: number): number {
-  return clamp(Math.round((x - layout.left) / layout.plot * LAST_MOVE), 0, LAST_MOVE)
+  return clamp(Math.round(((x - layout.left) / layout.plot) * LAST_MOVE), 0, LAST_MOVE)
 }
 
 /**
  * Finds the pixel across a chart a move stands at.
  */
 export function moveOn(layout: Pick<PartingLayout, 'left' | 'plot'>, move: number): number {
-  return layout.left + move / LAST_MOVE * layout.plot
+  return layout.left + (move / LAST_MOVE) * layout.plot
 }
 
 /**
@@ -207,17 +203,17 @@ export function moveOn(layout: Pick<PartingLayout, 'left' | 'plot'>, move: numbe
 export function partingLayout(width: number): PartingLayout {
   const left = 40
   const tall = width < 480 ? 150 : 210
-  const top  = 14
+  const top = 14
 
   return {
-    base   : top + tall + 14 + 40,
-    height : top + tall + 14 + 40 + 22,
-    left   : left,
-    plot   : Math.max(0, width - left - 14),
-    strip  : 40,
-    tall   : tall,
-    top    : top,
-    width  : width
+    base: top + tall + 14 + 40,
+    height: top + tall + 14 + 40 + 22,
+    left: left,
+    plot: Math.max(0, width - left - 14),
+    strip: 40,
+    tall: tall,
+    top: top,
+    width: width
   }
 }
 
@@ -225,9 +221,11 @@ export function partingLayout(width: number): PartingLayout {
  * Writes the sentence the chart of every stored game's parting reads at a move.
  */
 export function partingSentence(move: number, parting: Parting = SHARED.every): string {
-  return `At move ${move}, ${numbers.percent(sharingAt(parting, move))} of the stored games still playing `
-       + 'stand in a position another stored game reaches, and '
-       + `${numbers.percent(aloneAt(parting, move), 1)} of every stored game first stands alone there.`
+  return (
+    `At move ${move}, ${numbers.percent(sharingAt(parting, move))} of the stored games still playing ` +
+    'stand in a position another stored game reaches, and ' +
+    `${numbers.percent(aloneAt(parting, move), 1)} of every stored game first stands alone there.`
+  )
 }
 
 /**
@@ -236,20 +234,20 @@ export function partingSentence(move: number, parting: Parting = SHARED.every): 
  */
 export function partingsLayout(width: number, decades: number = SHARED.decades.length): PartingsLayout {
   const narrow = width < 480
-  const left   = narrow ? 70 : 80
-  const row    = narrow ? 13 : 16
-  const tall   = narrow ? 110 : 140
-  const grid   = decades * row
+  const left = narrow ? 70 : 80
+  const row = narrow ? 13 : 16
+  const tall = narrow ? 110 : 140
+  const grid = decades * row
 
   return {
-    cell   : Math.max(0, (width - left - 14) / (LAST_MOVE + 1)),
-    grid   : grid,
-    height : grid + 26 + tall + 22,
-    left   : left,
-    line   : grid + 26,
-    row    : row,
-    tall   : tall,
-    width  : width
+    cell: Math.max(0, (width - left - 14) / (LAST_MOVE + 1)),
+    grid: grid,
+    height: grid + 26 + tall + 22,
+    left: left,
+    line: grid + 26,
+    row: row,
+    tall: tall,
+    width: width
   }
 }
 
@@ -258,9 +256,11 @@ export function partingsLayout(width: number, decades: number = SHARED.decades.l
  * a move.
  */
 export function partingsSentence(move: number, parting: Parting): string {
-  return `Half the games of the ${parting.name} stand alone by move ${parting.half}, the middle half `
-       + `parting between moves ${middleHalf(parting).replace(' to ', ' and ')}, and at move ${move}, `
-       + `${numbers.percent(sharingAt(parting, move))} of them still share a position.`
+  return (
+    `Half the games of the ${parting.name} stand alone by move ${parting.half}, the middle half ` +
+    `parting between moves ${middleHalf(parting).replace(' to ', ' and ')}, and at move ${move}, ` +
+    `${numbers.percent(sharingAt(parting, move))} of them still share a position.`
+  )
 }
 
 /**

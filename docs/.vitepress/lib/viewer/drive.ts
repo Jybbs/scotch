@@ -1,20 +1,20 @@
 import { type ShallowRef, nextTick, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
 
-import { useMotion }                    from '../motion/control.ts'
-import { type Address, useAddress }     from './address.ts'
+import { useMotion } from '../motion/control.ts'
+import { type Address, useAddress } from './address.ts'
 import { COVER, FLIP, controlOf, idle } from './controls.ts'
-import type { GameBoard, Reach }        from './gameboard.ts'
-import { PARTIES, type Party }          from './loaded.ts'
-import { moveTo }                       from './placements.ts'
-import type { Viewer }                  from './state.ts'
+import type { GameBoard, Reach } from './gameboard.ts'
+import { PARTIES, type Party } from './loaded.ts'
+import { moveTo } from './placements.ts'
+import type { Viewer } from './state.ts'
 
 /**
  * The Viewer's drive: the page's address, the refs its parts bind to, and the
  * call answering a key pressed inside the tool.
  */
 export interface Drive extends Address {
-  answer : (event: KeyboardEvent) => void
-  parts  : Parts
+  answer: (event: KeyboardEvent) => void
+  parts: Parts
 }
 
 /**
@@ -22,14 +22,14 @@ export interface Drive extends Address {
  * it offered.
  */
 interface Entry {
-  settle : (taken: boolean) => void
+  settle: (taken: boolean) => void
 }
 
 /**
  * A board's figure as the Viewer reaches it once it mounts.
  */
 interface Figure {
-  board? : GameBoard
+  board?: GameBoard
 }
 
 /**
@@ -37,9 +37,9 @@ interface Figure {
  * covers past a point while the stored game's continuation is covered.
  */
 export interface Painted {
-  cover : (cursor?: number) => void
-  load  : () => void
-  paint : (cursor: number, glide: boolean) => void
+  cover: (cursor?: number) => void
+  load: () => void
+  paint: (cursor: number, glide: boolean) => void
 }
 
 /**
@@ -48,12 +48,12 @@ export interface Painted {
  * root, the two boards' figures, and the track.
  */
 export interface Parts {
-  guess     : ShallowRef<Entry | undefined>
-  ledger    : ShallowRef<Painted | undefined>
-  root      : ShallowRef<HTMLElement | null>
-  stored    : ShallowRef<Figure | undefined>
-  submitted : ShallowRef<Figure | undefined>
-  track     : ShallowRef<Painted | undefined>
+  guess: ShallowRef<Entry | undefined>
+  ledger: ShallowRef<Painted | undefined>
+  root: ShallowRef<HTMLElement | null>
+  stored: ShallowRef<Figure | undefined>
+  submitted: ShallowRef<Figure | undefined>
+  track: ShallowRef<Painted | undefined>
 }
 
 /**
@@ -74,10 +74,10 @@ function answerKey(event: KeyboardEvent, viewer: Viewer): void {
   const target = event.target as HTMLElement
   if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
   if (target.matches('input, select, textarea')) return
-  const move    = target.closest<HTMLElement>('button[data-party]')
-  const row     = { ArrowDown: 2, ArrowUp: -2 }[event.key]
+  const move = target.closest<HTMLElement>('button[data-party]')
+  const row = { ArrowDown: 2, ArrowUp: -2 }[event.key]
   const control = controlOf(event.key)
-  const key     = event.key.toLowerCase()
+  const key = event.key.toLowerCase()
   if (COVER.keys.includes(key)) viewer.cover(!viewer.covered.value)
   else if (FLIP.keys.includes(key)) viewer.turn(viewer.facing.value === 'white' ? 'black' : 'white')
   else if (move && row) viewer.go(viewer.cursor.value + row)
@@ -85,9 +85,10 @@ function answerKey(event: KeyboardEvent, viewer: Viewer): void {
     viewer.go(control.to(viewer.loaded.value, viewer.cursor.value))
   } else return
   event.preventDefault()
-  if (move) void nextTick(() => {
-    refocus(move)
-  })
+  if (move)
+    void nextTick(() => {
+      refocus(move)
+    })
 }
 
 /**
@@ -112,18 +113,18 @@ function markRoot(root: HTMLElement, motion: number, viewer: Viewer): void {
  */
 function moveBoards(figures: Pick<Parts, Party>, reach: Reach, viewer: Viewer): number {
   const [cursor, loaded] = [viewer.cursor.value, viewer.loaded.value]
-  const parting          = cursor === loaded.shared?.last ? loaded.partings : {}
-  const partings         = viewer.covered.value ? { submitted: parting.submitted } : parting
-  let motion             = 0
+  const parting = cursor === loaded.shared?.last ? loaded.partings : {}
+  const partings = viewer.covered.value ? { submitted: parting.submitted } : parting
+  let motion = 0
   for (const party of PARTIES) {
     const board = figures[party].value?.board
-    const side  = loaded.sideOf(party)
+    const side = loaded.sideOf(party)
     if (!board) continue
     board.turn(viewer.facing.value)
     board.point(partings)
     if (!side) continue
     const ply = loaded.plyOf(party, cursor)
-    motion    = Math.max(motion, board.go(ply, reach))
+    motion = Math.max(motion, board.go(ply, reach))
     board.mark(moveTo(side.placements, ply))
   }
   return motion
@@ -135,7 +136,8 @@ function moveBoards(figures: Pick<Parts, Party>, reach: Reach, viewer: Viewer): 
  * the grid pattern sets.
  */
 function refocus(from: HTMLElement): void {
-  from.closest('[role="grid"]')
+  from
+    .closest('[role="grid"]')
     ?.querySelector<HTMLElement>(`button[data-party='${from.dataset.party}'][aria-current='step']`)
     ?.focus({ preventScroll: true })
 }
@@ -168,11 +170,8 @@ function useDiffers(figures: Pick<Parts, Party>, viewer: Viewer): (delay: number
  * Reads the marks the tool's root carries at the Viewer's cursor: whether a
  * stored game matched and whether the boards share a position there.
  */
-export function marksOf({ cursor, loaded }: Viewer): { matched: 'no' | 'yes', shared: 'no' | 'yes' } {
-  return {
-    matched : loaded.value.match.stored ? 'yes' : 'no',
-    shared  : loaded.value.sharing(cursor.value) ? 'yes' : 'no'
-  }
+export function marksOf({ cursor, loaded }: Viewer): { matched: 'no' | 'yes'; shared: 'no' | 'yes' } {
+  return { matched: loaded.value.match.stored ? 'yes' : 'no', shared: loaded.value.sharing(cursor.value) ? 'yes' : 'no' }
 }
 
 /**
@@ -184,22 +183,22 @@ export function marksOf({ cursor, loaded }: Viewer): { matched: 'no' | 'yes', sh
  * reached through one.
  */
 export function useDrive(viewer: Viewer): Drive {
-  const { moving }   = useMotion()
-  const address      = useAddress(viewer)
+  const { moving } = useMotion()
+  const address = useAddress(viewer)
   const parts: Parts = {
-    guess     : shallowRef(),
-    ledger    : shallowRef(),
-    root      : shallowRef(null),
-    stored    : shallowRef(),
-    submitted : shallowRef(),
-    track     : shallowRef()
+    guess: shallowRef(),
+    ledger: shallowRef(),
+    root: shallowRef(null),
+    stored: shallowRef(),
+    submitted: shallowRef(),
+    track: shallowRef()
   }
   const differ = useDiffers(parts, viewer)
 
   const drive = (fresh: boolean): void => {
     const loaded = viewer.loaded.value
     const cursor = viewer.cursor.value
-    const reach  = moving.value ? (fresh ? 'jump' : 'glide') : 'still'
+    const reach = moving.value ? (fresh ? 'jump' : 'glide') : 'still'
     if (fresh) {
       for (const party of PARTIES) parts[party].value?.board?.load(loaded.sideOf(party))
       parts.ledger.value?.load()
@@ -216,9 +215,13 @@ export function useDrive(viewer: Viewer): Drive {
     differ(motion)
   }
 
-  watch([viewer.loaded, viewer.cursor, viewer.facing, viewer.covered], ([loaded], [was]) => {
-    drive(loaded !== was)
-  }, { flush: 'post' })
+  watch(
+    [viewer.loaded, viewer.cursor, viewer.facing, viewer.covered],
+    ([loaded], [was]) => {
+      drive(loaded !== was)
+    },
+    { flush: 'post' }
+  )
   onMounted(() => {
     drive(true)
     void address.open()
@@ -228,7 +231,7 @@ export function useDrive(viewer: Viewer): Drive {
     ...address,
     parts: parts,
 
-    answer: event => {
+    answer: (event) => {
       answerKey(event, viewer)
     }
   }

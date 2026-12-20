@@ -1,8 +1,8 @@
 import { createMarkdownRenderer } from 'vitepress'
-import { describe, expect, it }   from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { markdownRules } from '../../../../docs/.vitepress/lib/markdown/rules.ts'
-import { pageText }      from '../../common/pages.ts'
+import { pageText } from '../../common/pages.ts'
 
 const md = await createMarkdownRenderer('/tmp', { config: markdownRules })
 
@@ -10,8 +10,7 @@ const md = await createMarkdownRenderer('/tmp', { config: markdownRules })
  * Renders `source` and returns the text of each formula's MathML.
  */
 function read(source: string): string[] {
-  return [...md.render(source).matchAll(/<math[^>]*>([^]*?)<\/math>/gu)]
-    .map(([, mathml]) => mathml!.replaceAll(/<[^>]+>/gu, ''))
+  return [...md.render(source).matchAll(/<math[^>]*>([^]*?)<\/math>/gu)].map(([, mathml]) => mathml!.replaceAll(/<[^>]+>/gu, ''))
 }
 
 describe('readGitHubMath', () => {
@@ -27,9 +26,9 @@ describe('readGitHubMath', () => {
 })
 
 describe('markdownItMath', () => {
-  it.each(['keys', 'reading'])('sets every expression of the %s methods page as MathML', page => {
+  it.each(['keys', 'reading'])('sets every expression of the %s methods page as MathML', (page) => {
     const source = pageText(`methods/${page}.md`)
-    const html  = md.render(source)
+    const html = md.render(source)
     const count = [...source.matchAll(/\$\$[^]*?\$\$|\$[^$\n]+\$/gu)].length
     expect(count).toBeGreaterThan(0)
     expect(html.match(/<math[\s>]/gu)).toHaveLength(count)

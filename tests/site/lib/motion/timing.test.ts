@@ -10,9 +10,9 @@ describe('bezier', () => {
   })
 
   it('returns the share itself on the straight curve', () => {
-    const ease   = timing.bezier([0, 0, 1, 1])
+    const ease = timing.bezier([0, 0, 1, 1])
     const shares = [0, 0.1, 0.25, 0.5, 0.9, 1]
-    expect(shares.map(share => ease(share))).toEqual(shares.map(share => expect.closeTo(share, 6)))
+    expect(shares.map((share) => ease(share))).toEqual(shares.map((share) => expect.closeTo(share, 6)))
   })
 
   it("reaches at the glide's midpoint the progress bisecting the curve's horizontal coordinate finds", () => {
@@ -36,7 +36,12 @@ describe.each([
   ['smooth', timing.smooth, 0.15625],
   ['smoother', timing.smoother, 0.103515625]
 ])('%s', (_, step, quarter) => {
-  it.each([[-1, 0], [0.25, quarter], [0.5, 0.5], [2, 1]])('reads %d as %d', (share, value) => {
+  it.each([
+    [-1, 0],
+    [0.25, quarter],
+    [0.5, 0.5],
+    [2, 1]
+  ])('reads %d as %d', (share, value) => {
     expect(step(share)).toBe(value)
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import * as decades     from '../../../../docs/.vitepress/lib/data/decades.ts'
+import * as decades from '../../../../docs/.vitepress/lib/data/decades.ts'
 import { SAMPLE_STORE } from './fixtures/store.ts'
 
 const strip = decades.stripOf(SAMPLE_STORE)
@@ -20,20 +20,13 @@ describe('stripOf', () => {
   })
 
   it('gives every decade a cell of its own where none falls before the first', () => {
-    expect(decades.stripOf(SAMPLE_STORE, 1800).decades.map(decade => decade.label)).toEqual([
-      '<1800', '1840s', '1850s', '1900s', '2000s'
-    ])
+    expect(decades.stripOf(SAMPLE_STORE, 1800).decades.map((decade) => decade.label)).toEqual(['<1800', '1840s', '1850s', '1900s', '2000s'])
   })
 })
 
 describe('stripLayout', () => {
   it('starts each cell on a whole pixel at the floor of the pitch where each takes at least eight', () => {
-    expect(decades.stripLayout(4, 403)).toEqual({
-      band   : { height: 22, top: 30 },
-      height : 78,
-      starts : [0, 100, 200, 300, 400],
-      width  : 400
-    })
+    expect(decades.stripLayout(4, 403)).toEqual({ band: { height: 22, top: 30 }, height: 78, starts: [0, 100, 200, 300, 400], width: 400 })
   })
 
   it.each([
@@ -57,8 +50,10 @@ describe('stripReading', () => {
 describe('stripSummary', () => {
   it('names the median decade and the decades holding the middle half', () => {
     const summary = decades.stripSummary(strip)
-    expect(summary).toBe('Half of the stored games with a known date were played by the end of the 1900s, '
-                       + 'and the middle half between the 1850s and the 2000s.')
+    expect(summary).toBe(
+      'Half of the stored games with a known date were played by the end of the 1900s, ' +
+        'and the middle half between the 1850s and the 2000s.'
+    )
     expect(summary).toReadAsProse()
   })
 })

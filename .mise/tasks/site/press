@@ -23,4 +23,4 @@
 #MISE   "!.vitepress/dist/**"
 #MISE ]
 
-node_modules/.bin/vitepress build "$@"
+bun --no-orphans run ./node_modules/.bin/vitepress build "$@"

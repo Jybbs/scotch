@@ -1,5 +1,5 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Run the crate's tests, passing any further arguments to `cargo test`"
+#MISE description = "Run the crate's tests with cargo-nextest and its doctests with Cargo, passing any further arguments to nextest"
 #MISE dir         = "rust"
 #MISE sources     = [
 #MISE   "**",
@@ -7,4 +7,5 @@
 #MISE   "!@gitignore"
 #MISE ]
 
-cargo test --locked "$@"
+cargo nextest run --locked "$@"
+cargo test --doc --locked

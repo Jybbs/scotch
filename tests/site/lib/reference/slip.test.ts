@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { slipAt } from '../../../../docs/.vitepress/lib/reference/slip.ts'
 
-const SLIP   = { height: 100, width: 300 }
+const SLIP = { height: 100, width: 300 }
 const WINDOW = { height: 800, width: 1000 }
 
 describe('slipAt', () => {

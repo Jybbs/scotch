@@ -1,8 +1,8 @@
-import * as core                      from '@vueuse/core'
+import * as core from '@vueuse/core'
 import { type Ref, onMounted, watch } from 'vue'
 
 import { useMotion } from '../motion/control.ts'
-import * as timing   from '../motion/timing.ts'
+import * as timing from '../motion/timing.ts'
 
 /**
  * The element a drawing unfolds on, empty until it mounts.
@@ -21,12 +21,12 @@ interface Tween {
  * and an animation does not start.
  */
 export interface Beats {
-  at    : (ms: number, run: () => void) => void
-  glide : (ms: number, paint: (eased: number) => void) => void
-  halt  : () => void
-  move  : (node: Element, keys: Keyframe[], options: KeyframeAnimationOptions) => void
-  stop  : () => void
-  tween : (ms: number, paint: Painter, options?: TweenOptions) => void
+  at: (ms: number, run: () => void) => void
+  glide: (ms: number, paint: (eased: number) => void) => void
+  halt: () => void
+  move: (node: Element, keys: Keyframe[], options: KeyframeAnimationOptions) => void
+  stop: () => void
+  tween: (ms: number, paint: Painter, options?: TweenOptions) => void
 }
 
 /**
@@ -35,18 +35,18 @@ export interface Beats {
  * whatever is still playing.
  */
 export interface Story {
-  length : number
-  play   : (beats: Beats, done: () => void) => void
-  prime  : () => void
-  settle : () => void
+  length: number
+  play: (beats: Beats, done: () => void) => void
+  prime: () => void
+  settle: () => void
 }
 
 type Painter = (eased: number, share: number) => void
 
 interface TweenOptions {
-  delay? : number
-  done?  : () => void
-  ease?  : (share: number) => number
+  delay?: number
+  done?: () => void
+  ease?: (share: number) => number
 }
 
 /**
@@ -59,12 +59,7 @@ const GLIDE = timing.bezier(timing.CURVES.glide)
 /**
  * Starts a tween, reading each frame's clock against the first frame's.
  */
-function frames(
-  ms                                 : number,
-  paint                              : Painter,
-  { delay = 0, done, ease = GLIDE }  : TweenOptions,
-  finish                             : (tween: Tween) => void
-): Tween {
+function frames(ms: number, paint: Painter, { delay = 0, done, ease = GLIDE }: TweenOptions, finish: (tween: Tween) => void): Tween {
   const tween: Tween = { frame: 0 }
   let start: number | undefined
 
@@ -117,7 +112,7 @@ function starter(tweens: Set<Tween>, moving: Ref<boolean>): (ms: number, paint: 
       options.done?.()
       return { frame: 0 }
     }
-    const tween = frames(ms, paint, options, ended => tweens.delete(ended))
+    const tween = frames(ms, paint, options, (ended) => tweens.delete(ended))
     tweens.add(tween)
     return tween
   }
@@ -128,10 +123,10 @@ function starter(tweens: Set<Tween>, moving: Ref<boolean>): (ms: number, paint: 
  */
 export function useBeats(): Beats {
   const { moving } = useMotion()
-  const moves      = new Set<Animation>()
-  const tweens     = new Set<Tween>()
-  const timers     = new Set<ReturnType<typeof setTimeout>>()
-  const start      = starter(tweens, moving)
+  const moves = new Set<Animation>()
+  const tweens = new Set<Tween>()
+  const timers = new Set<ReturnType<typeof setTimeout>>()
+  const start = starter(tweens, moving)
   let gliding: Tween | undefined
 
   const drop = (tween: Tween): void => {
@@ -142,13 +137,13 @@ export function useBeats(): Beats {
     if (gliding !== undefined) drop(gliding)
   }
   const stop = (): void => {
-    timers.forEach(timer => {
+    timers.forEach((timer) => {
       clearTimeout(timer)
     })
-    moves.forEach(move => {
+    moves.forEach((move) => {
       move.cancel()
     })
-    tweens.forEach(tween => {
+    tweens.forEach((tween) => {
       drop(tween)
     })
     timers.clear()
@@ -193,12 +188,12 @@ export function useBeats(): Beats {
  */
 export function useUnfold(node: NodeRef, beats: Beats, story: Story): void {
   const { moving } = useMotion()
-  const seen       = core.useElementVisibility(node)
-  let primed       = false
-  let running      = false
+  const seen = core.useElementVisibility(node)
+  let primed = false
+  let running = false
 
   const end = (): void => {
-    primed  = false
+    primed = false
     running = false
     beats.stop()
     story.settle()
@@ -206,21 +201,29 @@ export function useUnfold(node: NodeRef, beats: Beats, story: Story): void {
   const touch = (): void => {
     if (running) end()
   }
-  core.useEventListener('scroll', () => {
-    primed = moving.value && !seen.value
-    if (primed) story.prime()
-  }, { once: true, passive: true })
-  const { stop } = core.useIntersectionObserver(node, ([entry]) => {
-    if (!entry?.isIntersecting || !primed) return
-    stop()
-    primed  = false
-    running = true
-    story.play(beats, touch)
-    beats.at(story.length, touch)
-  }, { threshold: SEEN })
+  core.useEventListener(
+    'scroll',
+    () => {
+      primed = moving.value && !seen.value
+      if (primed) story.prime()
+    },
+    { once: true, passive: true }
+  )
+  const { stop } = core.useIntersectionObserver(
+    node,
+    ([entry]) => {
+      if (!entry?.isIntersecting || !primed) return
+      stop()
+      primed = false
+      running = true
+      story.play(beats, touch)
+      beats.at(story.length, touch)
+    },
+    { threshold: SEEN }
+  )
 
   onMounted(story.settle)
-  watch(moving, now => {
+  watch(moving, (now) => {
     if (!now) end()
   })
   core.useEventListener('beforeprint', end)

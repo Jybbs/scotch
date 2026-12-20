@@ -1,18 +1,16 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, flushPromises } from '@vue/test-utils'
-import { describe, expect, vi }           from 'vitest'
-import { shallowRef }                     from 'vue'
+import { describe, expect, vi } from 'vitest'
+import { shallowRef } from 'vue'
 
-import { EXAMPLES }                    from '../../../../../../docs/.vitepress/lib/viewer/examples.ts'
-import { Matcher }                     from '../../../../../../docs/.vitepress/lib/viewer/matcher.ts'
-import { test }                        from '../../../../common/clock.ts'
-import { pressed }                     from '../../../../common/keys.ts'
-import * as matches                    from '../../../../common/matches.ts'
+import { EXAMPLES } from '../../../../../../docs/.vitepress/lib/viewer/examples.ts'
+import { Matcher } from '../../../../../../docs/.vitepress/lib/viewer/matcher.ts'
+import { test } from '../../../../common/clock.ts'
+import { pressed } from '../../../../common/keys.ts'
+import * as matches from '../../../../common/matches.ts'
 import { clearAfterEach, mountedTool } from '../../../../common/tool.ts'
 
-vi.mock('vitepress', () => ({
-  useData: () => ({ frontmatter: shallowRef({ stats: [{ label: 'Games', value: '435,321' }] }) })
-}))
+vi.mock('vitepress', () => ({ useData: () => ({ frontmatter: shallowRef({ stats: [{ label: 'Games', value: '435,321' }] }) }) }))
 
 const last = EXAMPLES.match.submitted.moves.length
 
@@ -85,14 +83,13 @@ describe('Tool drawing again the control a reader focused', () => {
       matches: matches.answered({ ...EXAMPLES.match, ties: 1 }, { ...other, ties: 1 })
     })
     const { wrapper } = mountedTool()
-    const field       = wrapper.find('textarea[placeholder]')
+    const field = wrapper.find('textarea[placeholder]')
     await field.setValue('1. Nf3 *')
     await field.trigger('keydown', { key: 'Enter' })
     await flushPromises()
     await taken(wrapper, 'button[aria-pressed][title]:not([data-control])')
     expect(await pressed(focused(), 'End')).toBe(true)
-    expect(wrapper.get('[role="slider"]').attributes('aria-valuenow'))
-      .toBe(String(other.submitted.moves.length))
+    expect(wrapper.get('[role="slider"]').attributes('aria-valuenow')).toBe(String(other.submitted.moves.length))
     clock.advanceTimersByTime(5000)
   })
 })

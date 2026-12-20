@@ -4,20 +4,20 @@
  */
 declare module 'gifenc' {
   interface FrameOptions {
-    delay?            : number
-    dispose?          : number
-    first?            : boolean
-    palette?          : readonly (readonly number[])[]
-    transparent?      : boolean
-    transparentIndex? : number
+    delay?: number
+    dispose?: number
+    first?: boolean
+    palette?: readonly (readonly number[])[]
+    transparent?: boolean
+    transparentIndex?: number
   }
 
   interface Encoder {
-    bytes()     : Uint8Array
-    bytesView() : Uint8Array
-    finish()    : void
+    bytes(): Uint8Array
+    bytesView(): Uint8Array
+    finish(): void
     writeFrame(index: Uint8Array, width: number, height: number, options?: FrameOptions): void
-    writeHeader() : void
+    writeHeader(): void
   }
 
   export function GIFEncoder(options?: { auto?: boolean }): Encoder

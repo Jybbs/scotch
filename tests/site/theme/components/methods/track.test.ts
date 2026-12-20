@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-import { mount }                    from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
-import { exampleOf }    from '../../../../../docs/.vitepress/lib/methods/example.ts'
-import { Pair, TRACK }  from '../../../../../docs/.vitepress/lib/methods/runs.ts'
-import { Track }        from '../../../../../docs/.vitepress/theme/components/methods/track.ts'
+import { exampleOf } from '../../../../../docs/.vitepress/lib/methods/example.ts'
+import { Pair, TRACK } from '../../../../../docs/.vitepress/lib/methods/runs.ts'
+import { Track } from '../../../../../docs/.vitepress/theme/components/methods/track.ts'
 import { reduceMotion } from '../../../common/motion.ts'
 
 const pair = new Pair([18, 18], exampleOf().runs)
@@ -21,19 +21,25 @@ describe('Track as drawn', () => {
 
   it('joins the two lines through the run longer than one position', () => {
     const joined = track().findAll('path.stroke-run')
-    expect(joined.map(path => path.attributes('d'))).toEqual([`M ${7 * TRACK.step} 11 H ${17 * TRACK.step}`])
+    expect(joined.map((path) => path.attributes('d'))).toEqual([`M ${7 * TRACK.step} 11 H ${17 * TRACK.step}`])
   })
 
   it('sets a station on every position the two share, hollow past the ply in view', () => {
-    const stations = track({ at: 9 }).findAll('circle[cx]').filter(one => one.attributes('cx') !== '0')
+    const stations = track({ at: 9 })
+      .findAll('circle[cx]')
+      .filter((one) => one.attributes('cx') !== '0')
     expect(stations).toHaveLength(11)
-    expect(stations.filter(one => one.classes().includes('fill-page'))).toHaveLength(8)
+    expect(stations.filter((one) => one.classes().includes('fill-page'))).toHaveLength(8)
   })
 
   it('rides a marker on each line at the ply in view', () => {
-    const riders = track({ at: 6 }).findAll('circle').filter(one => one.classes().includes('fill-ink'))
-    expect(riders.map(one => (one.element as SVGElement).style.transform))
-      .toEqual([`translate(${6 * TRACK.step}px, 0px)`, `translate(${6 * TRACK.step}px, ${TRACK.apart}px)`])
+    const riders = track({ at: 6 })
+      .findAll('circle')
+      .filter((one) => one.classes().includes('fill-ink'))
+    expect(riders.map((one) => (one.element as SVGElement).style.transform)).toEqual([
+      `translate(${6 * TRACK.step}px, 0px)`,
+      `translate(${6 * TRACK.step}px, ${TRACK.apart}px)`
+    ])
   })
 
   it.each([

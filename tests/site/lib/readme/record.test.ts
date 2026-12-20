@@ -1,12 +1,12 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import { encodeTerminal }       from '../../../../docs/.vitepress/lib/readme/record.ts'
-import { sessionOf, stepsOf }   from '../../../../docs/.vitepress/lib/readme/terminal.ts'
-import { readmeDir }            from '../../../../docs/.vitepress/lib/readme/write.ts'
-import { decoded }              from '../../common/gif.ts'
+import { encodeTerminal } from '../../../../docs/.vitepress/lib/readme/record.ts'
+import { sessionOf, stepsOf } from '../../../../docs/.vitepress/lib/readme/terminal.ts'
+import { readmeDir } from '../../../../docs/.vitepress/lib/readme/write.ts'
+import { decoded } from '../../common/gif.ts'
 
 describe('encodeTerminal', () => {
   it('holds each beat for its own delay and matches the narrow dark GIF the README shows', async () => {

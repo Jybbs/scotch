@@ -1,6 +1,6 @@
 import type { MarkdownRenderer } from 'vitepress'
 
-export type Core          = Parameters<Parameters<MarkdownRenderer['core']['ruler']['push']>[1]>[0]
+export type Core = Parameters<Parameters<MarkdownRenderer['core']['ruler']['push']>[1]>[0]
 export type MarkdownToken = Core['tokens'][number]
 
 /**

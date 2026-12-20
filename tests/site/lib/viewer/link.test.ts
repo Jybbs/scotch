@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { EXAMPLES, type Match, SAMPLES } from '../../../../docs/.vitepress/lib/viewer/examples.ts'
-import * as links                        from '../../../../docs/.vitepress/lib/viewer/link.ts'
-import { Loaded }                        from '../../../../docs/.vitepress/lib/viewer/loaded.ts'
-import { useViewer }                     from '../../../../docs/.vitepress/lib/viewer/state.ts'
-import type { Facing }                   from '../../../../docs/.vitepress/lib/viewer/trail.ts'
+import * as links from '../../../../docs/.vitepress/lib/viewer/link.ts'
+import { Loaded } from '../../../../docs/.vitepress/lib/viewer/loaded.ts'
+import { useViewer } from '../../../../docs/.vitepress/lib/viewer/state.ts'
+import type { Facing } from '../../../../docs/.vitepress/lib/viewer/trail.ts'
 
 /**
  * Flips one character of a link's carried text, as a link altered in transit
@@ -22,16 +22,20 @@ function altered(text: string): string {
  */
 const CLAMPED = SAMPLES.flatMap(({ name }) => {
   const { first, last } = new Loaded(EXAMPLES[name])
-  return (['black', 'white'] as const).flatMap(side => ([
-    ['far before the first', first - 1000, first],
-    ['one before the first', first - 1, first],
-    ['at the first', first, first],
-    ['one past the first', first + 1, first + 1],
-    ['one before the last', last - 1, last - 1],
-    ['at the last', last, last],
-    ['one past the last', last + 1, last],
-    ['far past the last', last + 1000, last]
-  ] as const).map(([at, ply, held]) => ({ at, held, name, ply, side })))
+  return (['black', 'white'] as const).flatMap((side) =>
+    (
+      [
+        ['far before the first', first - 1000, first],
+        ['one before the first', first - 1, first],
+        ['at the first', first, first],
+        ['one past the first', first + 1, first + 1],
+        ['one before the last', last - 1, last - 1],
+        ['at the last', last, last],
+        ['one past the last', last + 1, last],
+        ['far past the last', last + 1000, last]
+      ] as const
+    ).map(([at, ply, held]) => ({ at, held, name, ply, side }))
+  )
 })
 
 /**
@@ -54,8 +58,8 @@ describe('fromLink', () => {
     'reads the $name example back facing $side $at, at $ply, the cursor held to $held once loaded',
     async ({ held, name, ply, side }) => {
       const fragment = links.fragmentOf({ encoded: await links.encodedOf(EXAMPLES[name]) }, { ply, side })
-      const reading  = await links.fromLink(fragment) as links.Place & links.Reading
-      const viewer   = useViewer()
+      const reading = (await links.fromLink(fragment)) as links.Place & links.Reading
+      const viewer = useViewer()
       expect(reading).toEqual({ match: EXAMPLES[name], ply, ...carried(side) })
       viewer.load(EXAMPLES[name], 'A link', undefined, reading.ply)
       viewer.turn(facingOf(reading))
@@ -64,9 +68,8 @@ describe('fromLink', () => {
     }
   )
 
-  it.each(SAMPLES.map(({ name }) => name))('reads the %s example back by name', async sample => {
-    expect(await links.fromLink(links.fragmentOf({ sample }, {})))
-      .toEqual({ match: EXAMPLES[sample], sample })
+  it.each(SAMPLES.map(({ name }) => name))('reads the %s example back by name', async (sample) => {
+    expect(await links.fromLink(links.fragmentOf({ sample }, {}))).toEqual({ match: EXAMPLES[sample], sample })
   })
 
   it.each([
@@ -75,21 +78,16 @@ describe('fromLink', () => {
     ['a fragment holding no match', () => '']
   ])('refuses %s', async (_, damage) => {
     const encoded = await links.encodedOf(EXAMPLES.match)
-    expect(await links.fromLink(`match=${damage(encoded)}`)).toEqual({
-      problem: 'The link holds no match, or was cut short or altered'
-    })
+    expect(await links.fromLink(`match=${damage(encoded)}`)).toEqual({ problem: 'The link holds no match, or was cut short or altered' })
   })
 
-  it.each(['ply=3', 'sample=nope&ply=3'])('refuses %s, naming no example and no match', async fragment => {
-    expect(await links.fromLink(fragment)).toEqual({
-      problem: 'The link holds no match, or was cut short or altered'
-    })
+  it.each(['ply=3', 'sample=nope&ply=3'])('refuses %s, naming no example and no match', async (fragment) => {
+    expect(await links.fromLink(fragment)).toEqual({ problem: 'The link holds no match, or was cut short or altered' })
   })
 
   it('names what a link carrying something other than a match lacks', async () => {
     const encoded = await links.encodedOf({ submitted: null } as unknown as Match)
-    expect(await links.fromLink(`match=${encoded}`))
-      .toEqual({ problem: 'The link: `submitted` holds null rather than an object' })
+    expect(await links.fromLink(`match=${encoded}`)).toEqual({ problem: 'The link: `submitted` holds null rather than an object' })
   })
 })
 
@@ -108,11 +106,7 @@ describe('fragmentOf', () => {
   })
 
   it.each([
-    [
-      'writes the cover after the side where the stored game is covered',
-      true,
-      'sample=match&ply=12&side=black&cover=1'
-    ],
+    ['writes the cover after the side where the stored game is covered', true, 'sample=match&ply=12&side=black&cover=1'],
     ['leaves out the cover where the stored game is shown', false, 'sample=match&ply=12&side=black']
   ])('%s', (_, cover, fragment) => {
     expect(links.fragmentOf({ sample: 'match' }, { cover, ply: 12, side: 'black' })).toBe(fragment)

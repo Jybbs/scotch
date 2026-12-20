@@ -14,17 +14,17 @@ export const MARKS = rendered
  * What the marks drawing shows at a place along its stops.
  */
 export interface MarkFrame {
-  card     : number
-  cardLeft : number
-  cardTop  : number
-  cardWide : number
-  half     : number
-  letters  : number
-  shown    : number
-  tagline  : number
+  card: number
+  cardLeft: number
+  cardTop: number
+  cardWide: number
+  half: number
+  letters: number
+  shown: number
+  tagline: number
   transform: string
-  unitsH   : number
-  unitsW   : number
+  unitsH: number
+  unitsW: number
 }
 
 const [FAVICON, NAV, WORD, , LOCK] = MARKS.stops
@@ -43,7 +43,7 @@ const lerp = (from: number, to: number, share: number): number => from + (to - f
 
 function scaleAt(place: number): number {
   const scaled = place <= 2 ? place : 2 + (place - 2) / 2
-  const low    = Math.min(2, Math.floor(scaled))
+  const low = Math.min(2, Math.floor(scaled))
   return Math.exp(lerp(Math.log(SCALES[low]!), Math.log(SCALES[low + 1]!), scaled - low))
 }
 
@@ -60,30 +60,30 @@ function scaleAt(place: number): number {
  */
 export function frameAt(place: number, width: number, height: number): MarkFrame {
   const [mark, word, lock] = [MARKS.mark.view, MARKS.wordmark.view, MARKS.lockup.view]
-  const scale   = scaleAt(place)
+  const scale = scaleAt(place)
   const letters = smooth(clamp(place - 1, 0, 1))
   const tagline = smooth(clamp(place - 3, 0, 1))
-  const card    = 1 - smooth(clamp(Math.abs(place - 3) * 2, 0, 1))
-  const unitsW  = lerp(mark[2]!, lerp(word[2]!, lock[2]!, tagline), letters)
-  const unitsH  = lerp(lerp(mark[3]!, word[3]!, letters), lock[3]!, tagline)
-  const fit     = Math.min(1, (width - 24) / (unitsW * scale), (height - 62) / (unitsH * scale))
-  const shown   = scale * fit
+  const card = 1 - smooth(clamp(Math.abs(place - 3) * 2, 0, 1))
+  const unitsW = lerp(mark[2]!, lerp(word[2]!, lock[2]!, tagline), letters)
+  const unitsH = lerp(lerp(mark[3]!, word[3]!, letters), lock[3]!, tagline)
+  const fit = Math.min(1, (width - 24) / (unitsW * scale), (height - 62) / (unitsH * scale))
+  const shown = scale * fit
   const middleX = lerp(mark[0]! + mark[2]! / 2, word[0]! + word[2]! / 2, letters)
   const middleY = lerp(mark[1]! + mark[3]! / 2, lock[1]! + lock[3]! / 2, tagline)
-  const [x, y]  = [width / 2, height / 2 + 12]
-  const shrink  = Math.min(1, (width - 24) / 400, (height - 62) / 200)
+  const [x, y] = [width / 2, height / 2 + 12]
+  const shrink = Math.min(1, (width - 24) / 400, (height - 62) / 200)
 
   return {
-    card      : card,
-    cardLeft  : (width - 400 * shrink) / 2,
-    cardTop   : (height - 200 * shrink) / 2,
-    cardWide  : 400 * shrink,
-    half      : lerp(unitsW * shown, 400 * shrink, card) / 2,
-    letters   : letters,
-    shown     : fit,
-    tagline   : tagline,
-    transform : `translate(${(x - middleX * shown).toFixed(2)} ${(y - middleY * shown).toFixed(2)}) scale(${shown.toFixed(5)})`,
-    unitsH    : unitsH * scale,
-    unitsW    : unitsW * scale
+    card: card,
+    cardLeft: (width - 400 * shrink) / 2,
+    cardTop: (height - 200 * shrink) / 2,
+    cardWide: 400 * shrink,
+    half: lerp(unitsW * shown, 400 * shrink, card) / 2,
+    letters: letters,
+    shown: fit,
+    tagline: tagline,
+    transform: `translate(${(x - middleX * shown).toFixed(2)} ${(y - middleY * shown).toFixed(2)}) scale(${shown.toFixed(5)})`,
+    unitsH: unitsH * scale,
+    unitsW: unitsW * scale
   }
 }

@@ -9,6 +9,7 @@ jobs:
       - name: Install the tools and save their cache
         uses: $/.github/actions/provision
         with:
+          downloads: skip
           save: 'true'
           tools: ${{ matrix.tools }}
     strategy:
@@ -16,15 +17,17 @@ jobs:
       matrix:
         tools:
           - bun github:WebAssembly/binaryen github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
-          - bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
           - bun cargo-deny gh jq mr-boxington python rust uv
           - bun cargo-deny jq mr-boxington python rust uv
+          - bun hk node
+          - cargo-nextest jq mr-boxington python rust uv
           - gh
           - gh python uv
+          - hk taplo zizmor
           - jq mr-boxington python rust uv
+          - lychee python
           - mr-boxington python rust
           - python uv
-          - zizmor
     timeout-minutes: 10
   advisories:
     name: 🩺 Advisories
@@ -55,20 +58,34 @@ jobs:
         uses: $/.github/actions/provision
         with:
           cache: 'true'
+          downloads: warm
           save: 'true'
-          tools: jq mr-boxington python rust uv
+          tools: cargo-nextest jq mr-boxington python rust uv
       - name: Build the crate for clippy
         run: mise run rs:check
       - name: Build the crate for its tests
-        run: mise run rs:test -- --no-run
+        run: mise x -- cargo nextest run --locked --manifest-path rust/Cargo.toml --no-run
       - name: Build the crate for Python
-        run: mise x -- uv sync
+        run: mise x -- uv sync --locked
     timeout-minutes: 20
+  site:
+    name: 🌐 Site downloads
+    needs: kit
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Warm Bun and Chromium downloads
+        uses: $/.github/actions/provision
+        with:
+          browser: 'true'
+          downloads: warm
+          tools: bun hk node
+    timeout-minutes: 10
   prune:
     name: 🧹 Prune
     needs:
       - cargo
       - kit
+      - site
     permissions:
       actions: write
       contents: read
@@ -93,6 +110,7 @@ jobs:
       - cargo
       - kit
       - prune
+      - site
     runs-on: ubuntu-26.04
     steps:
       - name: Install the tools
@@ -114,8 +132,14 @@ on:
       - .github/workflows/warm.yml
       - .mise/config.toml
       - .mise/mise.lock
+      - .mise/tasks/**/*.py.lock
+      - .mise/tasks/site/install
+      - docs/bun.lock
+      - docs/package.json
+      - pyproject.toml
       - rust/Cargo.lock
       - rust/Cargo.toml
+      - uv.lock
   workflow_dispatch:
 permissions:
   contents: read

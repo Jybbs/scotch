@@ -1,9 +1,9 @@
-import { createGlobalState, useTransition }                               from '@vueuse/core'
+import { createGlobalState, useTransition } from '@vueuse/core'
 import { type ComputedRef, type Ref, type ShallowRef, computed, shallowRef } from 'vue'
 
 import { useMotion } from '../motion/control.ts'
-import * as timing   from '../motion/timing.ts'
-import { CHART }     from './lengths.ts'
+import * as timing from '../motion/timing.ts'
+import { CHART } from './lengths.ts'
 
 /**
  * Holds the one move both charts of game lengths read, so a move picked in one
@@ -17,16 +17,16 @@ export const useMove = createGlobalState((): ShallowRef<number> => shallowRef(CH
  * shorter duration a pointer's moves take where `quick` is set, and straight to
  * the move while the site's drawings hold still.
  */
-export function useGlide(move: Ref<number>): { quick: ShallowRef<boolean>, shown: ComputedRef<number> } {
-  const quick      = shallowRef(false)
+export function useGlide(move: Ref<number>): { quick: ShallowRef<boolean>; shown: ComputedRef<number> } {
+  const quick = shallowRef(false)
   const { moving } = useMotion()
 
   return {
-    quick : quick,
-    shown : useTransition(move, {
-      disabled : computed(() => !moving.value),
-      duration : computed(() => quick.value ? timing.DURATIONS.move : timing.DURATIONS.glide),
-      easing   : timing.CURVES.glide
+    quick: quick,
+    shown: useTransition(move, {
+      disabled: computed(() => !moving.value),
+      duration: computed(() => (quick.value ? timing.DURATIONS.move : timing.DURATIONS.glide)),
+      easing: timing.CURVES.glide
     })
   }
 }

@@ -1,6 +1,6 @@
-import { squareNamed }      from '../reference/pieces.ts'
-import type { Piece }       from '../site/pieces.ts'
-import type { Side }        from './examples.ts'
+import { squareNamed } from '../reference/pieces.ts'
+import type { Piece } from '../site/pieces.ts'
+import type { Side } from './examples.ts'
 import { type Hop, moveTo } from './placements.ts'
 
 /**
@@ -9,15 +9,15 @@ import { type Hop, moveTo } from './placements.ts'
  * played, both missing where the player stepped on without offering one.
  */
 export interface Guess {
-  matched? : boolean
-  offered? : string
+  matched?: boolean
+  offered?: string
 }
 
 /**
  * A move a player offers at a covered ply: the squares a piece was moved
  * between on the stored board, or the text typed in SAN.
  */
-export type Offer = { hop: Hop, typed?: undefined } | { hop?: undefined, typed: string }
+export type Offer = { hop: Hop; typed?: undefined } | { hop?: undefined; typed: string }
 
 /**
  * A move written in SAN, as the kind of piece it moves, the square it reaches,
@@ -25,12 +25,12 @@ export type Offer = { hop: Hop, typed?: undefined } | { hop?: undefined, typed: 
  * piece a pawn promotes to, and the side a king castles to.
  */
 export interface Read {
-  kind       : Lowercase<Piece>
-  castle?    : 'king' | 'queen'
-  file?      : number
-  promotion? : Lowercase<Piece>
-  rank?      : number
-  to?        : number
+  kind: Lowercase<Piece>
+  castle?: 'king' | 'queen'
+  file?: number
+  promotion?: Lowercase<Piece>
+  rank?: number
+  to?: number
 }
 
 /**
@@ -39,8 +39,8 @@ export interface Read {
  * as a short line and as the sentence the live region reads.
  */
 export interface Verdict {
-  line : string
-  say  : string
+  line: string
+  say: string
 }
 
 /**
@@ -51,7 +51,8 @@ export interface Verdict {
  * (Section 8.2.3.8). The castling written with zeros and the promotion written
  * without `=` are read as python-chess's `parse_san` reads them.
  */
-const SAN = /^(?:(?<castle>O-O(?:-O)?|0-0(?:-0)?)|(?<piece>[KQRBN])?(?<file>[a-h])?(?<rank>[1-8])?x?(?<to>[a-h][1-8])(?:=?(?<promotion>[QRBN]))?)[+#]?[!?]{0,2}$/u
+const SAN =
+  /^(?:(?<castle>O-O(?:-O)?|0-0(?:-0)?)|(?<piece>[KQRBN])?(?<file>[a-h])?(?<rank>[1-8])?x?(?<to>[a-h][1-8])(?:=?(?<promotion>[QRBN]))?)[+#]?[!?]{0,2}$/u
 
 /**
  * Judges a move offered at the stored game's ply `ply` against the move the
@@ -69,7 +70,7 @@ const SAN = /^(?:(?<castle>O-O(?:-O)?|0-0(?:-0)?)|(?<piece>[KQRBN])?(?<file>[a-h
  */
 export function judge(offer: Offer, side: Side, ply: number): boolean | undefined {
   const stored = readSan(side.moves[ply] ?? '')
-  const hop    = stored && moveTo(side.placements, ply + 1)
+  const hop = stored && moveTo(side.placements, ply + 1)
   if (!hop || !stored) return undefined
   if (offer.hop) {
     return offer.hop.from === hop.from && offer.hop.to === hop.to && (stored.promotion ?? 'q') === 'q'
@@ -78,12 +79,14 @@ export function judge(offer: Offer, side: Side, ply: number): boolean | undefine
   if (!read) return undefined
   if (read.castle || stored.castle) return read.castle === stored.castle
   const named = stored.file !== undefined || stored.rank !== undefined
-  return read.kind === stored.kind
-      && read.to === hop.to
-      && (read.promotion ?? (stored.promotion && 'q')) === stored.promotion
-      && (read.file ?? hop.from % 8) === hop.from % 8
-      && (read.rank ?? hop.from >> 3) === hop.from >> 3
-      && (!named || read.file !== undefined || read.rank !== undefined)
+  return (
+    read.kind === stored.kind &&
+    read.to === hop.to &&
+    (read.promotion ?? (stored.promotion && 'q')) === stored.promotion &&
+    (read.file ?? hop.from % 8) === hop.from % 8 &&
+    (read.rank ?? hop.from >> 3) === hop.from >> 3 &&
+    (!named || read.file !== undefined || read.rank !== undefined)
+  )
 }
 
 /**
@@ -95,18 +98,21 @@ export function readSan(text: string): Read | undefined {
   const { castle, file, piece, promotion, rank, to } = groups
   if (castle) return { castle: castle.length > 3 ? 'queen' : 'king', kind: 'k' }
   return {
-    kind : (piece?.toLowerCase() ?? 'p') as Lowercase<Piece>,
-    to   : squareNamed(to!),
-    ...file ? { file: file.codePointAt(0)! - 97 } : {},
-    ...promotion ? { promotion: promotion.toLowerCase() as Lowercase<Piece> } : {},
-    ...rank ? { rank: Number(rank) - 1 } : {}
+    kind: (piece?.toLowerCase() ?? 'p') as Lowercase<Piece>,
+    to: squareNamed(to!),
+    ...(file ? { file: file.codePointAt(0)! - 97 } : {}),
+    ...(promotion ? { promotion: promotion.toLowerCase() as Lowercase<Piece> } : {}),
+    ...(rank ? { rank: Number(rank) - 1 } : {})
   }
 }
 
 /**
  * Counts the moves offered at covered plies and how many of them match.
  */
-export function tallyOf(guesses: ReadonlyMap<number, Guess>): { matched: number, offered: number } {
-  const offered = guesses.values().filter(guess => guess.offered !== undefined).toArray()
-  return { matched: offered.filter(guess => guess.matched).length, offered: offered.length }
+export function tallyOf(guesses: ReadonlyMap<number, Guess>): { matched: number; offered: number } {
+  const offered = guesses
+    .values()
+    .filter((guess) => guess.offered !== undefined)
+    .toArray()
+  return { matched: offered.filter((guess) => guess.matched).length, offered: offered.length }
 }

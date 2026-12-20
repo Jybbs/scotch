@@ -1,4 +1,4 @@
-import { mix }    from '../identity/colors.ts'
+import { mix } from '../identity/colors.ts'
 import { smooth } from '../motion/timing.ts'
 
 /**
@@ -8,10 +8,10 @@ import { smooth } from '../motion/timing.ts'
  * toward, beside how many columns the rails hold in all.
  */
 export interface Rails {
-  colors   : { run: readonly [string, string], shade: string, stored: string, submitted: string }
-  length   : number
-  start    : number
-  columns? : number
+  colors: { run: readonly [string, string]; shade: string; stored: string; submitted: string }
+  length: number
+  start: number
+  columns?: number
 }
 
 /**
@@ -19,10 +19,10 @@ export interface Rails {
  * run `RAILS.width` across, and the color it is filled in.
  */
 interface Square {
-  fill : string
-  size : number
-  x    : number
-  y    : number
+  fill: string
+  size: number
+  x: number
+  y: number
 }
 
 /**
@@ -33,16 +33,7 @@ interface Square {
  * away from the run, the percent of a game's color a square on a dark column
  * keeps against the shade, and the width they span.
  */
-export const RAILS = {
-  close   : 3,
-  columns : 24,
-  fill    : 0.84,
-  middle  : 64,
-  shrink  : 0.45,
-  spread  : 46,
-  step    : 76,
-  width   : 1000
-} as const
+export const RAILS = { close: 3, columns: 24, fill: 0.84, middle: 64, shrink: 0.45, spread: 46, step: 76, width: 1000 } as const
 
 /**
  * Reads how far the two rails have closed at a column, from 0 where they stand
@@ -64,15 +55,15 @@ export function merged(column: number, { length, start }: Pick<Rails, 'length' |
  */
 export function squares({ colors, columns = RAILS.columns, ...run }: Rails): Square[] {
   const width = RAILS.width / columns
-  const full  = width * RAILS.fill
-  const edge  = (width - full) / 2
+  const full = width * RAILS.fill
+  const edge = (width - full) / 2
 
   return Array.from({ length: columns }, (_, column) => {
     const share = merged(column, run)
-    const dark  = column % 2 === 1
-    const x     = column * width + edge
-    const lead  = colors.run[Number(dark)]!
-    const tone  = (color: string): string => dark ? mix(color, RAILS.step, colors.shade, 'srgb') : color
+    const dark = column % 2 === 1
+    const x = column * width + edge
+    const lead = colors.run[Number(dark)]!
+    const tone = (color: string): string => (dark ? mix(color, RAILS.step, colors.shade, 'srgb') : color)
 
     if (share >= 0.999) return [{ fill: lead, size: full, x, y: RAILS.middle - full / 2 }]
 

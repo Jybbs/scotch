@@ -1,4 +1,4 @@
-import * as games                                      from './games.ts'
+import * as games from './games.ts'
 import { type Loaded, PARTIES, type Pair, type Party } from './loaded.ts'
 
 /**
@@ -7,10 +7,10 @@ import { type Loaded, PARTIES, type Pair, type Party } from './loaded.ts'
  * or part on it.
  */
 export interface Cell {
-  reach : number
-  run   : boolean
-  san   : string
-  tag?  : 'meet' | 'part'
+  reach: number
+  run: boolean
+  san: string
+  tag?: 'meet' | 'part'
 }
 
 /**
@@ -18,9 +18,9 @@ export interface Cell {
  * missing where the game plays no move there.
  */
 export interface Half {
-  black? : Cell
-  no?    : string
-  white? : Cell
+  black?: Cell
+  no?: string
+  white?: Cell
 }
 
 /**
@@ -30,9 +30,9 @@ export interface Half {
  * the starting position above the first move.
  */
 export interface Sheet {
-  first : number
-  rows  : readonly SheetRow[]
-  start : number
+  first: number
+  rows: readonly SheetRow[]
+  start: number
 }
 
 /**
@@ -40,15 +40,15 @@ export interface Sheet {
  * falls in, beside whether the run the two games share passes through it.
  */
 export interface SheetRow {
-  index     : number
-  run       : boolean
-  stored    : Half
-  submitted : Half
+  index: number
+  run: boolean
+  stored: Half
+  submitted: Half
 }
 
 function cellOf(loaded: Loaded, reach: number, san: string): Cell {
   const shared = loaded.shared
-  const run    = !!shared && reach > shared.meet && reach <= shared.last
+  const run = !!shared && reach > shared.meet && reach <= shared.last
   if (shared?.meet === reach && reach > 0) return { reach, run, san, tag: 'meet' }
   return shared?.part === reach ? { reach, run, san, tag: 'part' } : { reach, run, san }
 }
@@ -58,11 +58,11 @@ function place(loaded: Loaded, first: number, party: Party, rowOf: (index: numbe
   if (!side) return
   const number = games.numberingOf(side)
   for (const [at, san] of side.moves.entries()) {
-    const reach                     = loaded.cursorOf(party, at + 1)
-    const { no, white }             = number(at)
-    const row                       = rowOf(rowAt(reach, first))
-    const half                      = row[party]
-    half.no                         = `${no}.`
+    const reach = loaded.cursorOf(party, at + 1)
+    const { no, white } = number(at)
+    const row = rowOf(rowAt(reach, first))
+    const half = row[party]
+    half.no = `${no}.`
     half[white ? 'white' : 'black'] = cellOf(loaded, reach, san)
     if (party === 'submitted' && loaded.sharing(reach) && reach > loaded.shared!.meet) row.run = true
   }
@@ -74,7 +74,7 @@ function place(loaded: Loaded, first: number, party: Party, rowOf: (index: numbe
  */
 export function pairAt(loaded: Loaded, cursor: number): Pair | undefined {
   const reach = loaded.plyOf('submitted', cursor)
-  return loaded.pairs.find(pair => pair.submitted === reach)
+  return loaded.pairs.find((pair) => pair.submitted === reach)
 }
 
 /**
@@ -91,7 +91,7 @@ export function rowAt(cursor: number, first: number): number {
  */
 export function sheetOf(loaded: Loaded): Sheet {
   const first = games.numberingOf(loaded.match.submitted)(0).white ? 0 : 1
-  const rows  = new Map<number, SheetRow>()
+  const rows = new Map<number, SheetRow>()
   const rowOf = (index: number): SheetRow => {
     if (!rows.has(index)) rows.set(index, { index, run: false, stored: {}, submitted: {} })
     return rows.get(index)!

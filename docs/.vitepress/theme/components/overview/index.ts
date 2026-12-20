@@ -6,6 +6,6 @@ import { type Component, defineAsyncComponent } from 'vue'
  * stays out of every other page.
  */
 export const OVERVIEW_WIDGETS: Record<string, Component> = {
-  rails : defineAsyncComponent(async () => (await import('./rails.ts')).Rails),
-  stops : defineAsyncComponent(async () => (await import('./stops.ts')).Stops)
+  rails: defineAsyncComponent(async () => (await import('./rails.ts')).Rails),
+  stops: defineAsyncComponent(async () => (await import('./stops.ts')).Stops)
 }

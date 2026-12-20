@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import * as draw           from '../../../../docs/.vitepress/lib/cards/draw.ts'
-import { ROLES, resolve }  from '../../../../docs/.vitepress/lib/identity/roles.ts'
+import * as draw from '../../../../docs/.vitepress/lib/cards/draw.ts'
+import { ROLES, resolve } from '../../../../docs/.vitepress/lib/identity/roles.ts'
 import { IDENTITY, hexOf } from '../../../../docs/.vitepress/lib/identity/tokens.ts'
-import { SECTIONS }        from '../../../../docs/.vitepress/lib/site/sections.ts'
+import { SECTIONS } from '../../../../docs/.vitepress/lib/site/sections.ts'
 
 const EDITION: draw.Edition = {
-  host     : 'scotch.fyi',
-  run      : { length: 6, start: 7 },
-  version  : '0.1.0',
-  wordmark : '<svg viewBox="0 -840 3350 890"><path fill="currentColor" d="M0 0"/></svg>'
+  host: 'scotch.fyi',
+  run: { length: 6, start: 7 },
+  version: '0.1.0',
+  wordmark: '<svg viewBox="0 -840 3350 890"><path fill="currentColor" d="M0 0"/></svg>'
 }
 
 /**
@@ -19,16 +19,16 @@ const EDITION: draw.Edition = {
  * color.
  */
 function accented(place: number): Record<string, number | string>[] {
-  const color  = hexOf(SECTIONS[place]!.color)
+  const color = hexOf(SECTIONS[place]!.color)
   const center = runSquares(place)[0]?.top
-  return stylesOf(place).filter(style => style.background === color && (!('left' in style) || style.top === center))
+  return stylesOf(place).filter((style) => style.background === color && (!('left' in style) || style.top === center))
 }
 
 /**
  * Finds the node of a card setting `text` as one of its children.
  */
 function holding(card: draw.Tree, text: string): draw.Tree | undefined {
-  return nodes(card).find(node => [node.props.children].flat().includes(text))
+  return nodes(card).find((node) => [node.props.children].flat().includes(text))
 }
 
 /**
@@ -36,7 +36,7 @@ function holding(card: draw.Tree, text: string): draw.Tree | undefined {
  */
 function nodes(node: draw.Tree | string): draw.Tree[] {
   if (typeof node === 'string') return []
-  return [node, ...[node.props.children ?? []].flat().flatMap(child => nodes(child))]
+  return [node, ...[node.props.children ?? []].flat().flatMap((child) => nodes(child))]
 }
 
 /**
@@ -44,7 +44,7 @@ function nodes(node: draw.Tree | string): draw.Tree[] {
  * at `place`, at its first square on a light column or a dark one.
  */
 function runStart(place: number): number {
-  return Math.min(...[...runSquares(place), ...accented(place)].flatMap(style => typeof style.left === 'number' ? [style.left] : []))
+  return Math.min(...[...runSquares(place), ...accented(place)].flatMap((style) => (typeof style.left === 'number' ? [style.left] : [])))
 }
 
 /**
@@ -52,15 +52,16 @@ function runStart(place: number): number {
  * run's own color, on the card for the section at `place`.
  */
 function runSquares(place: number): Record<string, number | string>[] {
-  return stylesOf(place).filter(style => 'left' in style && style.background === resolve(ROLES.run.dark))
+  return stylesOf(place).filter((style) => 'left' in style && style.background === resolve(ROLES.run.dark))
 }
 
 /**
  * Reads the style of every node of the card for the section at `place`.
  */
 function stylesOf(place: number): Record<string, number | string>[] {
-  return nodes(draw.pageCard(EDITION, { section: SECTIONS[place]!, title: 'A Page' }, SECTIONS))
-    .flatMap(node => node.props.style ? [node.props.style] : [])
+  return nodes(draw.pageCard(EDITION, { section: SECTIONS[place]!, title: 'A Page' }, SECTIONS)).flatMap((node) =>
+    node.props.style ? [node.props.style] : []
+  )
 }
 
 /**
@@ -68,7 +69,7 @@ function stylesOf(place: number): Record<string, number | string>[] {
  */
 function texts(node: draw.Tree | string): string[] {
   if (typeof node === 'string') return [node]
-  return [node.props.children ?? []].flat().flatMap(child => texts(child))
+  return [node.props.children ?? []].flat().flatMap((child) => texts(child))
 }
 
 describe('siteCard', () => {
@@ -78,13 +79,13 @@ describe('siteCard', () => {
     expect(card.props.style).toMatchObject({ height: draw.CARD.height, width: draw.CARD.width })
   })
 
-  it.each([IDENTITY.tagline, 'EDITION', '0.1.0', 'SCOTCH.FYI', 'STORED', 'SUBMITTED'])('sets %s', text => {
+  it.each([IDENTITY.tagline, 'EDITION', '0.1.0', 'SCOTCH.FYI', 'STORED', 'SUBMITTED'])('sets %s', (text) => {
     expect(texts(card)).toContain(text)
   })
 
   it('draws the wordmark in Cashmere at the height its viewBox gives its width', () => {
-    const mark = nodes(card).find(node => node.type === 'img')
-    expect(mark?.props).toMatchObject({ height: 480 * 890 / 3350, width: 480 })
+    const mark = nodes(card).find((node) => node.type === 'img')
+    expect(mark?.props).toMatchObject({ height: (480 * 890) / 3350, width: 480 })
     const svg = Buffer.from(String(mark?.props.src).replace(/^[^,]+,/u, ''), 'base64').toString()
     expect(svg).toContain('fill="#e3c3a3"')
   })
@@ -94,26 +95,31 @@ describe('pageCard', () => {
   it.each(SECTIONS.map((section, place) => ({ place: place + 1, section })))(
     'names the $section.label section by its place among the sections',
     ({ place, section }) => {
-      expect(texts(draw.pageCard(EDITION, { section, title: 'A Page' }, SECTIONS)))
-        .toContain(`${section.label.toUpperCase()} · SECTION 0${place} OF 0${SECTIONS.length}`)
+      expect(texts(draw.pageCard(EDITION, { section, title: 'A Page' }, SECTIONS))).toContain(
+        `${section.label.toUpperCase()} · SECTION 0${place} OF 0${SECTIONS.length}`
+      )
     }
   )
 
   it("sets the page's title and the edition", () => {
-    expect(texts(draw.pageCard(EDITION, { section: SECTIONS[0], title: 'A Page' }, SECTIONS)))
-      .toEqual(expect.arrayContaining(['A Page', 'SCOTCH.FYI · 0.1.0']))
+    expect(texts(draw.pageCard(EDITION, { section: SECTIONS[0], title: 'A Page' }, SECTIONS))).toEqual(
+      expect.arrayContaining(['A Page', 'SCOTCH.FYI · 0.1.0'])
+    )
   })
 
   it("sets the wordmark across the share of the card's width the identity declares", () => {
     const card = draw.pageCard(EDITION, { section: SECTIONS[0], title: 'A Page' }, SECTIONS)
-    const mark = nodes(card).find(node => node.type === 'img')
-    expect(mark?.props.width).toBe(IDENTITY.card.wordmark * IDENTITY.card.width / 100)
+    const mark = nodes(card).find((node) => node.type === 'img')
+    expect(mark?.props.width).toBe((IDENTITY.card.wordmark * IDENTITY.card.width) / 100)
     expect(mark?.props.width).toBe(180)
   })
 
-  it.each([['A Page', 7], ['Matches the Rule Passes Over', 6]])('sets %s at %d units', (title, units) => {
+  it.each([
+    ['A Page', 7],
+    ['Matches the Rule Passes Over', 6]
+  ])('sets %s at %d units', (title, units) => {
     const card = draw.pageCard(EDITION, { section: SECTIONS[0], title }, SECTIONS)
-    expect(holding(card, title)?.props.style?.fontSize).toBe(units * draw.CARD.width / 100)
+    expect(holding(card, title)?.props.style?.fontSize).toBe((units * draw.CARD.width) / 100)
   })
 })
 
@@ -122,8 +128,8 @@ describe("pageCard, in its section's color", () => {
     "draws both rules and the run's squares on dark columns in the $section.label color",
     ({ place }) => {
       const styles = accented(place)
-      expect(styles.filter(style => !('left' in style))).toHaveLength(2)
-      expect(styles.filter(style => 'left' in style)).toHaveLength(EDITION.run.length / 2)
+      expect(styles.filter((style) => !('left' in style))).toHaveLength(2)
+      expect(styles.filter((style) => 'left' in style)).toHaveLength(EDITION.run.length / 2)
     }
   )
 
@@ -137,17 +143,14 @@ describe("pageCard, in its section's color", () => {
 describe('pageCard, on a card the identity resizes', () => {
   it("follows the identity's card and wordmark share rather than fixed figures", async () => {
     vi.resetModules()
-    vi.doMock('../../../../docs/.vitepress/lib/identity/tokens.ts', async original => {
+    vi.doMock('../../../../docs/.vitepress/lib/identity/tokens.ts', async (original) => {
       const tokens = await original<typeof import('../../../../docs/.vitepress/lib/identity/tokens.ts')>()
-      return {
-        ...tokens,
-        IDENTITY: { ...tokens.IDENTITY, card: { ...tokens.IDENTITY.card, height: 750, width: 1500, wordmark: 20 } }
-      }
+      return { ...tokens, IDENTITY: { ...tokens.IDENTITY, card: { ...tokens.IDENTITY.card, height: 750, width: 1500, wordmark: 20 } } }
     })
     const resized = await import('../../../../docs/.vitepress/lib/cards/draw.ts')
-    const card    = resized.pageCard(EDITION, { section: SECTIONS[0], title: 'A Page' }, SECTIONS)
+    const card = resized.pageCard(EDITION, { section: SECTIONS[0], title: 'A Page' }, SECTIONS)
     expect(resized.CARD).toEqual({ height: 750, width: 1500 })
-    expect(nodes(card).find(node => node.type === 'img')?.props.width).toBe(300)
+    expect(nodes(card).find((node) => node.type === 'img')?.props.width).toBe(300)
     vi.doUnmock('../../../../docs/.vitepress/lib/identity/tokens.ts')
   })
 })

@@ -2,11 +2,11 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
-import * as lib         from '../../../../../docs/.vitepress/lib/reference/pieces.ts'
-import { Pieces }       from '../../../../../docs/.vitepress/theme/components/reference/pieces.ts'
-import { test }         from '../../../common/clock.ts'
+import * as lib from '../../../../../docs/.vitepress/lib/reference/pieces.ts'
+import { Pieces } from '../../../../../docs/.vitepress/theme/components/reference/pieces.ts'
+import { test } from '../../../common/clock.ts'
 import { reduceMotion } from '../../../common/motion.ts'
-import { onScreen }     from '../../../common/unfold.ts'
+import { onScreen } from '../../../common/unfold.ts'
 
 function settled(clock: typeof vi): ReturnType<typeof mount> {
   onScreen()
@@ -26,13 +26,12 @@ describe('Pieces', () => {
     expect(drawn.find('h4').text()).toBe('White queen')
     expect(drawn.find('p').text()).toBe('27 squares from d4 on an empty board')
     expect(lit(drawn)).toBe(27)
-    expect(drawn.find("[role='application'] > i:last-child").attributes('style'))
-      .toContain('translate(300%, 400%)')
+    expect(drawn.find("[role='application'] > i:last-child").attributes('style')).toContain('translate(300%, 400%)')
   })
 
   test('sets a tray of every piece and stands the piece a reader picks on its home', async ({ clock }) => {
     const drawn = settled(clock)
-    const tray  = drawn.findAll('button')
+    const tray = drawn.findAll('button')
     expect(tray.length).toBe(lib.TYPES.length)
     await tray[lib.TYPES.indexOf('p')]!.trigger('click')
     expect(drawn.find('h4').text()).toBe('Black pawn')
@@ -67,14 +66,14 @@ describe('Pieces, moved by a reader', () => {
 
   test('delays each lit square by how far it stands from the piece', ({ clock }) => {
     const drawn = settled(clock)
-    const tile  = drawn.findAll("[role='application'] > i")
+    const tile = drawn.findAll("[role='application'] > i")
     expect(tile[27 + 1]!.attributes('style')).toContain('--sc-ref-lag: 55ms')
     expect(tile[0]!.attributes('style')).toContain('--sc-ref-lag: 165ms')
     expect(tile[1]!.attributes('style')).toContain('--sc-ref-lag: 0ms')
   })
 
   test('walks through a piece of each kind as it unfolds and closes on the queen', async ({ clock }) => {
-    const show  = onScreen()
+    const show = onScreen()
     const drawn = mount(Pieces)
     await show()
     await flushPromises()

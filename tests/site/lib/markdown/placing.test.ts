@@ -1,18 +1,20 @@
 import { createMarkdownRenderer } from 'vitepress'
-import { describe, expect, it }   from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import { FIGURE }       from '../../../../docs/.vitepress/lib/markdown/placements.ts'
+import { FIGURE } from '../../../../docs/.vitepress/lib/markdown/placements.ts'
 import { placeFigures } from '../../../../docs/.vitepress/lib/markdown/placing.ts'
 
 const PLACEMENTS = {
-  'broken/end.md'     : [{ draw: 'lost', region: 'missing-end' }],
-  'broken/region.md'  : [{ draw: 'lost', region: 'missing' }],
-  'broken/section.md' : [{ after: 'Missing', draw: 'lost' }],
-  'page.md'           : [
-    { after: 'First', draw: 'chart' }, { after: 'Second', draw: 'closing' }, { draw: 'table', region: 'rows' }
+  'broken/end.md': [{ draw: 'lost', region: 'missing-end' }],
+  'broken/region.md': [{ draw: 'lost', region: 'missing' }],
+  'broken/section.md': [{ after: 'Missing', draw: 'lost' }],
+  'page.md': [
+    { after: 'First', draw: 'chart' },
+    { after: 'Second', draw: 'closing' },
+    { draw: 'table', region: 'rows' }
   ]
 }
-const md   = await createMarkdownRenderer('/tmp', { config: renderer => placeFigures(renderer, PLACEMENTS) })
+const md = await createMarkdownRenderer('/tmp', { config: (renderer) => placeFigures(renderer, PLACEMENTS) })
 const PAGE = [
   '# Page',
   '',
@@ -44,8 +46,7 @@ describe('placeFigures', () => {
   })
 
   it("sets a widget over a region around what the region's markers enclose", () => {
-    const wrapped = `<!-- rows -->\\n<${FIGURE} name="table">\\n<table[^]*</table>\\n`
-                  + `</${FIGURE}>\\n<!-- /rows -->`
+    const wrapped = `<!-- rows -->\\n<${FIGURE} name="table">\\n<table[^]*</table>\\n</${FIGURE}>\\n<!-- /rows -->`
     expect(html).toMatch(new RegExp(wrapped, 'u'))
   })
 
@@ -58,10 +59,7 @@ describe('placeFigures', () => {
     expect(md.render(PAGE, { relativePath: 'other.md' })).not.toContain(FIGURE)
   })
 
-  it.each(['broken/end.md', 'broken/section.md', 'broken/region.md'])(
-    'fails where %s names what it no longer holds',
-    page => {
-      expect(() => md.render(PAGE, { relativePath: page })).toThrow(/^no (section|region) named [Mm]issing/u)
-    }
-  )
+  it.each(['broken/end.md', 'broken/section.md', 'broken/region.md'])('fails where %s names what it no longer holds', (page) => {
+    expect(() => md.render(PAGE, { relativePath: page })).toThrow(/^no (section|region) named [Mm]issing/u)
+  })
 })

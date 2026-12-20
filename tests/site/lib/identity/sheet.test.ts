@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import * as sheet               from '../../../../docs/.vitepress/lib/identity/sheet.ts'
+import * as sheet from '../../../../docs/.vitepress/lib/identity/sheet.ts'
 import { IDENTITY, propertyOf } from '../../../../docs/.vitepress/lib/identity/tokens.ts'
-import * as timing              from '../../../../docs/.vitepress/lib/motion/timing.ts'
+import * as timing from '../../../../docs/.vitepress/lib/motion/timing.ts'
 
 type Hook = (id: string) => Promise<string | undefined> | string | undefined
 
@@ -13,14 +13,13 @@ describe('identitySheet', () => {
 
   it.each(Object.entries(IDENTITY.faces))('leads the %s stack on its variable face', (face, declared) => {
     const { family, stack } = declared
-    expect(sheet.identitySheet())
-      .toContain(`--sc-face-${face}: "${family} Variable", "${family} Variable fallback", ${stack};`)
+    expect(sheet.identitySheet()).toContain(`--sc-face-${face}: "${family} Variable", "${family} Variable fallback", ${stack};`)
   })
 })
 
 describe('identityPlugin', () => {
   const plugin = sheet.identityPlugin(() => Promise.resolve('@font-face{fallback}'))
-  const hook   = (name: 'load' | 'resolveId'): Hook => plugin[name] as unknown as Hook
+  const hook = (name: 'load' | 'resolveId'): Hook => plugin[name] as unknown as Hook
 
   it('resolves the sheet to an id only the plugin loads', () => {
     expect(hook('resolveId')(sheet.SHEET)).toBe(`\0${sheet.SHEET}`)
@@ -50,10 +49,7 @@ describe('motionSheet', () => {
   })
 
   it.each([
-    [
-      'for a reader who prefers reduced motion',
-      "@media (prefers-reduced-motion: reduce) {\n:root:not([data-motion='playing']) {"
-    ],
+    ['for a reader who prefers reduced motion', "@media (prefers-reduced-motion: reduce) {\n:root:not([data-motion='playing']) {"],
     ['while the motion switch has paused the drawings', ":root[data-motion='paused'] {"]
   ])('drops every duration to zero %s', (_, opening) => {
     const [, rule] = sheet.motionSheet().split(opening)

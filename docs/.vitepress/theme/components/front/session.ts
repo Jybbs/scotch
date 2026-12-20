@@ -1,10 +1,10 @@
 import { type VNode, defineComponent, h, shallowRef } from 'vue'
 
-import { useDrive }            from '../../../lib/front/drive.ts'
-import { frontOf }             from '../../../lib/front/example.ts'
-import * as session            from '../../../lib/front/session.ts'
+import { useDrive } from '../../../lib/front/drive.ts'
+import { frontOf } from '../../../lib/front/example.ts'
+import * as session from '../../../lib/front/session.ts'
 import { type Readout, Panel } from './panel.ts'
-import * as terminal           from './terminal.ts'
+import * as terminal from './terminal.ts'
 
 /**
  * How the session plays its beats: the milliseconds between two, and the beats
@@ -32,12 +32,12 @@ const FLOOR = 0.75
  */
 function lines(beat: session.Beat, commands: readonly session.Command[]): VNode[] {
   const cursor = terminal.cursor()
-  const shown  = [] as VNode[]
+  const shown = [] as VNode[]
   for (const [step, each] of commands.slice(0, beat.step + 1).entries()) {
-    const done  = step < beat.step || beat.done
+    const done = step < beat.step || beat.done
     const typed = step < beat.step ? each.command : each.command.slice(0, beat.typed)
     shown.push(h('div', { class: 'pl-[2ch] -indent-[2ch]' }, [terminal.prompt('❯ '), typed, done ? null : cursor]))
-    if (done) shown.push(...each.out.map(line => terminal.printed(line)))
+    if (done) shown.push(...each.out.map((line) => terminal.printed(line)))
   }
   if (beat.done && beat.step === commands.length - 1) {
     shown.push(h('div', { class: 'pl-[2ch] -indent-[2ch]' }, [terminal.prompt('❯ '), cursor]))
@@ -51,11 +51,10 @@ function lines(beat: session.Beat, commands: readonly session.Command[]): VNode[
 function readoutOf(beat: session.Beat, commands: readonly session.Command[]): Readout {
   const each = commands[beat.step]!
   return {
-    big      : beat.done ? each.figure : '',
-    readings : commands.map((command, step) =>
-      [command.verb, step < beat.step || step === beat.step && beat.done ? command.figure : '·']),
-    say      : `Step ${NUMERALS[beat.step]} of ${NUMERALS.at(-1)}, from ${each.command}`,
-    unit     : each.unit
+    big: beat.done ? each.figure : '',
+    readings: commands.map((command, step) => [command.verb, step < beat.step || (step === beat.step && beat.done) ? command.figure : '·']),
+    say: `Step ${NUMERALS[beat.step]} of ${NUMERALS.at(-1)}, from ${each.command}`,
+    unit: each.unit
   }
 }
 
@@ -69,31 +68,38 @@ export const Session = defineComponent({
 
   setup: () => {
     const commands = session.commandsOf(frontOf())
-    const beats    = session.beatsOf(commands)
-    const panel    = shallowRef(null)
-    const last     = beats.length - 1
-    const drive    = useDrive(panel, { ...PACE, count: beats.length, settle: last, start: 0 })
-    const names    = beats.map(beat => `${NUMERALS[beat.step]} · ${commands[beat.step]!.verb}`)
-    const widest   = Math.max(...commands.flatMap(each => each.out.filter(terminal.tabular).map(line => line.text.length + 2)))
-    const size     = `clamp(${FLOOR}rem, calc((100cqw - 2rem) / ${widest * ADVANCE}), 0.875rem)`
-    const label    = commands.map(each => [each.command, ...each.out.map(line => line.text).filter(Boolean)].join('. ')).join('. ')
+    const beats = session.beatsOf(commands)
+    const panel = shallowRef(null)
+    const last = beats.length - 1
+    const drive = useDrive(panel, { ...PACE, count: beats.length, settle: last, start: 0 })
+    const names = beats.map((beat) => `${NUMERALS[beat.step]} · ${commands[beat.step]!.verb}`)
+    const widest = Math.max(...commands.flatMap((each) => each.out.filter(terminal.tabular).map((line) => line.text.length + 2)))
+    const size = `clamp(${FLOOR}rem, calc((100cqw - 2rem) / ${widest * ADVANCE}), 0.875rem)`
+    const label = commands.map((each) => [each.command, ...each.out.map((line) => line.text).filter(Boolean)].join('. ')).join('. ')
 
     return (): VNode => {
-      const beat    = beats[drive.at.value]!
+      const beat = beats[drive.at.value]!
       const readout = readoutOf(beat, commands)
       return h(Panel, { drive, label: 'The session', names, readout, ref: panel }, () =>
         h('div', { class: [terminal.SCREEN, '@container h-[22rem] grid-rows-[30px_1fr]'] }, [
           terminal.bar(terminal.lights()),
-          h('pre', {
-            'aria-label' : label,
-            'role'       : 'img',
-            'class'      : [
-              terminal.PRINTED, 'flex flex-col justify-end overflow-x-auto overflow-y-hidden wrap-break-word',
-              '[&_[data-tab]]:whitespace-pre', "after:flex-1 after:content-['']"
-            ],
-            'style'      : { fontSize: size }
-          }, lines(beat, commands))
-        ]))
+          h(
+            'pre',
+            {
+              'aria-label': label,
+              role: 'img',
+              class: [
+                terminal.PRINTED,
+                'flex flex-col justify-end overflow-x-auto overflow-y-hidden wrap-break-word',
+                '[&_[data-tab]]:whitespace-pre',
+                "after:flex-1 after:content-['']"
+              ],
+              style: { fontSize: size }
+            },
+            lines(beat, commands)
+          )
+        ])
+      )
     }
   }
 })

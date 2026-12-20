@@ -1,24 +1,23 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, enableAutoUnmount, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi }       from 'vitest'
-import { ref }                                       from 'vue'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 
-import { colophonOf }    from '../../../../docs/.vitepress/lib/config/chrome.ts'
-import { Colophon }      from '../../../../docs/.vitepress/theme/components/colophon.ts'
-import { textOf }        from '../../common/colophon.ts'
+import { colophonOf } from '../../../../docs/.vitepress/lib/config/chrome.ts'
+import { Colophon } from '../../../../docs/.vitepress/theme/components/colophon.ts'
+import { textOf } from '../../common/colophon.ts'
 import { FACTS, MENTOR } from '../../common/repo.ts'
 
 const COLOPHON = colophonOf('0123456', FACTS, [MENTOR])
-const REST     = textOf(COLOPHON.rest)
+const REST = textOf(COLOPHON.rest)
 
 vi.mock('vitepress', () => ({ useData: () => ({ theme: ref({ colophon: COLOPHON }) }) }))
 
 enableAutoUnmount(afterEach)
 
-const lineOf  = (wrapper: VueWrapper): string => wrapper.find('p[aria-live]').text()
+const lineOf = (wrapper: VueWrapper): string => wrapper.find('p[aria-live]').text()
 const mounted = (): VueWrapper => mount(Colophon, { attachTo: document.body })
-const pieceAt = (wrapper: VueWrapper, index: number): HTMLButtonElement =>
-  wrapper.findAll('button').at(index)!.element as HTMLButtonElement
+const pieceAt = (wrapper: VueWrapper, index: number): HTMLButtonElement => wrapper.findAll('button').at(index)!.element as HTMLButtonElement
 
 describe('Colophon', () => {
   it('reads the version and the license until a piece is chosen', () => {
@@ -27,20 +26,29 @@ describe('Colophon', () => {
 
   it('sets each piece over its label and its fact in short, named for a screen reader', () => {
     const wells = mounted().findAll('[role=group] > div')
-    expect(wells.map(well => well.find('button').attributes('aria-label'))).toEqual([
-      'King, built from, 0123456', 'Queen, code, Owner/game', 'Rook, games, PGN Mentor',
-      'Bishop, crate, shakmaty, GPL', 'Knight, faces, SIL OFL 1.1', 'Pawn, pieces, Colin M.L. Burnett, BSD'
+    expect(wells.map((well) => well.find('button').attributes('aria-label'))).toEqual([
+      'King, built from, 0123456',
+      'Queen, code, Owner/game',
+      'Rook, games, PGN Mentor',
+      'Bishop, crate, shakmaty, GPL',
+      'Knight, faces, SIL OFL 1.1',
+      'Pawn, pieces, Colin M.L. Burnett, BSD'
     ])
     expect(wells[1]!.find('b').html()).toContain('Owner/<wbr>game')
     expect(wells[1]!.find('svg').attributes('aria-hidden')).toBe('true')
-    expect(wells.map(well => well.find('use').attributes('href'))).toEqual([
-      '#piece-wk', '#piece-wq', '#piece-wr', '#piece-wb', '#piece-wn', '#piece-wp'
+    expect(wells.map((well) => well.find('use').attributes('href'))).toEqual([
+      '#piece-wk',
+      '#piece-wq',
+      '#piece-wr',
+      '#piece-wb',
+      '#piece-wn',
+      '#piece-wp'
     ])
   })
 
   it('spells out the fact of the well a pointer rests on and lifts its piece', async () => {
     const wrapper = mounted()
-    const well    = wrapper.findAll('[role=group] > div')[2]!
+    const well = wrapper.findAll('[role=group] > div')[2]!
     await well.trigger('pointerenter')
     expect(lineOf(wrapper)).toBe(textOf(COLOPHON.credits[2]!.full))
     expect(well.attributes()).toHaveProperty('data-shown')
@@ -53,8 +61,9 @@ describe('Colophon', () => {
     const wrapper = mounted()
     await wrapper.findAll('button')[0]!.trigger('click')
     expect(lineOf(wrapper)).toBe('Built from 0123456 of Owner/game.')
-    expect(wrapper.findAll('p[aria-live] a').map(link => link.attributes('href'))).toEqual([
-      'https://github.com/Owner/game/commit/0123456', 'https://github.com/Owner/game'
+    expect(wrapper.findAll('p[aria-live] a').map((link) => link.attributes('href'))).toEqual([
+      'https://github.com/Owner/game/commit/0123456',
+      'https://github.com/Owner/game'
     ])
     expect(wrapper.find('p[aria-live] code').text()).toBe('0123456')
   })
@@ -74,7 +83,12 @@ describe('Colophon under the keyboard', () => {
 
   const last = COLOPHON.credits.length - 1
   const KEYS = [
-    ['ArrowRight', 1], ['ArrowDown', 1], ['ArrowLeft', last], ['ArrowUp', last], ['End', last], ['Home', 0]
+    ['ArrowRight', 1],
+    ['ArrowDown', 1],
+    ['ArrowLeft', last],
+    ['ArrowUp', last],
+    ['End', last],
+    ['Home', 0]
   ] as const
 
   it.each(KEYS)('moves the focus from the first piece on %s to piece %i', async (key, to) => {
@@ -82,7 +96,7 @@ describe('Colophon under the keyboard', () => {
     pieceAt(wrapper, 0).focus()
     await wrapper.find('[role=group]').trigger('keydown', { key })
     expect(document.activeElement).toBe(pieceAt(wrapper, to))
-    const stops = wrapper.findAll("button[tabindex='0']").map(button => button.element)
+    const stops = wrapper.findAll("button[tabindex='0']").map((button) => button.element)
     expect(stops).toEqual([pieceAt(wrapper, to)])
     expect(lineOf(wrapper)).toBe(textOf(COLOPHON.credits[to]!.full))
   })

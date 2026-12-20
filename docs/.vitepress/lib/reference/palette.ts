@@ -1,17 +1,27 @@
-import { contrast }                         from '../identity/colors.ts'
-import { type Paint, ROLES, resolve }       from '../identity/roles.ts'
-import { IDENTITY, type Token, hexOf }      from '../identity/tokens.ts'
+import { contrast } from '../identity/colors.ts'
+import { type Paint, ROLES, resolve } from '../identity/roles.ts'
+import { IDENTITY, type Token, hexOf } from '../identity/tokens.ts'
 
 export type RoleName = keyof typeof ROLES
-export type Scheme   = (typeof SCHEMES)[number]
+export type Scheme = (typeof SCHEMES)[number]
 
 /**
  * The palette's colors in the order the rank sets them, the lead and the grounds
  * first, then the series, then the two states.
  */
 export const TOKENS = [
-  'primary', 'light', 'ground', 'dark', 'series_1', 'series_2',
-  'series_3', 'series_4', 'series_5', 'series_6', 'warning', 'critical'
+  'primary',
+  'light',
+  'ground',
+  'dark',
+  'series_1',
+  'series_2',
+  'series_3',
+  'series_4',
+  'series_5',
+  'series_6',
+  'warning',
+  'critical'
 ] as const satisfies readonly Token[]
 /**
  * The site's two schemes, in the order every drawing sets them.
@@ -21,7 +31,7 @@ export const SCHEMES = ['light', 'dark'] as const
  * The roles every other role sits on, each a ground a color's contrast is read
  * against.
  */
-export const GROUNDS = (Object.keys(ROLES) as RoleName[]).filter(role => ROLES[role].kind === 'ground')
+export const GROUNDS = (Object.keys(ROLES) as RoleName[]).filter((role) => ROLES[role].kind === 'ground')
 /**
  * The ratios the scale of contrast marks, the two a role's kind holds to among
  * them.
@@ -109,8 +119,8 @@ export function paintWord(paint: Paint): string {
  * scheme takes the color in a mix.
  */
 export function rolesOf(token: Token): (readonly [RoleName, boolean])[] {
-  return (Object.keys(ROLES) as RoleName[]).flatMap(role => {
-    const paints = SCHEMES.map(scheme => ROLES[role][scheme]).filter(paint => partsOf(paint).includes(token))
-    return paints.length > 0 ? [[role, paints.some(paint => typeof paint !== 'string')] as const] : []
+  return (Object.keys(ROLES) as RoleName[]).flatMap((role) => {
+    const paints = SCHEMES.map((scheme) => ROLES[role][scheme]).filter((paint) => partsOf(paint).includes(token))
+    return paints.length > 0 ? [[role, paints.some((paint) => typeof paint !== 'string')] as const] : []
   })
 }

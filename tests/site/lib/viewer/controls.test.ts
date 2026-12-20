@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { CONTROLS, type Control, controlOf, idle } from '../../../../docs/.vitepress/lib/viewer/controls.ts'
-import { EXAMPLES }                                from '../../../../docs/.vitepress/lib/viewer/examples.ts'
-import { Loaded }                                  from '../../../../docs/.vitepress/lib/viewer/loaded.ts'
+import { EXAMPLES } from '../../../../docs/.vitepress/lib/viewer/examples.ts'
+import { Loaded } from '../../../../docs/.vitepress/lib/viewer/loaded.ts'
 
 const loaded = new Loaded(EXAMPLES.match)
-const alone  = new Loaded(EXAMPLES.alone)
-const named  = (name: string): Control => CONTROLS.find(control => control.name === name)!
+const alone = new Loaded(EXAMPLES.alone)
+const named = (name: string): Control => CONTROLS.find((control) => control.name === name)!
 
 describe('CONTROLS', () => {
   it.each([

@@ -13,7 +13,6 @@ dependencies    = [
     "polars",
     "pydantic",
     "pydantic-settings",
-    "pyyaml",
     "requests",
     "rich",
     "urllib3"
@@ -54,6 +53,7 @@ dev = [
     "pytest-subprocess",
     "pytest-testmon",
     "pytest-xdist",
+    "pyyaml",
     "responses",
     "syrupy"
 ]
@@ -75,6 +75,16 @@ source         = ["src/scotch"]
 
 [tool.maturin]
 data          = "src/scotch.data"
+exclude       = [
+    { format = "wheel", path = "src/scotch/cli/apply.py" },
+    { format = "wheel", path = "src/scotch/cli/audit.py" },
+    { format = "wheel", path = "src/scotch/cli/lift.py" },
+    { format = "wheel", path = "src/scotch/cli/render.py" },
+    { format = "wheel", path = "src/scotch/docs/inventory.py" },
+    { format = "wheel", path = "src/scotch/docs/reference.py" },
+    { format = "wheel", path = "src/scotch/pins/**/*" },
+    { format = "wheel", path = "src/scotch/repo/**/*" }
+]
 features      = ["python"]
 include       = [
     { format = "sdist", path = ".github/scripts/**/*" },

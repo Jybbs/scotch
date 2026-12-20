@@ -10,29 +10,51 @@ export const TYPES: readonly Piece[] = ['K', 'Q', 'R', 'B', 'N', 'P', 'k', 'q', 
  * The square a pick first stands each piece on, as `scotch render docs` writes
  * them from the one table the page's squares come from.
  */
-export const HOMES = Object.fromEntries(
-  Object.entries(homes).map(([piece, name]) => [piece, squareNamed(name)])
-) as Readonly<Record<Piece, number>>
+export const HOMES = Object.fromEntries(Object.entries(homes).map(([piece, name]) => [piece, squareNamed(name)])) as Readonly<
+  Record<Piece, number>
+>
 /**
  * The pieces and squares the unfold walks through, ending on the pawn's double
  * step.
  */
-export const WALK: readonly (readonly [Piece, number])[] = [['Q', 45], ['N', 42], ['R', 31], ['B', 54], ['K', 36], ['P', 27]]
+export const WALK: readonly (readonly [Piece, number])[] = [
+  ['Q', 45],
+  ['N', 42],
+  ['R', 31],
+  ['B', 54],
+  ['K', 36],
+  ['P', 27]
+]
 
-const NAMES: Readonly<Record<string, string>> = {
-  b: 'bishop', k: 'king', n: 'knight', p: 'pawn', q: 'queen', r: 'rook'
-}
-const ROOK:   readonly (readonly [number, number])[] = [[1, 0], [-1, 0], [0, 1], [0, -1]]
-const BISHOP: readonly (readonly [number, number])[] = [[1, 1], [1, -1], [-1, 1], [-1, -1]]
-const KNIGHT: readonly (readonly [number, number])[] = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]]
-const SLIDES: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
-  b: BISHOP, q: [...ROOK, ...BISHOP], r: ROOK
-}
+const NAMES: Readonly<Record<string, string>> = { b: 'bishop', k: 'king', n: 'knight', p: 'pawn', q: 'queen', r: 'rook' }
+const ROOK: readonly (readonly [number, number])[] = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1]
+]
+const BISHOP: readonly (readonly [number, number])[] = [
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1]
+]
+const KNIGHT: readonly (readonly [number, number])[] = [
+  [1, 2],
+  [2, 1],
+  [-1, 2],
+  [-2, 1],
+  [1, -2],
+  [2, -1],
+  [-1, -2],
+  [-2, -1]
+]
+const SLIDES: Readonly<Record<string, readonly (readonly [number, number])[]>> = { b: BISHOP, q: [...ROOK, ...BISHOP], r: ROOK }
 
 function pawn(piece: Piece, file: number, rank: number): number[] {
   const direction = piece === 'P' ? 1 : -1
-  const double    = rank === (piece === 'P' ? 1 : 6)
-  return [rank + direction, ...double ? [rank + 2 * direction] : []].map(to => to * 8 + file)
+  const double = rank === (piece === 'P' ? 1 : 6)
+  return [rank + direction, ...(double ? [rank + 2 * direction] : [])].map((to) => to * 8 + file)
 }
 
 /**
@@ -59,12 +81,15 @@ function inside(to: number): boolean {
  */
 export function reach(piece: Piece, square: number): number[] {
   const [file, rank] = [square % 8, square >> 3]
-  const kind         = piece.toLowerCase()
+  const kind = piece.toLowerCase()
 
   if (kind === 'p') return pawn(piece, file, rank)
-  const hops = kind in SLIDES
-    ? SLIDES[kind]!.flatMap(([across, up]) => Array.from({ length: 7 }, (_, step) => [across * (step + 1), up * (step + 1)] as const))
-    : kind === 'n' ? KNIGHT : [...ROOK, ...BISHOP]
+  const hops =
+    kind in SLIDES
+      ? SLIDES[kind]!.flatMap(([across, up]) => Array.from({ length: 7 }, (_, step) => [across * (step + 1), up * (step + 1)] as const))
+      : kind === 'n'
+        ? KNIGHT
+        : [...ROOK, ...BISHOP]
   return hops
     .map(([across, up]) => [file + across, rank + up] as const)
     .filter(([toFile, toRank]) => inside(toFile) && inside(toRank))

@@ -6,10 +6,10 @@ import runs from '../rendered/runs.json' with { type: 'json' }
  * is bold.
  */
 export interface Style {
-  background? : string
-  bold?       : boolean
-  color?      : string
-  role?       : string
+  background?: string
+  bold?: boolean
+  color?: string
+  role?: string
 }
 
 /**
@@ -17,25 +17,25 @@ export interface Style {
  * in, and the columns a wrapped line sets in beneath its first.
  */
 export interface Line {
-  hang : number
-  runs : readonly Run[]
-  text : string
+  hang: number
+  runs: readonly Run[]
+  text: string
 }
 
 /**
  * One run of a printed line, beside the style the CLI wrote it in.
  */
 interface Run {
-  style? : Style
-  text   : string
+  style?: Style
+  text: string
 }
 
 /**
  * One command beside the lines it printed.
  */
 export interface Printed {
-  command : string
-  out     : readonly Line[]
+  command: string
+  out: readonly Line[]
 }
 
 /**
@@ -47,11 +47,11 @@ export function printedOf(name: keyof typeof runs, until?: (line: string) => boo
   const out = lines.map((text, at): Line => ({
     hang,
     text,
-    runs : spans[at]!.map(([part, index]) => ({
-      text  : part as string,
-      style : index === undefined ? undefined : styles[index as number] as Style
+    runs: spans[at]!.map(([part, index]) => ({
+      text: part as string,
+      style: index === undefined ? undefined : (styles[index as number] as Style)
     }))
   }))
-  const stop = until ? out.findIndex(line => until(line.text)) : -1
+  const stop = until ? out.findIndex((line) => until(line.text)) : -1
   return { command, out: stop < 0 ? out : out.slice(0, stop + 1) }
 }

@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
-import { mount }                from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { h }                    from 'vue'
+import { h } from 'vue'
 
 import { Plate } from '../../../../../docs/.vitepress/theme/components/data/plate.ts'
 
 describe('Plate', () => {
   it('sets the figure beside its sentence, then the tools and the chart', () => {
     const plate = mount(Plate, {
-      props : { big: '51%', say: 'Half end by move 40.' },
-      slots : { default: () => h('svg', { class: 'chart' }), tools: () => h('button', 'Show one') }
+      props: { big: '51%', say: 'Half end by move 40.' },
+      slots: { default: () => h('svg', { class: 'chart' }), tools: () => h('button', 'Show one') }
     })
     expect(plate.find('span').text()).toBe('51%')
     expect(plate.find('p').text()).toBe('Half end by move 40.')
@@ -18,10 +18,18 @@ describe('Plate', () => {
   })
 
   it('reads each value under its label, the first in the display face and any count beside its value', () => {
-    const plate    = mount(Plate, { props: { readings: [['Move', '40'], ['Drawn', '35%', '1,200']] } })
+    const plate = mount(Plate, {
+      props: {
+        readings: [
+          ['Move', '40'],
+          ['Drawn', '35%', '1,200']
+        ]
+      }
+    })
     const readings = plate.findAll('dl > div')
-    expect(readings.map(reading => [reading.find('dt').text(), reading.find('dd').text()])).toEqual([
-      ['Move', '40'], ['Drawn', '35% 1,200']
+    expect(readings.map((reading) => [reading.find('dt').text(), reading.find('dd').text()])).toEqual([
+      ['Move', '40'],
+      ['Drawn', '35% 1,200']
     ])
     expect([readings[0]!.find('dd b').text(), readings[1]!.find('dd small').text()]).toEqual(['40', '1,200'])
     expect(plate.find('p').exists()).toBe(false)

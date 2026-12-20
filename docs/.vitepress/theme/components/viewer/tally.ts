@@ -1,9 +1,9 @@
 import { type PropType, type VNode, defineComponent, h } from 'vue'
 
-import { counted }                                        from '../../../lib/data/numbers.ts'
-import { drawn, svgOf }                                   from '../../../lib/site/pieces.ts'
+import { counted } from '../../../lib/data/numbers.ts'
+import { drawn, svgOf } from '../../../lib/site/pieces.ts'
 import { RANKS, type Tied, dotOf, dotsOf, rankOf, ranked } from '../../../lib/viewer/ranks.ts'
-import { PILL }                                           from './parts.ts'
+import { PILL } from './parts.ts'
 
 /**
  * One dot under a rank's chip, a ring filled and grown where it stands for the
@@ -40,18 +40,21 @@ function named(count: number, noun: string): string {
  *   show   : Shows the tied game at a place inside the ties.
  */
 function drawDots(here: number, inside: readonly number[], show: (at: number) => void): VNode {
-  const on   = here < 0 ? -1 : dotOf(here, inside.length)
+  const on = here < 0 ? -1 : dotOf(here, inside.length)
   const dots = dotsOf(inside.length)
-  return h('span', {
-    'class'     : 'flex h-2.5 items-center',
-    'data-more' : inside.length > dots.length ? '' : undefined
-  }, dots.map((opens, dot) => h('button', {
-    'aria-label' : `Game ${counted(opens + 1)} of ${counted(inside.length)} in this rank`,
-    'class'      : DOT,
-    'data-on'    : dot === on ? '' : undefined,
-    'type'       : 'button',
-    'onClick'    : () => show(inside[opens]!)
-  })))
+  return h(
+    'span',
+    { class: 'flex h-2.5 items-center', 'data-more': inside.length > dots.length ? '' : undefined },
+    dots.map((opens, dot) =>
+      h('button', {
+        'aria-label': `Game ${counted(opens + 1)} of ${counted(inside.length)} in this rank`,
+        class: DOT,
+        'data-on': dot === on ? '' : undefined,
+        type: 'button',
+        onClick: () => show(inside[opens]!)
+      })
+    )
+  )
 }
 
 /**
@@ -67,20 +70,23 @@ function drawDots(here: number, inside: readonly number[], show: (at: number) =>
  */
 function drawRank(at: number, inside: readonly number[], rank: number, show: (at: number) => void): VNode {
   const { piece, words } = RANKS[rank]!
-  const here             = inside.indexOf(at)
+  const here = inside.indexOf(at)
   return h('span', { class: 'grid justify-items-center gap-[7px]' }, [
-    h('button', {
-      'aria-pressed' : String(here >= 0),
-      'class'        : [PILL, 'h-10 gap-1 pr-3 pl-[5px] font-code text-[0.76rem]/none font-semibold',
-                        'tabular-nums'],
-      'title'        : `${named(inside.length, 'game')} rated ${words}`,
-      'type'         : 'button',
-      'onClick'      : () => show(inside[(here + 1) % inside.length]!)
-    }, [
-      h('span', { class: 'block size-[30px]', innerHTML: svgOf(drawn(piece), 30) }),
-      h('i', { class: 'mr-px font-medium text-quiet not-italic' }, '×'),
-      counted(inside.length)
-    ]),
+    h(
+      'button',
+      {
+        'aria-pressed': String(here >= 0),
+        class: [PILL, 'h-10 gap-1 pr-3 pl-[5px] font-code text-[0.76rem]/none font-semibold', 'tabular-nums'],
+        title: `${named(inside.length, 'game')} rated ${words}`,
+        type: 'button',
+        onClick: () => show(inside[(here + 1) % inside.length]!)
+      },
+      [
+        h('span', { class: 'block size-[30px]', innerHTML: svgOf(drawn(piece), 30) }),
+        h('i', { class: 'mr-px font-medium text-quiet not-italic' }, '×'),
+        counted(inside.length)
+      ]
+    ),
     drawDots(here, inside, show)
   ])
 }
@@ -97,14 +103,12 @@ export const Tally = defineComponent({
   name: 'ScotchTally',
 
   props: {
-    at     : { required: true, type: Number },
-    length : { required: true, type: Number },
-    ties   : { required: true, type: Array as PropType<readonly Tied[]> }
+    at: { required: true, type: Number },
+    length: { required: true, type: Number },
+    ties: { required: true, type: Array as PropType<readonly Tied[]> }
   },
 
-  emits: {
-    show: (at: number) => Number.isInteger(at)
-  },
+  emits: { show: (at: number) => Number.isInteger(at) },
 
   setup: (props, { emit }) => {
     const show = (at: number): void => {
@@ -114,34 +118,44 @@ export const Tally = defineComponent({
     return () => {
       const ranks = ranked(props.ties)
       const shown = rankOf(props.ties[props.at]!)
-      let before  = 0
+      let before = 0
       return h('div', { class: 'grid min-w-0 gap-2 border-t border-rule pt-3' }, [
-        h('p', {
-          class: 'flex items-center justify-between gap-3 font-code text-[0.62rem]/[16px] font-medium '
-               + 'tabular-nums tracking-[0.12em] text-quiet uppercase'
-        }, [
-          h('span', [
-            h('b', { class: 'font-semibold text-ink' }, counted(props.ties.length)),
-            ` games tied on ${named(props.length, 'position')}`
-          ]),
-          h('span', 'Weighed by rating')
-        ]),
-        h('div', { class: 'flex flex-wrap items-start gap-x-2 gap-y-2.5' }, ranks.flatMap(
-          (inside, rank) => inside.length > 0 ? [drawRank(props.at, inside, rank, show)] : []
-        )),
-        h('div', {
-          'aria-hidden' : 'true',
-          'class'       : 'relative h-1.5 overflow-hidden rounded-[3px] bg-raised '
-                        + '[box-shadow:inset_0_0_0_1px_var(--sc-rule)]'
-        }, ranks.map((inside, rank) => {
-          const left = before / props.ties.length * 100
-          before    += inside.length
-          return h('span', {
-            'class'   : 'absolute inset-y-0 bg-run/28 data-on:bg-run',
-            'data-on' : rank === shown ? '' : undefined,
-            'style'   : { left: `${left}%`, width: `calc(${inside.length / props.ties.length * 100}% - 2px)` }
+        h(
+          'p',
+          {
+            class:
+              'flex items-center justify-between gap-3 font-code text-[0.62rem]/[16px] font-medium ' +
+              'tabular-nums tracking-[0.12em] text-quiet uppercase'
+          },
+          [
+            h('span', [
+              h('b', { class: 'font-semibold text-ink' }, counted(props.ties.length)),
+              ` games tied on ${named(props.length, 'position')}`
+            ]),
+            h('span', 'Weighed by rating')
+          ]
+        ),
+        h(
+          'div',
+          { class: 'flex flex-wrap items-start gap-x-2 gap-y-2.5' },
+          ranks.flatMap((inside, rank) => (inside.length > 0 ? [drawRank(props.at, inside, rank, show)] : []))
+        ),
+        h(
+          'div',
+          {
+            'aria-hidden': 'true',
+            class: 'relative h-1.5 overflow-hidden rounded-[3px] bg-raised [box-shadow:inset_0_0_0_1px_var(--sc-rule)]'
+          },
+          ranks.map((inside, rank) => {
+            const left = (before / props.ties.length) * 100
+            before += inside.length
+            return h('span', {
+              class: 'absolute inset-y-0 bg-run/28 data-on:bg-run',
+              'data-on': rank === shown ? '' : undefined,
+              style: { left: `${left}%`, width: `calc(${(inside.length / props.ties.length) * 100}% - 2px)` }
+            })
           })
-        }))
+        )
       ])
     }
   }

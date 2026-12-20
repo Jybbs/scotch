@@ -1,10 +1,10 @@
-import { execFileSync }  from 'node:child_process'
-import path              from 'node:path'
+import { execFileSync } from 'node:child_process'
+import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
-import * as manifest      from '../../../../docs/.vitepress/lib/site/manifest.ts'
+import * as manifest from '../../../../docs/.vitepress/lib/site/manifest.ts'
 import { MANIFEST, test } from '../../common/repo.ts'
 
 const SOURCES = 'src/scotch/sources/sources.toml'
@@ -13,9 +13,7 @@ const SOURCES = 'src/scotch/sources/sources.toml'
  * Writes one declared source per provider and front page given.
  */
 function declared(...sources: readonly (readonly [string, string])[]): string {
-  return sources
-    .map(([provider, home]) => `[[sources]]\nhome = "${home}"\nprovider = "${provider}"\n`)
-    .join('\n')
+  return sources.map(([provider, home]) => `[[sources]]\nhome = "${home}"\nprovider = "${provider}"\n`).join('\n')
 }
 
 describe('commitOf', () => {
@@ -24,11 +22,22 @@ describe('commitOf', () => {
   })
 
   test('reads the commit git checks out where no workflow names one', ({ repo }) => {
-    const git = (...args: string[]): string =>
-      execFileSync('git', ['-C', repo.root, ...args], { encoding: 'utf8' }).trim()
+    const git = (...args: string[]): string => execFileSync('git', ['-C', repo.root, ...args], { encoding: 'utf8' }).trim()
     git('init', '--quiet')
-    git('-c', 'user.name=Scotch', '-c', 'user.email=scotch@example.org', '-c', 'commit.gpgsign=false',
-      'commit', '--quiet', '--allow-empty', '--no-verify', '--message', 'Opens the history')
+    git(
+      '-c',
+      'user.name=Scotch',
+      '-c',
+      'user.email=scotch@example.org',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '--quiet',
+      '--allow-empty',
+      '--no-verify',
+      '--message',
+      'Opens the history'
+    )
     expect(manifest.commitOf(repo.metaUrl, {})).toBe(git('rev-parse', '--short=7', 'HEAD'))
   })
 
@@ -40,13 +49,13 @@ describe('commitOf', () => {
 describe('projectFacts', () => {
   test('reads every fact the site states, from the description to the coverage gate', ({ repo }) => {
     expect(manifest.projectFacts(repo.metaUrl)).toEqual({
-      description : 'Finds the closest game.',
-      gate        : 90,
-      homepage    : 'https://example.org',
-      host        : 'example.org',
-      license     : 'GPL-3.0-or-later',
-      repository  : 'https://github.com/Owner/game',
-      version     : '1.2.3'
+      description: 'Finds the closest game.',
+      gate: 90,
+      homepage: 'https://example.org',
+      host: 'example.org',
+      license: 'GPL-3.0-or-later',
+      repository: 'https://github.com/Owner/game',
+      version: '1.2.3'
     })
   })
 
@@ -58,7 +67,7 @@ describe('projectFacts', () => {
     ['version', 'project.version'],
     ['fail_under', 'tool.coverage.report.fail_under']
   ])('fails by name with a TypeError where the manifest leaves out %s', ([key, name], { repo }) => {
-    const kept = MANIFEST.split('\n').filter(line => !line.startsWith(`${key} `))
+    const kept = MANIFEST.split('\n').filter((line) => !line.startsWith(`${key} `))
     const file = repo.write('pyproject.toml', kept.join('\n'))
     expect(() => manifest.projectFacts(repo.metaUrl)).toThrow(new TypeError(`no ${name} in ${file}`))
   })

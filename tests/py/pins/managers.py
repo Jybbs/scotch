@@ -604,7 +604,7 @@ def test_a_package_inside_the_window_is_held_or_exempted_by_its_clearing_an_advi
     locks(resolve, upgrade)
     audit = [
         "mise", "-C", tree.root, "exec",
-        "--", "uv", "audit", "--frozen",
+        "--", "uv", "audit", "--locked",
         "--output-format", "json", "--preview-features", "audit-command,json-output"
     ]
     fp.register(
@@ -619,9 +619,16 @@ def test_a_package_inside_the_window_is_held_or_exempted_by_its_clearing_an_advi
         stdout = dumps({"vulnerabilities": []})
     )
     fp.register(
+        [
+            *audit,
+            "--exclude-newer", "2026-10-24T00:00:00Z", "--project",
+            fp.any(max=1, min=1)
+        ],
+        stdout = dumps({"vulnerabilities": []})
+    )
+    fp.register(
         [*audit, "--project", fp.any(max=1, min=1)],
-        occurrences = 2,
-        stdout      = dumps({"vulnerabilities": []})
+        stdout = dumps({"vulnerabilities": []})
     )
 
     package, script = list(UvPins(now=NOW, tree=tree).lifts())
@@ -713,7 +720,7 @@ def test_the_python_packages_lift_through_uv_with_the_advisories_they_clear(
 
     audit = [
         "mise", "-C", tree.root, "exec",
-        "--", "uv", "audit", "--frozen",
+        "--", "uv", "audit", "--locked",
         "--output-format", "json", "--preview-features", "audit-command,json-output"
     ]
     locks(resolve, upgrade)
@@ -727,7 +734,16 @@ def test_the_python_packages_lift_through_uv_with_the_advisories_they_clear(
         returncode = 1,
         stdout     = audited("GHSA-scoresheet")
     )
-    fp.register([*audit, "--project", fp.any(max=1, min=1)], stdout=audited())
+    fp.register(
+        [
+            *audit,
+            "--exclude-newer",
+            fp.any(max=1, min=1),
+            "--project",
+            fp.any(max=1, min=1)
+        ],
+        stdout = audited()
+    )
     fp.register([*audit, "--project", fp.any(max=1, min=1)], stdout=audited(*kept))
     cleared = tuple(
         Advisory(

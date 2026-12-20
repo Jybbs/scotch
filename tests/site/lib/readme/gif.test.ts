@@ -1,24 +1,26 @@
 import { describe, expect, it } from 'vitest'
 
-import * as gif    from '../../../../docs/.vitepress/lib/readme/gif.ts'
+import * as gif from '../../../../docs/.vitepress/lib/readme/gif.ts'
 import { decoded } from '../../common/gif.ts'
 
 /**
  * Three colors a frame is drawn in, beside the palette that holds them.
  */
 const [RED, GREEN, BLUE] = [0xff0000, 0x00ff00, 0x0000ff]
-const PALETTE            = [RED, GREEN, BLUE]
+const PALETTE = [RED, GREEN, BLUE]
 
 /**
  * Draws a frame of `width` by `height` as RGB bytes, each pixel the color the
  * callback names for its column and row.
  */
 function frameOf(width: number, height: number, color: (x: number, y: number) => number): Uint8Array {
-  return Array.from({ length: width * height }, (_, at) => color(at % width, Math.floor(at / width)))
-    .reduce((rgb, packed, at) => {
+  return Array.from({ length: width * height }, (_, at) => color(at % width, Math.floor(at / width))).reduce(
+    (rgb, packed, at) => {
       rgb.set([packed >> 16, (packed >> 8) & 255, packed & 255], 3 * at)
       return rgb
-    }, new Uint8Array(3 * width * height))
+    },
+    new Uint8Array(3 * width * height)
+  )
 }
 
 describe('paletteOf', () => {
@@ -28,7 +30,7 @@ describe('paletteOf', () => {
   })
 
   it('keeps every counted color exact while the palette holds them all', () => {
-    const counts = new Map(PALETTE.map(color => [color, 10]))
+    const counts = new Map(PALETTE.map((color) => [color, 10]))
     expect(new Set(gif.paletteOf(counts, []))).toEqual(new Set(PALETTE))
   })
 
@@ -41,8 +43,7 @@ describe('paletteOf', () => {
 describe('halve', () => {
   it('averages each two-by-two block into one pixel, rounding to the nearest', () => {
     const rgba = Uint8Array.from([
-      0, 10, 20, 255, 2, 10, 20, 255, 100, 0, 0, 255, 100, 0, 0, 255,
-      0, 10, 20, 255, 1, 11, 20, 255, 100, 0, 0, 255, 100, 0, 0, 255
+      0, 10, 20, 255, 2, 10, 20, 255, 100, 0, 0, 255, 100, 0, 0, 255, 0, 10, 20, 255, 1, 11, 20, 255, 100, 0, 0, 255, 100, 0, 0, 255
     ])
     expect([...gif.halve(rgba, 2, 1)]).toEqual([1, 10, 20, 100, 0, 0])
   })
@@ -55,8 +56,8 @@ describe('packed', () => {
 })
 
 describe('Encoder', () => {
-  const stripes = frameOf(6, 4, x => PALETTE[x % 3]!)
-  const moved   = frameOf(6, 4, (x, y) => x === 4 && y === 2 ? RED : PALETTE[x % 3]!)
+  const stripes = frameOf(6, 4, (x) => PALETTE[x % 3]!)
+  const moved = frameOf(6, 4, (x, y) => (x === 4 && y === 2 ? RED : PALETTE[x % 3]!))
 
   it('writes a looping GIF whose frames decode to the frames added, at their delay', () => {
     const encoder = new gif.Encoder(20, 4, PALETTE, 6)
@@ -69,7 +70,11 @@ describe('Encoder', () => {
   it('stores only the rectangle that changed, and one pixel for a frame that changes nothing', () => {
     const encoder = new gif.Encoder(20, 4, PALETTE, 6)
     for (const frame of [stripes, moved, moved]) encoder.add(frame)
-    expect(decoded(encoder.bytes()).sizes).toEqual([[6, 4], [1, 1], [1, 1]])
+    expect(decoded(encoder.bytes()).sizes).toEqual([
+      [6, 4],
+      [1, 1],
+      [1, 1]
+    ])
   })
 
   it('maps a color the palette lacks to its nearest color', () => {

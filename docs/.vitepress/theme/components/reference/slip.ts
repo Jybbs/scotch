@@ -1,7 +1,7 @@
-import { useEventListener }                                            from '@vueuse/core'
+import { useEventListener } from '@vueuse/core'
 import { type VNode, defineComponent, h, nextTick, shallowRef, useId } from 'vue'
 
-import { slipAt }                       from '../../../lib/reference/slip.ts'
+import { slipAt } from '../../../lib/reference/slip.ts'
 import { type Term, addressOf, termOf } from '../../../lib/reference/terms.ts'
 
 const TERM = '.sc-term'
@@ -15,11 +15,7 @@ function termAt(event: Event): HTMLElement | null {
  * it as either leaves, on Escape, on a click that may leave the page, and as the
  * page scrolls.
  */
-function useTermEvents(
-  open   : (link: HTMLElement) => void,
-  close  : () => void,
-  onSlip : (target: Node) => boolean
-): void {
+function useTermEvents(open: (link: HTMLElement) => void, close: () => void, onSlip: (target: Node) => boolean): void {
   useEventListener('click', (event: MouseEvent) => {
     if (termAt(event) || (event.target instanceof Node && onSlip(event.target))) close()
   })
@@ -60,14 +56,12 @@ const SLIP = [
 function said(term: Term): VNode[] {
   return [
     h('b', { class: 'block font-display text-[1rem]/[1.25] font-normal text-run normal-nums' }, term.name),
-    h('span', {
-      class: 'mt-0.5 block font-body text-[0.875rem]/[1.4] font-normal text-ink normal-nums'
-    }, term.sentence),
-    h('a', {
-      class    : 'mt-[3px] block font-code text-[0.66rem]/[1.4] font-medium text-quiet normal-nums',
-      href     : addressOf(term),
-      tabindex : -1
-    }, 'On the terms page')
+    h('span', { class: 'mt-0.5 block font-body text-[0.875rem]/[1.4] font-normal text-ink normal-nums' }, term.sentence),
+    h(
+      'a',
+      { class: 'mt-[3px] block font-code text-[0.66rem]/[1.4] font-medium text-quiet normal-nums', href: addressOf(term), tabindex: -1 },
+      'On the terms page'
+    )
   ]
 }
 
@@ -77,13 +71,13 @@ function said(term: Term): VNode[] {
  * the terms page, and gliding from term to term once it is open.
  */
 export const Slip = defineComponent({
-  name  : 'ReferenceSlip',
-  setup : () => {
-    const id     = useId()
-    const held   = shallowRef<HTMLElement | null>(null)
-    const place  = shallowRef({ x: 0, y: 0 })
-    const slip   = shallowRef<HTMLElement | null>(null)
-    const term   = shallowRef<Term | undefined>()
+  name: 'ReferenceSlip',
+  setup: () => {
+    const id = useId()
+    const held = shallowRef<HTMLElement | null>(null)
+    const place = shallowRef({ x: 0, y: 0 })
+    const slip = shallowRef<HTMLElement | null>(null)
+    const term = shallowRef<Term | undefined>()
 
     const close = (): void => {
       held.value?.removeAttribute('aria-describedby')
@@ -97,10 +91,10 @@ export const Slip = defineComponent({
       term.value = termOf(name)
       link.setAttribute('aria-describedby', id)
       void nextTick(() => {
-        const zoom              = slip.value!.currentCSSZoom ?? 1
-        const box               = link.getClientRects()[0] ?? link.getBoundingClientRect()
+        const zoom = slip.value!.currentCSSZoom ?? 1
+        const box = link.getClientRects()[0] ?? link.getBoundingClientRect()
         const { height, width } = slip.value!.getBoundingClientRect()
-        const { x, y }          = slipAt(
+        const { x, y } = slipAt(
           { bottom: box.bottom / zoom, left: box.left / zoom, top: box.top / zoom },
           { height: height / zoom, width: width / zoom },
           { height: window.innerHeight / zoom, width: document.documentElement.clientWidth / zoom }
@@ -109,15 +103,20 @@ export const Slip = defineComponent({
       })
     }
 
-    useTermEvents(open, close, target => slip.value?.contains(target) ?? false)
+    useTermEvents(open, close, (target) => slip.value?.contains(target) ?? false)
 
-    return (): VNode => h('div', {
-      'class'     : SLIP,
-      'data-open' : held.value ? '' : undefined,
-      'id'        : id,
-      'ref'       : slip,
-      'role'      : 'tooltip',
-      'style'     : { transform: `translate(${place.value.x}px, ${place.value.y}px)` }
-    }, term.value ? said(term.value) : [])
+    return (): VNode =>
+      h(
+        'div',
+        {
+          class: SLIP,
+          'data-open': held.value ? '' : undefined,
+          id: id,
+          ref: slip,
+          role: 'tooltip',
+          style: { transform: `translate(${place.value.x}px, ${place.value.y}px)` }
+        },
+        term.value ? said(term.value) : []
+      )
   }
 })

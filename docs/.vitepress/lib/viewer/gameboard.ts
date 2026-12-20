@@ -1,11 +1,11 @@
-import { arrowOf, hopAt }             from './drawing.ts'
-import type { Side }                  from './examples.ts'
-import type { Party }                 from './loaded.ts'
-import { type Hop, standingOf }       from './placements.ts'
-import { Planner }                    from './planner.ts'
+import { arrowOf, hopAt } from './drawing.ts'
+import type { Side } from './examples.ts'
+import type { Party } from './loaded.ts'
+import { type Hop, standingOf } from './placements.ts'
+import { Planner } from './planner.ts'
 import { type Pose, Sprites, poseAt } from './sprites.ts'
-import { PACE, type Pace }            from './timeline.ts'
-import type { Facing }                from './trail.ts'
+import { PACE, type Pace } from './timeline.ts'
+import type { Facing } from './trail.ts'
 
 /**
  * How a board reaches a ply: playing each move between, snapping there with a
@@ -28,17 +28,17 @@ const SPARE = 400
  * two boards differ on marked while the reader asks for them.
  */
 export class GameBoard {
-  readonly #arrows  : Record<Party, SVGGElement>
-  readonly #hops    : SVGRectElement[]
-  readonly #pace    : Readonly<Pace>
-  readonly #planner : Planner
-  readonly #pose    : Pose = { a: 0, s: 1, x: 0, y: 0 }
-  readonly #sprites : Sprites
-  readonly #squares : SVGRectElement[]
-  #frame            = 0
-  #game?            : Side
-  #swap             = false
-  #timer?           : ReturnType<typeof setTimeout>
+  readonly #arrows: Record<Party, SVGGElement>
+  readonly #hops: SVGRectElement[]
+  readonly #pace: Readonly<Pace>
+  readonly #planner: Planner
+  readonly #pose: Pose = { a: 0, s: 1, x: 0, y: 0 }
+  readonly #sprites: Sprites
+  readonly #squares: SVGRectElement[]
+  #frame = 0
+  #game?: Side
+  #swap = false
+  #timer?: ReturnType<typeof setTimeout>
 
   /**
    * Takes over a board as drawn, holding its squares, the two marks of the last
@@ -47,14 +47,14 @@ export class GameBoard {
    */
   constructor(svg: SVGSVGElement, pace: Readonly<Pace> = PACE) {
     this.#arrows = {
-      stored    : svg.querySelector<SVGGElement>("g[data-game='stored']")!,
-      submitted : svg.querySelector<SVGGElement>("g[data-game='submitted']")!
+      stored: svg.querySelector<SVGGElement>("g[data-game='stored']")!,
+      submitted: svg.querySelector<SVGGElement>("g[data-game='submitted']")!
     }
-    this.#hops       = [...svg.querySelectorAll<SVGRectElement>('[data-hop]')]
-    this.#pace       = pace
-    this.#sprites    = new Sprites(svg.querySelector<SVGGElement>('[data-pieces]')!)
-    this.#squares    = [...svg.querySelectorAll<SVGRectElement>('rect[data-square]')]
-    this.#planner    = new Planner(this.#sprites, pace)
+    this.#hops = [...svg.querySelectorAll<SVGRectElement>('[data-hop]')]
+    this.#pace = pace
+    this.#sprites = new Sprites(svg.querySelector<SVGGElement>('[data-pieces]')!)
+    this.#squares = [...svg.querySelectorAll<SVGRectElement>('rect[data-square]')]
+    this.#planner = new Planner(this.#sprites, pace)
     this.#planner.at = this.#sprites.adopted
   }
 
@@ -72,10 +72,9 @@ export class GameBoard {
    */
   get checked(): boolean {
     if (!this.#game || this.#planner.ply === undefined) return this.#sprites.shown.length === 0
-    const want  = standingOf(this.#game.placements[this.#planner.ply]!)
+    const want = standingOf(this.#game.placements[this.#planner.ply]!)
     const shown = this.#sprites.shown
-    return shown.length === want.filter(Boolean).length
-        && shown.every(({ off, piece, square }) => want[square] === piece && off < 0.01)
+    return shown.length === want.filter(Boolean).length && shown.every(({ off, piece, square }) => want[square] === piece && off < 0.01)
   }
 
   /**
@@ -122,7 +121,7 @@ export class GameBoard {
     if (to === this.#planner.ply) return Math.max(0, this.#planner.end - now)
     if (reach !== 'glide' || this.#planner.ply === undefined) {
       const crossfade = this.#swap && reach !== 'still'
-      this.#swap      = false
+      this.#swap = false
       this.finish()
       this.#planner.snap(to, now, crossfade)
       if (this.#planner.plans.length === 0) return 0
@@ -180,7 +179,7 @@ export class GameBoard {
       arrow.toggleAttribute('data-on', !!hop)
       if (!hop) continue
       const { head, line } = arrowOf(apart ? (party === 'submitted' ? -7 : 7) : 0, this.#planner.facing, hop)
-      const [stroke, tip]  = arrow.children
+      const [stroke, tip] = arrow.children
       stroke!.setAttribute('d', line)
       tip!.setAttribute('d', head)
     }
@@ -199,9 +198,12 @@ export class GameBoard {
   #run(now: number): void {
     this.#frame ||= requestAnimationFrame(this.#tick)
     clearTimeout(this.#timer)
-    this.#timer = setTimeout(() => {
-      this.finish()
-    }, this.#planner.end - now + SPARE)
+    this.#timer = setTimeout(
+      () => {
+        this.finish()
+      },
+      this.#planner.end - now + SPARE
+    )
   }
 
   readonly #tick = (now: number): void => {

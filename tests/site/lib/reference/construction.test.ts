@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { SUBPATHS, guidePath } from '../../../../docs/.vitepress/lib/reference/construction.ts'
-import { MARKS }               from '../../../../docs/.vitepress/lib/reference/marks.ts'
+import { MARKS } from '../../../../docs/.vitepress/lib/reference/marks.ts'
 
 describe('SUBPATHS', () => {
   it('splits the one compound path into a path per part', () => {

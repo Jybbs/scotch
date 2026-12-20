@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { PieceLayer } from '../../../../docs/.vitepress/lib/methods/piece-layer.ts'
-import * as squares   from '../../../../docs/.vitepress/lib/methods/squares.ts'
+import * as squares from '../../../../docs/.vitepress/lib/methods/squares.ts'
 
 /**
  * Lays out a board whose layer holds a white pawn under the name `a` on a2.
@@ -10,7 +10,7 @@ import * as squares   from '../../../../docs/.vitepress/lib/methods/squares.ts'
 function board(): HTMLElement {
   const drawn = document.createElement('div')
   const layer = document.createElement('div')
-  const pawn  = document.createElement('span')
+  const pawn = document.createElement('span')
   layer.dataset.layer = ''
   Object.assign(pawn.dataset, { id: 'a', piece: 'P' })
   Object.assign(pawn.style, { opacity: '1', transform: squares.squareAt(8) })
@@ -29,7 +29,7 @@ function placing(id: string, piece: squares.Placed['piece'], square: number): Ma
 describe('PieceLayer', () => {
   it('moves a piece it already holds as the same node', () => {
     const drawn = board()
-    const pawn  = drawn.querySelector<HTMLElement>('[data-piece]')!
+    const pawn = drawn.querySelector<HTMLElement>('[data-piece]')!
     new PieceLayer(drawn).place(placing('a', 'P', 16), undefined, [])
     expect(drawn.querySelector('[data-piece]')).toBe(pawn)
     expect(pawn.style.transform).toBe(squares.squareAt(16))
@@ -37,7 +37,7 @@ describe('PieceLayer', () => {
 
   it('draws a piece that changes again in place, as a pawn that promotes', () => {
     const drawn = board()
-    const pawn  = drawn.querySelector<HTMLElement>('[data-piece]')!
+    const pawn = drawn.querySelector<HTMLElement>('[data-piece]')!
     new PieceLayer(drawn).place(placing('a', 'Q', 56), undefined, [])
     expect([...drawn.querySelectorAll('[data-piece]')]).toEqual([pawn])
     expect(pawn.dataset.piece).toBe('Q')
@@ -47,8 +47,9 @@ describe('PieceLayer', () => {
   it('adds a piece it does not hold and fades out one the position leaves out', () => {
     const drawn = board()
     new PieceLayer(drawn).place(placing('b', 'n', 57), undefined, [])
-    const opacities = Object.fromEntries([...drawn.querySelectorAll<HTMLElement>('[data-piece]')]
-      .map(node => [node.dataset.id!, node.style.opacity]))
+    const opacities = Object.fromEntries(
+      [...drawn.querySelectorAll<HTMLElement>('[data-piece]')].map((node) => [node.dataset.id!, node.style.opacity])
+    )
     expect(opacities).toEqual({ a: '0', b: '1' })
   })
 })

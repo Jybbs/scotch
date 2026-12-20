@@ -1,6 +1,6 @@
 import { DRAWINGS } from '../site/pieces.ts'
 import * as numbers from './numbers.ts'
-import { STORE }    from './store.ts'
+import { STORE } from './store.ts'
 
 /**
  * One cell of the strip, its short label under the axis, the name a reading
@@ -8,10 +8,10 @@ import { STORE }    from './store.ts'
  * first cell, gathering every earlier decade, leaves out.
  */
 interface Decade {
-  games   : number
-  label   : string
-  name    : string
-  decade? : number
+  games: number
+  label: string
+  name: string
+  decade?: number
 }
 
 /**
@@ -20,10 +20,10 @@ interface Decade {
  * median, and the third quarter of them.
  */
 export interface Strip {
-  dated     : number
-  decades   : Decade[]
-  held      : number[]
-  quartiles : [number, number, number]
+  dated: number
+  decades: Decade[]
+  held: number[]
+  quartiles: [number, number, number]
 }
 
 /**
@@ -31,10 +31,10 @@ export interface Strip {
  * pixel, beside the strip's whole width and height and the band the cells fill.
  */
 export interface StripLayout {
-  band   : { height: number, top: number }
-  height : number
-  starts : number[]
-  width  : number
+  band: { height: number; top: number }
+  height: number
+  starts: number[]
+  width: number
 }
 
 /**
@@ -64,7 +64,7 @@ export const pawn = /\sd="([^"]+)"/u.exec(DRAWINGS.P)![1]!
  * quarter of the dated games.
  */
 function quartileNames(strip: Strip): string[] {
-  return strip.quartiles.map(index => strip.decades[index]!.name)
+  return strip.quartiles.map((index) => strip.decades[index]!.name)
 }
 
 /**
@@ -89,8 +89,8 @@ export function cellWidth(layout: StripLayout, index: number): number {
  */
 export function pawnAt(x: number, base: number, height = 16): string {
   const scale = height / 31.5
-  const left  = (x - 22.5 * scale).toFixed(2)
-  const top   = (base - 40 * scale).toFixed(2)
+  const left = (x - 22.5 * scale).toFixed(2)
+  const top = (base - 40 * scale).toFixed(2)
   return `translate(${left} ${top}) scale(${scale.toFixed(4)})`
 }
 
@@ -101,13 +101,13 @@ export function pawnAt(x: number, base: number, height = 16): string {
  */
 export function stripLayout(count: number, width: number): StripLayout {
   const pitch = width >= NARROWEST * count ? Math.floor(width / count) : width / count
-  const band  = { height: 22, top: 30 }
+  const band = { height: 22, top: 30 }
 
   return {
-    band   : band,
-    height : band.top + band.height + 26,
-    starts : Array.from({ length: count + 1 }, (_, index) => Math.round(index * pitch)),
-    width  : Math.round(pitch * count)
+    band: band,
+    height: band.top + band.height + 26,
+    starts: Array.from({ length: count + 1 }, (_, index) => Math.round(index * pitch)),
+    width: Math.round(pitch * count)
   }
 }
 
@@ -116,18 +116,14 @@ export function stripLayout(count: number, width: number): StripLayout {
  * before `first` gathered into one cell.
  */
 export function stripOf(store = STORE, first = FIRST_CELL): Strip {
-  const early   = store.eras.filter(era => era.decade < first)
+  const early = store.eras.filter((era) => era.decade < first)
   const decades = [
-    {
-      games : numbers.summed(early.flatMap(era => era.moves)),
-      label : `<${first}`,
-      name  : `Before ${first}`
-    },
+    { games: numbers.summed(early.flatMap((era) => era.moves)), label: `<${first}`, name: `Before ${first}` },
     ...store.eras
-      .filter(era => era.decade >= first)
-      .map(era => ({ decade: era.decade, games: numbers.summed(era.moves), label: era.name, name: era.name }))
+      .filter((era) => era.decade >= first)
+      .map((era) => ({ decade: era.decade, games: numbers.summed(era.moves), label: era.name, name: era.name }))
   ]
-  const held = numbers.accumulated(decades.map(decade => decade.games))
+  const held = numbers.accumulated(decades.map((decade) => decade.games))
 
   return { dated: held.at(-1)!, decades, held, quartiles: numbers.quartiles(held) }
 }
@@ -144,7 +140,7 @@ export function stripReading(strip: Strip, picked: number | null): string {
     return `${numbers.counted(strip.dated)} dated games · quartiles in the ${first}, ${middle}, and ${third}`
   }
   const decade = strip.decades[picked]!
-  const share  = numbers.percent(strip.held[picked]! / strip.dated, 1)
+  const share = numbers.percent(strip.held[picked]! / strip.dated, 1)
   return `${decade.name} · ${numbers.counted(decade.games)} games · ${share} played by its end`
 }
 
@@ -155,8 +151,10 @@ export function stripReading(strip: Strip, picked: number | null): string {
  */
 export function stripSummary(strip: Strip): string {
   const [first, middle, third] = quartileNames(strip)
-  return `Half of the stored games with a known date were played by the end of the ${middle}, `
-       + `and the middle half between the ${first} and the ${third}.`
+  return (
+    `Half of the stored games with a known date were played by the end of the ${middle}, ` +
+    `and the middle half between the ${first} and the ${third}.`
+  )
 }
 
 /**
@@ -164,6 +162,6 @@ export function stripSummary(strip: Strip): string {
  * and the last.
  */
 export function stripTicks(strip: Strip): number[] {
-  const named = NAMED.map(decade => strip.decades.findIndex(cell => cell.decade === decade))
-  return [...new Set([0, ...named.filter(index => index > 0), strip.decades.length - 1])]
+  const named = NAMED.map((decade) => strip.decades.findIndex((cell) => cell.decade === decade))
+  return [...new Set([0, ...named.filter((index) => index > 0), strip.decades.length - 1])]
 }

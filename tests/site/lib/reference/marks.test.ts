@@ -1,17 +1,17 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
 import { MARKS, frameAt } from '../../../../docs/.vitepress/lib/reference/marks.ts'
-import { repoRoot }       from '../../../../docs/.vitepress/lib/site/paths.ts'
+import { repoRoot } from '../../../../docs/.vitepress/lib/site/paths.ts'
 
 const LAST = MARKS.stops.length - 1
 
 describe('MARKS', () => {
   it('orders the stops by width, each stating it', () => {
-    expect(MARKS.stops.map(stop => stop.width)).toEqual([12, 17, 384, 400, 560])
-    expect(MARKS.stops.map(stop => stop.name)).toEqual(['Favicon', 'Nav mark', 'Wordmark', 'Link card', 'Lockup'])
+    expect(MARKS.stops.map((stop) => stop.width)).toEqual([12, 17, 384, 400, 560])
+    expect(MARKS.stops.map((stop) => stop.name)).toEqual(['Favicon', 'Nav mark', 'Wordmark', 'Link card', 'Lockup'])
   })
 })
 
@@ -56,7 +56,7 @@ function read(...parts: string[]): string {
 }
 
 function stopNamed(name: string): (typeof MARKS.stops)[number] {
-  return MARKS.stops.find(item => item.name === name)!
+  return MARKS.stops.find((item) => item.name === name)!
 }
 
 describe('the stops', () => {

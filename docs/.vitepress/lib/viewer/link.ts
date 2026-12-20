@@ -1,6 +1,6 @@
 import { EXAMPLES, type Match, type Sample } from './examples.ts'
-import { lacking }                           from './shape.ts'
-import type { Facing }                       from './trail.ts'
+import { lacking } from './shape.ts'
+import type { Facing } from './trail.ts'
 
 /**
  * What a link's fragment carries beside the match: whether the stored game is
@@ -8,9 +8,9 @@ import type { Facing }                       from './trail.ts'
  * to.
  */
 export interface Place {
-  cover? : boolean
-  ply?   : number
-  side?  : Facing
+  cover?: boolean
+  ply?: number
+  side?: Facing
 }
 
 /**
@@ -18,8 +18,7 @@ export interface Place {
  * names where it names one, and the place it opens at, or the line naming why
  * it holds no match.
  */
-export type Reading = (Place & { match: Match, problem?: undefined, sample?: Sample })
-                    | { match?: undefined, problem: string }
+export type Reading = (Place & { match: Match; problem?: undefined; sample?: Sample }) | { match?: undefined; problem: string }
 
 async function bytesOf(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer())
@@ -46,10 +45,7 @@ export async function encodedOf(match: Match): Promise<string> {
  *   carried : The example's name, or the match's encoded text.
  *   place   : The cover, the ply in view, and the boards' side.
  */
-export function fragmentOf(
-  carried              : { encoded: string } | { sample: Sample },
-  { cover, ply, side } : Place
-): string {
+export function fragmentOf(carried: { encoded: string } | { sample: Sample }, { cover, ply, side }: Place): string {
   const fields = new URLSearchParams()
   if ('sample' in carried) fields.set('sample', carried.sample)
   else fields.set('match', carried.encoded)
@@ -70,11 +66,11 @@ export function fragmentOf(
  */
 export async function fromLink(fragment: string): Promise<Reading> {
   const fields = new URLSearchParams(fragment)
-  const ply    = Number(fields.get('ply') ?? Number.NaN)
-  const place  = {
-    ...fields.get('cover') === '1' ? { cover: true } : {},
-    ...Number.isInteger(ply) ? { ply } : {},
-    ...fields.get('side') === 'black' ? { side: 'black' as const } : {}
+  const ply = Number(fields.get('ply') ?? Number.NaN)
+  const place = {
+    ...(fields.get('cover') === '1' ? { cover: true } : {}),
+    ...(Number.isInteger(ply) ? { ply } : {}),
+    ...(fields.get('side') === 'black' ? { side: 'black' as const } : {})
   }
   const sample = fields.get('sample')
   if (sample && sample in EXAMPLES) {
@@ -82,9 +78,9 @@ export async function fromLink(fragment: string): Promise<Reading> {
   }
   let text: string
   try {
-    const bytes   = Uint8Array.fromBase64(fields.get('match') ?? '', { alphabet: 'base64url' })
+    const bytes = Uint8Array.fromBase64(fields.get('match') ?? '', { alphabet: 'base64url' })
     const inflate = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))
-    text          = new TextDecoder().decode(await bytesOf(inflate))
+    text = new TextDecoder().decode(await bytesOf(inflate))
   } catch {
     return { problem: 'The link holds no match, or was cut short or altered' }
   }

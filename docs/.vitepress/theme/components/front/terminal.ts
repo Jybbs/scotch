@@ -17,8 +17,7 @@ export const SCREEN = [
 /**
  * The printed text of a terminal, in the code face.
  */
-export const PRINTED = 'm-0 overflow-hidden px-4 py-3.5 font-code text-[0.875rem]/[1.75] font-normal '
-                     + 'whitespace-pre-wrap'
+export const PRINTED = 'm-0 overflow-hidden px-4 py-3.5 font-code text-[0.875rem]/[1.75] font-normal whitespace-pre-wrap'
 
 /**
  * The dimmed text of the screen.
@@ -44,17 +43,17 @@ const PROMPT = 'text-[color-mix(in_oklab,var(--sc-series-4)_80%,var(--sc-ground)
  * stays dark.
  */
 const ROLES: Readonly<Record<string, string>> = {
-  accent    : 'text-series-4',
-  alert     : 'text-critical',
-  amber     : 'text-warning',
-  bright    : DIM,
-  copper    : 'text-warning',
-  draw      : 'text-series-1',
-  light     : 'text-light',
-  mute      : DIM,
-  rule      : DIM,
-  stored    : 'text-[color-mix(in_oklab,var(--sc-series-3)_69%,var(--sc-ground))]',
-  submitted : 'text-[color-mix(in_oklab,var(--sc-series-2)_54%,var(--sc-ground))]'
+  accent: 'text-series-4',
+  alert: 'text-critical',
+  amber: 'text-warning',
+  bright: DIM,
+  copper: 'text-warning',
+  draw: 'text-series-1',
+  light: 'text-light',
+  mute: DIM,
+  rule: DIM,
+  stored: 'text-[color-mix(in_oklab,var(--sc-series-3)_69%,var(--sc-ground))]',
+  submitted: 'text-[color-mix(in_oklab,var(--sc-series-2)_54%,var(--sc-ground))]'
 }
 
 /**
@@ -72,12 +71,16 @@ export function tabular({ text }: Line): boolean {
  */
 export function printed(line: Line): VNode {
   const { hang, runs } = line
-  return h('div', {
-    'class'    : 'pl-[2ch]',
-    'data-out' : '',
-    'data-tab' : tabular(line) ? '' : undefined,
-    'style'    : hang ? { paddingLeft: `${hang + 2}ch`, textIndent: `-${hang}ch` } : undefined
-  }, runs.length > 0 ? runs.flatMap(each => run(each)) : ' ')
+  return h(
+    'div',
+    {
+      class: 'pl-[2ch]',
+      'data-out': '',
+      'data-tab': tabular(line) ? '' : undefined,
+      style: hang ? { paddingLeft: `${hang + 2}ch`, textIndent: `-${hang}ch` } : undefined
+    },
+    runs.length > 0 ? runs.flatMap((each) => run(each)) : ' '
+  )
 }
 
 /**
@@ -85,7 +88,7 @@ export function printed(line: Line): VNode {
  * each slash instead of inside a name.
  */
 function breakable(text: string): (VNode | string)[] {
-  return text.split(/(?<=\/)/u).flatMap((piece, at) => at ? [h('wbr'), piece] : [piece])
+  return text.split(/(?<=\/)/u).flatMap((piece, at) => (at ? [h('wbr'), piece] : [piece]))
 }
 
 /**
@@ -93,10 +96,9 @@ function breakable(text: string): (VNode | string)[] {
  */
 function run({ style, text }: Line['runs'][number]): (VNode | string)[] {
   if (!style) return breakable(text)
-  return [h('span', {
-    class : [style.bold ? 'font-bold' : '', style.role ? ROLES[style.role] : ''],
-    style : colored(style)
-  }, breakable(text))]
+  return [
+    h('span', { class: [style.bold ? 'font-bold' : '', style.role ? ROLES[style.role] : ''], style: colored(style) }, breakable(text))
+  ]
 }
 
 /**
@@ -104,7 +106,7 @@ function run({ style, text }: Line['runs'][number]): (VNode | string)[] {
  * names.
  */
 function colored({ background, color }: Style): Record<string, string> | undefined {
-  return background || color ? { ...background && { background }, ...color && { color } } : undefined
+  return background || color ? { ...(background && { background }), ...(color && { color }) } : undefined
 }
 
 /**
@@ -118,19 +120,14 @@ export function prompt(text: string, bold = false): VNode {
  * Draws the block cursor, blinking while the drawings move.
  */
 export function cursor(): VNode {
-  return h('span', {
-    'data-cursor' : '',
-    'class'       : 'inline-block h-[1.05em] w-[0.55em] bg-ground align-[-0.18em] playing:animate-blink'
-  })
+  return h('span', { 'data-cursor': '', class: 'inline-block h-[1.05em] w-[0.55em] bg-ground align-[-0.18em] playing:animate-blink' })
 }
 
 /**
  * Draws one light of a window's title bar.
  */
 function light(): VNode {
-  return h('i', {
-    class: 'size-[9px] rounded-[50%] bg-[color-mix(in_oklab,var(--sc-ground)_22%,var(--sc-dark))]'
-  })
+  return h('i', { class: 'size-[9px] rounded-[50%] bg-[color-mix(in_oklab,var(--sc-ground)_22%,var(--sc-dark))]' })
 }
 
 /**
@@ -147,14 +144,18 @@ export function lights(): VNode[] {
  * bar holding a control.
  */
 export function bar(items: (VNode | null)[], hidden = true, layout = ''): VNode {
-  return h('header', {
-    'aria-hidden' : hidden ? 'true' : undefined,
-    'class'       : [
-      'flex items-center gap-[7px] px-3 font-code text-[0.65rem]/none font-medium tracking-[0.06em]',
-      'bg-[color-mix(in_oklab,var(--sc-ground)_10%,var(--sc-dark))]',
-      'text-[color-mix(in_oklab,var(--sc-ground)_62%,var(--sc-dark))]',
-      'in-[.VPHome]:bg-[color-mix(in_srgb,var(--sc-ground)_8%,transparent)]',
-      layout
-    ]
-  }, items)
+  return h(
+    'header',
+    {
+      'aria-hidden': hidden ? 'true' : undefined,
+      class: [
+        'flex items-center gap-[7px] px-3 font-code text-[0.65rem]/none font-medium tracking-[0.06em]',
+        'bg-[color-mix(in_oklab,var(--sc-ground)_10%,var(--sc-dark))]',
+        'text-[color-mix(in_oklab,var(--sc-ground)_62%,var(--sc-dark))]',
+        'in-[.VPHome]:bg-[color-mix(in_srgb,var(--sc-ground)_8%,transparent)]',
+        layout
+      ]
+    },
+    items
+  )
 }

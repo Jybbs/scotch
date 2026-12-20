@@ -7,8 +7,8 @@ export type How = 'fade' | 'glide'
  * where none is named, and the opacity it ends at.
  */
 interface Target {
-  opacity    : number
-  transform? : string
+  opacity: number
+  transform?: string
 }
 
 /**
@@ -36,15 +36,10 @@ export function howOf(from: number, reduced: boolean, to: number): How | undefin
  *     settle it.
  *   target  : Where the node ends.
  */
-export function moveNode(
-  node    : HTMLElement,
-  how     : How | undefined,
-  running : Animation[],
-  target  : Target
-): void {
-  const from  = node.style.transform
+export function moveNode(node: HTMLElement, how: How | undefined, running: Animation[], target: Target): void {
+  const from = node.style.transform
   const shown = Number(node.style.opacity)
-  const to    = target.transform ?? from
+  const to = target.transform ?? from
 
   if (to === from && target.opacity === shown) return
 
@@ -60,20 +55,21 @@ export function moveNode(
     }
   }
   if (how === 'fade') {
-    const across = to === from || !from
-      ? [{ opacity: shown }, { opacity: target.opacity }]
-      : [
-          { opacity: shown, transform: from },
-          { offset: 0.45, opacity: 0, transform: from },
-          { offset: 0.55, opacity: 0, transform: to },
-          { opacity: target.opacity, transform: to }
-        ]
+    const across =
+      to === from || !from
+        ? [{ opacity: shown }, { opacity: target.opacity }]
+        : [
+            { opacity: shown, transform: from },
+            { offset: 0.45, opacity: 0, transform: from },
+            { offset: 0.55, opacity: 0, transform: to },
+            { opacity: target.opacity, transform: to }
+          ]
     const curve = timing.cubicBezier(timing.CURVES.sway)
     running.push(node.animate(across, { duration: timing.DURATIONS.settle, easing: curve }))
   }
 
   node.style.transform = to
-  node.style.opacity   = String(target.opacity)
+  node.style.opacity = String(target.opacity)
 }
 
 /**

@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
 
-import * as files        from '../../../../docs/.vitepress/lib/data/files.ts'
-import * as list         from '../../../../docs/.vitepress/lib/data/list.ts'
+import * as files from '../../../../docs/.vitepress/lib/data/files.ts'
+import * as list from '../../../../docs/.vitepress/lib/data/list.ts'
 import { SAMPLE_LISTED } from './fixtures/listed.ts'
 
 /**
  * Builds the file list's state over the sample, beside the Players in the order
  * the swarm draws them.
  */
-function sampled(): { marks: files.Entry[], state: list.List } {
+function sampled(): { marks: files.Entry[]; state: list.List } {
   const state = list.useList(SAMPLE_LISTED)
   return { marks: files.sectionOf(state.entries, 'Players'), state }
 }
@@ -17,8 +17,7 @@ function sampled(): { marks: files.Entry[], state: list.List } {
 describe('useList', () => {
   it('opens on the Players and the archive under two sections, across every game the Openings hold', () => {
     const { state } = sampled()
-    expect([state.section.value, state.at.value?.listed.file, state.target.value])
-      .toEqual(['Players', 'players/Bird.zip', [0, 290]])
+    expect([state.section.value, state.at.value?.listed.file, state.target.value]).toEqual(['Players', 'players/Bird.zip', [0, 290]])
     expect(state.years).toEqual([1845, 2020])
   })
 
@@ -38,14 +37,14 @@ describe('showSection', () => {
 describe('countOf and tallyOf', () => {
   it('counts every file of a section, and the marks shown, while no query is set', () => {
     const { marks, state } = sampled()
-    expect(files.SECTIONS.map(section => list.countOf(state, section))).toEqual(['4', '5', '5'])
+    expect(files.SECTIONS.map((section) => list.countOf(state, section))).toEqual(['4', '5', '5'])
     expect(list.tallyOf(state, marks)).toBe('14 files')
   })
 
   it('counts the files the query matches while one is set', () => {
     const { marks, state } = sampled()
     state.query.value = 'bird'
-    expect(files.SECTIONS.map(section => list.countOf(state, section))).toEqual(['1', '0', '1'])
+    expect(files.SECTIONS.map((section) => list.countOf(state, section))).toEqual(['1', '0', '1'])
     expect(list.tallyOf(state, marks)).toBe('1 of 4 Players')
   })
 })

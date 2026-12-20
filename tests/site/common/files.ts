@@ -15,8 +15,8 @@ export function fileOf(text: string, name = 'game.json'): File {
  *   The picker's input.
  */
 export async function picked(
-  wrapper : { find: (selector: string) => DOMWrapper<Element> },
-  files   : readonly File[]
+  wrapper: { find: (selector: string) => DOMWrapper<Element> },
+  files: readonly File[]
 ): Promise<HTMLInputElement> {
   const input = wrapper.find('input[type="file"]')
   Object.defineProperty(input.element, 'files', { configurable: true, value: files })

@@ -1,7 +1,7 @@
 import palette from '../rendered/palette.json' with { type: 'json' }
-import runs    from '../rendered/runs.json' with { type: 'json' }
-import type { Piece }   from '../site/pieces.ts'
-import type { Scheme }  from './preview.ts'
+import runs from '../rendered/runs.json' with { type: 'json' }
+import type { Piece } from '../site/pieces.ts'
+import type { Scheme } from './preview.ts'
 
 /**
  * The width tiers the README's terminal is drawn at, each beside the run the
@@ -9,10 +9,10 @@ import type { Scheme }  from './preview.ts'
  * at.
  */
 export const TIERS = {
-  medium : { pixels: 652, run: 'match-demo-medium' },
-  narrow : { pixels: 350, run: 'match-demo-narrow' },
-  wide   : { pixels: 815, run: 'match-demo' }
-} as const satisfies Record<string, { pixels: number, run: keyof typeof runs }>
+  medium: { pixels: 652, run: 'match-demo-medium' },
+  narrow: { pixels: 350, run: 'match-demo-narrow' },
+  wide: { pixels: 815, run: 'match-demo' }
+} as const satisfies Record<string, { pixels: number; run: keyof typeof runs }>
 
 export type Tier = keyof typeof TIERS
 
@@ -21,16 +21,16 @@ export type Tier = keyof typeof TIERS
  * the hex of a color no role holds, a background, and whether it is bold.
  */
 interface Style {
-  background? : string
-  bold?       : boolean
-  color?      : string
-  role?       : string
+  background?: string
+  bold?: boolean
+  color?: string
+  role?: string
 }
 
 /**
  * One line the CLI printed as the runs of text it colors.
  */
-export type Printed = readonly { style?: Style, text: string }[]
+export type Printed = readonly { style?: Style; text: string }[]
 
 /**
  * What one state of the terminal shows: how many characters of the command are
@@ -38,17 +38,17 @@ export type Printed = readonly { style?: Style, text: string }[]
  * the output's parts are printed.
  */
 export interface Beat {
-  parts     : number
-  suggested : boolean
-  typed     : number
+  parts: number
+  suggested: boolean
+  typed: number
 }
 
 /**
  * One Beat beside how long it shows in milliseconds.
  */
 export interface Step {
-  beat : Beat
-  hold : number
+  beat: Beat
+  hold: number
 }
 
 /**
@@ -56,12 +56,12 @@ export interface Step {
  * printed beside the part each belongs to, and the size the image is drawn at.
  */
 export interface Session {
-  columns : number
-  command : string
-  height  : number
-  lines   : readonly Printed[]
-  parts   : readonly number[]
-  width   : number
+  columns: number
+  command: string
+  height: number
+  lines: readonly Printed[]
+  parts: readonly number[]
+  width: number
 }
 
 /**
@@ -76,8 +76,8 @@ export const GRID = { advance: 7.8, bar: 33, foot: 10, gap: 14, line: 18, margin
  * and the text.
  */
 export const GROUNDS = {
-  dark  : { ground: '#000000', rule: '#3d444d', text: '#e6edf3' },
-  light : { ground: '#ffffff', rule: '#d1d9e0', text: '#1f2328' }
+  dark: { ground: '#000000', rule: '#3d444d', text: '#e6edf3' },
+  light: { ground: '#ffffff', rule: '#d1d9e0', text: '#1f2328' }
 } as const satisfies Record<Scheme, Record<string, string>>
 
 /**
@@ -86,16 +86,7 @@ export const GROUNDS = {
  * the suggestion taken, the command entered, each part printed, and the
  * finished run before the loop starts over.
  */
-const HOLDS = {
-  accepted : 600,
-  entered  : 350,
-  finished : 3500,
-  opening  : 1500,
-  part     : 420,
-  prompt   : 700,
-  suggest  : 1100,
-  typed    : 90
-} as const
+const HOLDS = { accepted: 600, entered: 350, finished: 3500, opening: 1500, part: 420, prompt: 700, suggest: 1100, typed: 90 } as const
 
 /**
  * The characters the shell has typed when it first suggests the rest of the
@@ -110,7 +101,7 @@ export const GLYPHS: Readonly<Record<string, Piece>> = Object.fromEntries(
 /**
  * The colors a palette role names, as the CLI writes them.
  */
-export const ROLES = palette as Record<string, { bold: boolean, color: string | null }>
+export const ROLES = palette as Record<string, { bold: boolean; color: string | null }>
 
 /**
  * Lists each color the terminal draws in beside the grounds: the CLI's palette
@@ -119,7 +110,9 @@ export const ROLES = palette as Record<string, { bold: boolean, color: string | 
 export function colorsOf(): string[] {
   const boards = Object.values(TIERS).flatMap(({ run }) =>
     (runs[run] as unknown as { styles: Style[] }).styles.flatMap(({ background, color }) =>
-      [background, color].filter(each => each !== undefined)))
+      [background, color].filter((each) => each !== undefined)
+    )
+  )
   return [...new Set([...Object.values(ROLES).flatMap(({ color }) => color ?? []), ...boards, '#ececec'])]
 }
 
@@ -147,28 +140,22 @@ export function wrapped(command: string, columns: number): string[] {
  */
 export function sessionOf(tier: Tier): Session {
   const { columns, command, lines, spans, styles } = runs[TIERS[tier].run] as unknown as {
-    columns : number
-    command : string
-    lines   : string[]
-    spans   : [string, number?][][]
-    styles  : Style[]
+    columns: number
+    command: string
+    lines: string[]
+    spans: [string, number?][][]
+    styles: Style[]
   }
-  const printed = spans.map((row): Printed => row.map(([text, style]) =>
-    ({ text, style: style === undefined ? undefined : styles[style] })))
+  const printed = spans.map((row): Printed =>
+    row.map(([text, style]) => ({ text, style: style === undefined ? undefined : styles[style] }))
+  )
   let part = -1
   const parts = lines.map((text, at) => {
     if (text.trim() && !lines[at - 1]?.trim()) part++
     return text.trim() ? part : part + 1
   })
   const rows = wrapped(command, columns).length + lines.length + 1
-  return {
-    columns,
-    command,
-    height : GRID.bar + GRID.gap + rows * GRID.line + GRID.foot,
-    lines  : printed,
-    parts,
-    width  : TIERS[tier].pixels
-  }
+  return { columns, command, height: GRID.bar + GRID.gap + rows * GRID.line + GRID.foot, lines: printed, parts, width: TIERS[tier].pixels }
 }
 
 /**
@@ -185,17 +172,21 @@ export function partsOf(session: Session): number {
  */
 export function stepsOf(session: Session): Step[] {
   const { command } = session
-  const all   = partsOf(session)
-  const done  = { parts: all, suggested: false, typed: command.length }
-  const typing = Array.from({ length: SUGGESTS + 1 }, (_, count): Step =>
-    ({ beat: { parts: 0, suggested: false, typed: count }, hold: count ? HOLDS.typed : HOLDS.prompt }))
+  const all = partsOf(session)
+  const done = { parts: all, suggested: false, typed: command.length }
+  const typing = Array.from({ length: SUGGESTS + 1 }, (_, count): Step => ({
+    beat: { parts: 0, suggested: false, typed: count },
+    hold: count ? HOLDS.typed : HOLDS.prompt
+  }))
   return [
     { beat: done, hold: HOLDS.opening },
     ...typing,
     { beat: { parts: 0, suggested: true, typed: SUGGESTS }, hold: HOLDS.suggest },
     { beat: { parts: 0, suggested: false, typed: command.length }, hold: HOLDS.accepted },
     { beat: { parts: 0, suggested: false, typed: command.length }, hold: HOLDS.entered },
-    ...Array.from({ length: all }, (_, at): Step =>
-      ({ beat: { ...done, parts: at + 1 }, hold: at + 1 === all ? HOLDS.finished : HOLDS.part }))
+    ...Array.from({ length: all }, (_, at): Step => ({
+      beat: { ...done, parts: at + 1 },
+      hold: at + 1 === all ? HOLDS.finished : HOLDS.part
+    }))
   ]
 }

@@ -1,5 +1,5 @@
 import rendered from '../rendered/commands.json' with { type: 'json' }
-import disk     from '../rendered/disk.json' with { type: 'json' }
+import disk from '../rendered/disk.json' with { type: 'json' }
 
 /**
  * What a reader points at or holds: a command, a file, or the square of one
@@ -26,9 +26,9 @@ export type Verb = (typeof RUN_ORDER)[number]
  * One command the help of `scotch` lists, its name the verb and the noun.
  */
 export interface Command {
-  name : string
-  noun : string
-  verb : Verb
+  name: string
+  noun: string
+  verb: Verb
 }
 
 /**
@@ -37,20 +37,20 @@ export interface Command {
  * commands reading it, each without the `scotch` they open on.
  */
 export interface File {
-  folder  : string
-  name    : string
-  path    : string
-  readers : readonly string[]
-  writer  : string
+  folder: string
+  name: string
+  path: string
+  readers: readonly string[]
+  writer: string
 }
 
 /**
  * Every command the help of `scotch` lists, in the help's order.
  */
 export const COMMANDS: readonly Command[] = rendered.commands.map(({ noun, verb }) => ({
-  name : `${verb} ${noun}`,
-  noun : noun,
-  verb : verb as Verb
+  name: `${verb} ${noun}`,
+  noun: noun,
+  verb: verb as Verb
 }))
 /**
  * Every file of the data directory's layout, its path split at the folder
@@ -59,18 +59,17 @@ export const COMMANDS: readonly Command[] = rendered.commands.map(({ noun, verb 
 export const FILES: readonly File[] = rendered.files.map(({ path, readers, writer }) => {
   const [, folder = '', name = ''] = /^\.cache\/data\/([^/]+\/)(.*)$/u.exec(path) ?? []
   return {
-    folder  : folder,
-    name    : name.replace(/^www\./u, ''),
-    path    : folder + name,
-    readers : readers.map(reader => reader.replace(/^scotch /u, '')),
-    writer  : writer.replace(/^scotch /u, '')
+    folder: folder,
+    name: name.replace(/^www\./u, ''),
+    path: folder + name,
+    readers: readers.map((reader) => reader.replace(/^scotch /u, '')),
+    writer: writer.replace(/^scotch /u, '')
   }
 })
 /**
  * The line the help gives each verb's group.
  */
-export const GROUPS = Object.fromEntries(rendered.commands.map(({ group, verb }) => [verb, group])) as
-  Record<Verb, string>
+export const GROUPS = Object.fromEntries(rendered.commands.map(({ group, verb }) => [verb, group])) as Record<Verb, string>
 /**
  * The verbs in the order a first run reaches them.
  */
@@ -93,7 +92,7 @@ export const TABS = ['all', ...RUN_ORDER] as const
  * Counts the `kinds` that are `kind`.
  */
 function tallied(kinds: readonly (Kind | undefined)[], kind: Kind): string {
-  return String(kinds.filter(each => each === kind).length)
+  return String(kinds.filter((each) => each === kind).length)
 }
 
 /**
@@ -101,8 +100,8 @@ function tallied(kinds: readonly (Kind | undefined)[], kind: Kind): string {
  * writes and reads they make, and how many of the files they touch.
  */
 function touching(shown: readonly Command[]): string[][] {
-  const kinds = shown.flatMap(command => FILES.map(file => edgeOf(command.name, file.path)))
-  const files = FILES.filter(file => shown.some(command => edgeOf(command.name, file.path))).length
+  const kinds = shown.flatMap((command) => FILES.map((file) => edgeOf(command.name, file.path)))
+  const files = FILES.filter((file) => shown.some((command) => edgeOf(command.name, file.path))).length
   return [
     shown.length === 1 ? ['Command', shown[0]!.name] : ['Commands', String(shown.length)],
     ['Writes', tallied(kinds, 'writes')],
@@ -115,14 +114,14 @@ function touching(shown: readonly Command[]): string[][] {
  * Lists the commands of `verb`, in the help's order.
  */
 export function commandsOf(verb: Verb): readonly Command[] {
-  return COMMANDS.filter(command => command.verb === verb)
+  return COMMANDS.filter((command) => command.verb === verb)
 }
 
 /**
  * Reads what `command` does to the file at `file`, if anything.
  */
 export function edgeOf(command: string, file: string): Kind | undefined {
-  const found = FILES.find(each => each.path === file)
+  const found = FILES.find((each) => each.path === file)
   if (found?.writer === command) return 'writes'
   return found?.readers.includes(command) ? 'reads' : undefined
 }
@@ -131,7 +130,7 @@ export function edgeOf(command: string, file: string): Kind | undefined {
  * Lists the files of `folder`, in the layout's order.
  */
 export function filesOf(folder: string): readonly File[] {
-  return FILES.filter(file => file.folder === folder)
+  return FILES.filter((file) => file.folder === folder)
 }
 
 /**
@@ -143,8 +142,7 @@ export function reaches(aim: Aim, command: string | null, file: string | null): 
   if (!aim) return false
   if ('square' in aim) {
     const [row, column] = aim.square
-    return (command === null || COMMANDS[row]!.name === command)
-      && (file === null || FILES[column]!.path === file)
+    return (command === null || COMMANDS[row]!.name === command) && (file === null || FILES[column]!.path === file)
   }
   if ('command' in aim) {
     if (command !== null) return aim.command === command && (file === null || Boolean(edgeOf(command, file)))
@@ -162,20 +160,24 @@ export function reaches(aim: Aim, command: string | null, file: string | null): 
  */
 export function readingsOf(aim: Aim, tab: Tab): string[][] {
   if (aim && 'file' in aim) {
-    const file = FILES.find(found => found.path === aim.file)!
+    const file = FILES.find((found) => found.path === aim.file)!
     return [
-      ['File', file.name], ['Written by', file.writer], ['Read by', String(file.readers.length), 'commands'],
+      ['File', file.name],
+      ['Written by', file.writer],
+      ['Read by', String(file.readers.length), 'commands'],
       ['Folder', SIZES[file.folder] ?? '']
     ]
   }
   if (aim && 'square' in aim) {
     const command = COMMANDS[aim.square[0]]!
-    const file    = FILES[aim.square[1]]!
+    const file = FILES[aim.square[1]]!
     return [
-      ['Command', command.name], ['File', file.name], ['Does', edgeOf(command.name, file.path) ?? 'Neither'],
+      ['Command', command.name],
+      ['File', file.name],
+      ['Does', edgeOf(command.name, file.path) ?? 'Neither'],
       ['Folder', SIZES[file.folder] ?? '']
     ]
   }
-  if (aim) return touching(COMMANDS.filter(command => command.name === aim.command))
-  return touching(COMMANDS.filter(command => tab === 'all' || command.verb === tab))
+  if (aim) return touching(COMMANDS.filter((command) => command.name === aim.command))
+  return touching(COMMANDS.filter((command) => tab === 'all' || command.verb === tab))
 }

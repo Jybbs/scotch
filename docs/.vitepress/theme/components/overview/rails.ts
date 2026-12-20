@@ -1,8 +1,8 @@
-import { type PropType, type VNode, computed, defineComponent, h, shallowRef } from 'vue'
+import { type PropType, type ShallowRef, type VNode, computed, defineComponent, h, shallowRef } from 'vue'
 
 import { useMotion } from '../../../lib/motion/control.ts'
-import * as rails    from '../../../lib/overview/rails.ts'
-import { Loaded }    from '../../../lib/viewer/loaded.ts'
+import * as rails from '../../../lib/overview/rails.ts'
+import { Loaded } from '../../../lib/viewer/loaded.ts'
 import { startMark } from '../start.ts'
 
 /**
@@ -11,13 +11,13 @@ import { startMark } from '../start.ts'
  */
 function band(loaded: Loaded, cursor: number | undefined): VNode {
   return h('rect', {
-    'class'   : 'fill-ink/9 opacity-0 transition-[opacity,x] data-on:opacity-100',
-    'data-on' : cursor === undefined ? undefined : '',
-    'height'  : rails.RAILS.height,
-    'rx'      : 2,
-    'width'   : rails.RAILS.cell + rails.RAILS.gap,
-    'x'       : rails.bandOf(loaded, cursor ?? loaded.first),
-    'y'       : 0
+    class: 'fill-ink/9 opacity-0 transition-[opacity,x] data-on:opacity-100',
+    'data-on': cursor === undefined ? undefined : '',
+    height: rails.RAILS.height,
+    rx: 2,
+    width: rails.RAILS.cell + rails.RAILS.gap,
+    x: rails.bandOf(loaded, cursor ?? loaded.first),
+    y: 0
   })
 }
 
@@ -27,30 +27,33 @@ function band(loaded: Loaded, cursor: number | undefined): VNode {
  * position.
  */
 function entry({ game, label, move, start }: rails.Entry): VNode {
-  const named = h('i', {
-    class: 'text-[0.62rem] font-semibold tracking-[0.1em] text-quiet not-italic uppercase'
-  }, label)
-  return h('span', {
-    'data-game' : game,
-    'class'     : [
-      'inline-flex items-center gap-[0.5em]',
-      'data-[game=stored]:text-[color-mix(in_oklab,var(--sc-stored)_60%,var(--sc-ink))]',
-      'data-[game=submitted]:text-[color-mix(in_oklab,var(--sc-submitted)_60%,var(--sc-ink))]'
-    ]
-  }, start ? [startMark(), named] : [named, move === undefined ? null : h('span', move)])
+  const named = h('i', { class: 'text-[0.62rem] font-semibold tracking-[0.1em] text-quiet not-italic uppercase' }, label)
+  return h(
+    'span',
+    {
+      'data-game': game,
+      class: [
+        'inline-flex items-center gap-[0.5em]',
+        'data-[game=stored]:text-[color-mix(in_oklab,var(--sc-stored)_60%,var(--sc-ink))]',
+        'data-[game=submitted]:text-[color-mix(in_oklab,var(--sc-submitted)_60%,var(--sc-ink))]'
+      ]
+    },
+    start ? [startMark(), named] : [named, move === undefined ? null : h('span', move)]
+  )
 }
 
 /**
  * Draws the key over the rails, one entry per game, read aloud as it changes.
  */
 function keyOf(entries: rails.Entry[]): VNode {
-  return h('p', {
-    'aria-live' : 'polite',
-    'class'     : [
-      'm-0 mb-2 flex min-h-5.5 flex-wrap gap-x-4.5 gap-y-1',
-      'font-code text-[0.8rem]/5.5 font-medium text-ink tabular-nums'
-    ]
-  }, entries.map(it => entry(it)))
+  return h(
+    'p',
+    {
+      'aria-live': 'polite',
+      class: ['m-0 mb-2 flex min-h-5.5 flex-wrap gap-x-4.5 gap-y-1', 'font-code text-[0.8rem]/5.5 font-medium text-ink tabular-nums']
+    },
+    entries.map((it) => entry(it))
+  )
 }
 
 /**
@@ -63,10 +66,9 @@ function keyOf(entries: rails.Entry[]): VNode {
 function replayRails(loaded: Loaded, nodes: Map<rails.Square, Element>, cut?: Element): Animation[] {
   const moves = [
     ...[...nodes].map(([it, node]) => [node, rails.replayOf(loaded, it)] as const),
-    ...cut ? [[cut, rails.cutReplayOf(loaded)] as const] : []
+    ...(cut ? [[cut, rails.cutReplayOf(loaded)] as const] : [])
   ]
-  return moves.map(([node, { delay, duration, keys }]) =>
-    node.animate(keys, { delay, duration, fill: 'backwards' }))
+  return moves.map(([node, { delay, duration, keys }]) => node.animate(keys, { delay, duration, fill: 'backwards' }))
 }
 
 /**
@@ -76,21 +78,25 @@ function replayRails(loaded: Loaded, nodes: Map<rails.Square, Element>, cut?: El
  */
 function square(it: rails.Square, lit: number | undefined, register: (node: unknown) => void): VNode {
   return h('rect', {
-    'data-game' : it.game,
-    'data-lit'  : lit === it.cursor ? '' : undefined,
-    'data-tone' : it.game === 'both' ? (it.cursor % 2 ? 'dark' : 'light') : undefined,
-    'height'    : rails.RAILS.cell,
-    'ref'       : register,
-    'rx'        : 1.5,
-    'width'     : rails.RAILS.cell,
-    'x'         : it.x,
-    'y'         : rails.RAILS.middle + it.lift - rails.RAILS.cell / 2,
-    'class'     : [
+    'data-game': it.game,
+    'data-lit': lit === it.cursor ? '' : undefined,
+    'data-tone': it.game === 'both' ? (it.cursor % 2 ? 'dark' : 'light') : undefined,
+    height: rails.RAILS.cell,
+    ref: register,
+    rx: 1.5,
+    width: rails.RAILS.cell,
+    x: it.x,
+    y: rails.RAILS.middle + it.lift - rails.RAILS.cell / 2,
+    class: [
       'data-[tone=dark]:fill-primary data-[tone=light]:fill-light',
       'data-[game=stored]:fill-stored data-[game=submitted]:fill-submitted',
       'data-lit:stroke-ink data-lit:stroke-[0.9]'
     ]
   })
+}
+
+function marker(x: number, cut: ShallowRef<Element | undefined>): VNode {
+  return h('line', { class: 'stroke-ink stroke-1 [stroke-dasharray:2_2]', ref: cut, x1: x, x2: x, y1: 0, y2: rails.RAILS.height })
 }
 
 /**
@@ -105,58 +111,55 @@ function square(it: rails.Square, lit: number | undefined, register: (node: unkn
 export const Rails = defineComponent({
   name: 'ScotchRails',
 
-  props: {
-    loaded: { default: () => rails.example, type: Object as PropType<Loaded> }
-  },
+  props: { loaded: { default: () => rails.example, type: Object as PropType<Loaded> } },
 
-  setup: props => {
+  setup: (props) => {
     const { moving } = useMotion()
-    const cursor     = shallowRef<number>()
-    const cut        = shallowRef<Element>()
-    const nodes      = new Map<rails.Square, Element>()
-    const squares    = computed(() => rails.squaresOf(props.loaded))
-    const key        = computed(() =>
-      cursor.value === undefined ? rails.restingKey(props.loaded) : rails.keyAt(props.loaded, cursor.value))
+    const cursor = shallowRef<number>()
+    const cut = shallowRef<Element>()
+    const nodes = new Map<rails.Square, Element>()
+    const squares = computed(() => rails.squaresOf(props.loaded))
+    const key = computed(() => (cursor.value === undefined ? rails.restingKey(props.loaded) : rails.keyAt(props.loaded, cursor.value)))
     let running: Animation[] = []
 
     const replay = (): void => {
-      if (moving.value && !running.some(animation => animation.playState === 'running')) {
+      if (moving.value && !running.some((animation) => animation.playState === 'running')) {
         running = replayRails(props.loaded, nodes, cut.value)
       }
     }
     const read = (event: PointerEvent): void => {
-      const box    = (event.currentTarget as Element).getBoundingClientRect()
+      const box = (event.currentTarget as Element).getBoundingClientRect()
       cursor.value = rails.cursorAt(props.loaded, (event.clientX - box.left) / box.width)
     }
     const rest = (): void => {
       cursor.value = undefined
     }
 
-    return () => h('figure', { class: 'mx-0 my-6 cursor-crosshair' }, [
-      keyOf(key.value),
-      h('svg', {
-        'aria-label'     : `Both games share ${props.loaded.shared!.length} positions, then part`,
-        'class'          : 'block h-auto w-full overflow-visible',
-        'onPointerdown'  : read,
-        'onPointerenter' : replay,
-        'onPointerleave' : rest,
-        'onPointermove'  : read,
-        'role'           : 'img',
-        'viewBox'        : `0 0 ${rails.widthOf(props.loaded)} ${rails.RAILS.height}`
-      }, [
-        band(props.loaded, cursor.value),
-        ...squares.value.map(it => square(it, cursor.value, node => {
-          if (node instanceof Element) nodes.set(it, node)
-        })),
-        h('line', {
-          class : 'stroke-ink stroke-1 [stroke-dasharray:2_2]',
-          ref   : cut,
-          x1    : rails.cutOf(props.loaded),
-          x2    : rails.cutOf(props.loaded),
-          y1    : 0,
-          y2    : rails.RAILS.height
-        })
+    return () =>
+      h('figure', { class: 'mx-0 my-6 cursor-crosshair' }, [
+        keyOf(key.value),
+        h(
+          'svg',
+          {
+            'aria-label': `Both games share ${props.loaded.shared!.length} positions, then part`,
+            class: 'block h-auto w-full overflow-visible',
+            onPointerdown: read,
+            onPointerenter: replay,
+            onPointerleave: rest,
+            onPointermove: read,
+            role: 'img',
+            viewBox: `0 0 ${rails.widthOf(props.loaded)} ${rails.RAILS.height}`
+          },
+          [
+            band(props.loaded, cursor.value),
+            ...squares.value.map((it) =>
+              square(it, cursor.value, (node) => {
+                if (node instanceof Element) nodes.set(it, node)
+              })
+            ),
+            marker(rails.cutOf(props.loaded), cut)
+          ]
+        )
       ])
-    ])
   }
 })

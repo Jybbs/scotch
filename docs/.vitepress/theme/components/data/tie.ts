@@ -1,11 +1,11 @@
 import { type ShallowRef, type VNode, defineComponent, h, shallowRef } from 'vue'
 
-import { useChart }  from '../../../lib/data/chart.ts'
-import * as flow     from '../../../lib/data/flow.ts'
-import * as tie      from '../../../lib/data/tie.ts'
+import { useChart } from '../../../lib/data/chart.ts'
+import * as flow from '../../../lib/data/flow.ts'
+import * as tie from '../../../lib/data/tie.ts'
 import { flowDrawn } from './flow.ts'
-import * as parts    from './parts.ts'
-import { Plate }     from './plate.ts'
+import * as parts from './parts.ts'
+import { Plate } from './plate.ts'
 
 /**
  * The ring a control of the figure takes while it holds the focus.
@@ -52,10 +52,37 @@ const SENTENCE = 'mx-0! mt-[5px]! mb-0! font-body text-[0.92rem]/[1.55]! font-no
  * entering it, a press, or the keyboard's focus.
  */
 function calling(focus: ShallowRef<tie.Focus>): (to: tie.Focus) => Record<string, () => void> {
-  return to => {
-    const go = (): void => { focus.value = to }
+  return (to) => {
+    const go = (): void => {
+      focus.value = to
+    }
     return { onClick: go, onFocus: go, onPointerenter: go }
   }
+}
+
+function rating(calls: ReturnType<typeof calling>, focus: tie.Focus, kind: (typeof tie.ratingKinds)[number], at: number): VNode {
+  return h(
+    'button',
+    {
+      'aria-pressed': String(focus.by === 'kind' && focus.at === at),
+      class: [
+        'm-0 flex cursor-pointer items-baseline gap-2 border-0 bg-transparent bg-none px-0 py-0.5 text-left',
+        'font-code text-[0.58rem]/[1.2] font-medium tracking-[0.08em] text-(--sc-data-quiet) uppercase',
+        'transition-[color] duration-settle ease-glide aria-pressed:text-(--sc-data-ink)',
+        FOCUS
+      ],
+      type: 'button',
+      ...calls({ at, by: 'kind' })
+    },
+    [
+      h(
+        'b',
+        { class: 'font-display text-[1.2rem]/none font-normal tracking-[0] text-(--sc-data-ink) normal-case lining-nums tabular-nums' },
+        tie.shared(kind.share)
+      ),
+      h('span', `${kind.label}, ${kind.rule}`)
+    ]
+  )
 }
 
 /**
@@ -63,67 +90,63 @@ function calling(focus: ShallowRef<tie.Focus>): (to: tie.Focus) => Record<string
  * figure is narrow, each branch a control lighting the places it holds and
  * each place a control lighting its game.
  */
-function leaves(
-  calls  : ReturnType<typeof calling>,
-  focus  : tie.Focus,
-  layout : flow.FlowLayout,
-  lit    : tie.Lit
-): VNode {
-  return h('div', {
-    class : 'relative grid min-w-0 gap-1.5',
-    style : layout.narrow ? {} : { height: `${layout.height + 28}px` }
-  }, tie.ratingKinds.map((kind, at) => h('div', {
-    'class'   : [
-      'grid gap-1 border-l-2 border-l-transparent px-1.5 py-1 transition-[border-color,background-color]',
-      'duration-settle ease-glide data-on:border-l-(--sc-data-ink)',
-      'data-on:bg-[color-mix(in_oklab,var(--sc-data-link)_8%,var(--sc-data-page))]',
-      { 'absolute inset-x-0 [transform:translateY(-50%)]': !layout.narrow }
-    ],
-    'data-on' : lit.bin === null && lit.kind === at ? '' : undefined,
-    'style'   : layout.narrow ? {} : { top: `${layout.middles[at]}px` }
-  }, [
-    h('button', {
-      'aria-pressed' : String(focus.by === 'kind' && focus.at === at),
-      'class'        : [
-        'm-0 flex cursor-pointer items-baseline gap-2 border-0 bg-transparent bg-none px-0 py-0.5 text-left',
-        'font-code text-[0.58rem]/[1.2] font-medium tracking-[0.08em] text-(--sc-data-quiet) uppercase',
-        'transition-[color] duration-settle ease-glide aria-pressed:text-(--sc-data-ink)', FOCUS
-      ],
-      'type'         : 'button',
-      ...calls({ at, by: 'kind' })
-    }, [
-      h('b', {
-        class: 'font-display text-[1.2rem]/none font-normal tracking-[0] text-(--sc-data-ink) normal-case '
-             + 'lining-nums tabular-nums'
-      }, tie.shared(kind.share)),
-      h('span', `${kind.label}, ${kind.rule}`)
-    ]),
-    h('div', {
-      'aria-label' : `The tie’s ${tie.places(kind.games)}`,
-      'class'      : 'flex gap-1.5',
-      'role'       : 'group'
-    }, kind.games.map(game => place(calls, focus, game, lit)))
-  ])))
+function leaves(calls: ReturnType<typeof calling>, focus: tie.Focus, layout: flow.FlowLayout, lit: tie.Lit): VNode {
+  return h(
+    'div',
+    { class: 'relative grid min-w-0 gap-1.5', style: layout.narrow ? {} : { height: `${layout.height + 28}px` } },
+    tie.ratingKinds.map((kind, at) =>
+      h(
+        'div',
+        {
+          class: [
+            'grid gap-1 border-l-2 border-l-transparent px-1.5 py-1 transition-[border-color,background-color]',
+            'duration-settle ease-glide data-on:border-l-(--sc-data-ink)',
+            'data-on:bg-[color-mix(in_oklab,var(--sc-data-link)_8%,var(--sc-data-page))]',
+            { 'absolute inset-x-0 [transform:translateY(-50%)]': !layout.narrow }
+          ],
+          'data-on': lit.bin === null && lit.kind === at ? '' : undefined,
+          style: layout.narrow ? {} : { top: `${layout.middles[at]}px` }
+        },
+        [
+          rating(calls, focus, kind, at),
+          h(
+            'div',
+            { 'aria-label': `The tie’s ${tie.places(kind.games)}`, class: 'flex gap-1.5', role: 'group' },
+            kind.games.map((game) => place(calls, focus, game, lit))
+          )
+        ]
+      )
+    )
+  )
 }
 
 /**
  * Draws the meter of the share of every stored game the lit focus holds.
  */
 function meter(lit: tie.Lit): VNode {
-  return h('div', {
-    class: 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 font-code text-[0.56rem]/none '
-         + 'font-medium tracking-[0.1em] text-(--sc-data-quiet) uppercase'
-  }, [
-    h('span', {
-      class: 'block h-1.5 overflow-hidden rounded-[1px] '
-           + 'bg-[color-mix(in_oklab,var(--sc-data-rule)_50%,var(--sc-data-page))]'
-    }, [h('i', {
-      class : 'block h-full w-[calc(var(--sc-data-tie-share,0)*100%)] bg-(--sc-data-link) '
-            + 'transition-[width] duration-settle ease-glide',
-      style : { '--sc-data-tie-share': lit.share }
-    })]),
-    h('span', 'Share of every stored game')
-  ])
+  return h(
+    'div',
+    {
+      class:
+        'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 font-code text-[0.56rem]/none ' +
+        'font-medium tracking-[0.1em] text-(--sc-data-quiet) uppercase'
+    },
+    [
+      h(
+        'span',
+        { class: 'block h-1.5 overflow-hidden rounded-[1px] bg-[color-mix(in_oklab,var(--sc-data-rule)_50%,var(--sc-data-page))]' },
+        [
+          h('i', {
+            class:
+              'block h-full w-[calc(var(--sc-data-tie-share,0)*100%)] bg-(--sc-data-link) ' +
+              'transition-[width] duration-settle ease-glide',
+            style: { '--sc-data-tie-share': lit.share }
+          })
+        ]
+      ),
+      h('span', 'Share of every stored game')
+    ]
+  )
 }
 
 /**
@@ -132,23 +155,18 @@ function meter(lit: tie.Lit): VNode {
  */
 function panel(each: tie.Focus, focus: tie.Focus): VNode {
   const shown = each.at === focus.at && each.by === focus.by
-  const read  = tie.panelOf(each)
-  return h('div', { 'aria-hidden': String(!shown), 'class': PANEL, 'data-on': shown ? '' : undefined }, [
+  const read = tie.panelOf(each)
+  return h('div', { 'aria-hidden': String(!shown), class: PANEL, 'data-on': shown ? '' : undefined }, [
     each.by === 'game'
-      ? h('span', {
-          'class'  : [PLACE, 'size-[2.3rem] text-[0.95rem]/none'],
-          'data-k' : tie.tiedGames[each.at]!.rated
-        }, read.big)
-      : h('span', {
-          class: 'font-display text-[1.7rem]/[1.05] font-normal lining-nums tabular-nums '
-               + 'max-sm:text-[1.35rem]'
-        }, read.big),
+      ? h('span', { class: [PLACE, 'size-[2.3rem] text-[0.95rem]/none'], 'data-k': tie.tiedGames[each.at]!.rated }, read.big)
+      : h('span', { class: 'font-display text-[1.7rem]/[1.05] font-normal lining-nums tabular-nums max-sm:text-[1.35rem]' }, read.big),
     h('div', [
       h('strong', { class: 'block font-body text-[0.95rem]/[1.3] font-semibold' }, read.title),
-      h('small', {
-        class: 'mt-0.5 block font-code text-[0.58rem]/[1.45] font-medium tracking-[0.08em] '
-             + 'text-(--sc-data-quiet) uppercase'
-      }, read.line),
+      h(
+        'small',
+        { class: 'mt-0.5 block font-code text-[0.58rem]/[1.45] font-medium tracking-[0.08em] text-(--sc-data-quiet) uppercase' },
+        read.line
+      ),
       h('p', { class: SENTENCE }, read.sentence)
     ])
   ])
@@ -160,20 +178,26 @@ function panel(each: tie.Focus, focus: tie.Focus): VNode {
  */
 function place(calls: ReturnType<typeof calling>, focus: tie.Focus, game: tie.TiedGame, lit: tie.Lit): VNode {
   const shown = lit.games.includes(game)
-  return h('button', {
-    'aria-label'   : `Place ${game.place}, ${game.name}, ${tie.ratingSpoken(game)}`,
-    'aria-pressed' : String(focus.by === 'game' && focus.at === game.place - 1),
-    'class'        : [
-      PLACE, RING, FOCUS, 'size-[1.6rem] cursor-pointer text-[0.68rem]/none '
-                        + 'transition-[box-shadow,opacity,scale]',
-      'duration-settle ease-glide aria-pressed:[scale:1.12] data-off:opacity-38'
-    ],
-    'data-k'       : game.rated,
-    'data-off'     : shown ? undefined : '',
-    'data-on'      : !lit.game && shown ? '' : undefined,
-    'type'         : 'button',
-    ...calls({ at: game.place - 1, by: 'game' })
-  }, String(game.place))
+  return h(
+    'button',
+    {
+      'aria-label': `Place ${game.place}, ${game.name}, ${tie.ratingSpoken(game)}`,
+      'aria-pressed': String(focus.by === 'game' && focus.at === game.place - 1),
+      class: [
+        PLACE,
+        RING,
+        FOCUS,
+        'size-[1.6rem] cursor-pointer text-[0.68rem]/none transition-[box-shadow,opacity,scale]',
+        'duration-settle ease-glide aria-pressed:[scale:1.12] data-off:opacity-38'
+      ],
+      'data-k': game.rated,
+      'data-off': shown ? undefined : '',
+      'data-on': !lit.game && shown ? '' : undefined,
+      type: 'button',
+      ...calls({ at: game.place - 1, by: 'game' })
+    },
+    String(game.place)
+  )
 }
 
 /**
@@ -187,10 +211,14 @@ function readout(focus: tie.Focus, lit: tie.Lit): VNode {
     ...tie.ratingKinds.map((_, at) => ({ at, by: 'kind' as const })),
     ...tie.meanBins.map((_, at) => ({ at, by: 'bin' as const }))
   ]
-  return h('div', {
-    'aria-live' : 'polite',
-    'class'     : 'grid min-w-0 gap-2.5 border-t-[1.5px] border-t-(--sc-data-ink) pt-2.5'
-  }, [h('div', { class: 'grid min-w-0' }, every.map(each => panel(each, focus))), meter(lit)])
+  return h('div', { 'aria-live': 'polite', class: 'grid min-w-0 gap-2.5 border-t-[1.5px] border-t-(--sc-data-ink) pt-2.5' }, [
+    h(
+      'div',
+      { class: 'grid min-w-0' },
+      every.map((each) => panel(each, focus))
+    ),
+    meter(lit)
+  ])
 }
 
 /**
@@ -200,27 +228,23 @@ function readout(focus: tie.Focus, lit: tie.Lit): VNode {
  * holds.
  */
 export const TieOrder = defineComponent({
-  name  : 'ScotchTieOrder',
-  setup : () => {
+  name: 'ScotchTieOrder',
+  setup: () => {
     const focus = shallowRef<tie.Focus>({ at: 0, by: 'game' })
     const calls = calling(focus)
 
     const { chart, layout, sized, style } = useChart(flow.flowLayout)
 
     return (): VNode => {
-      const lit  = tie.litBy(focus.value)
+      const lit = tie.litBy(focus.value)
       const kind = tie.ratingKinds[lit.kind]!
-      const look = layout.value.narrow
-        ? style.value
-        : { ...style.value, gridTemplateColumns: `${layout.value.plot}px minmax(0, 1fr)` }
+      const look = layout.value.narrow ? style.value : { ...style.value, gridTemplateColumns: `${layout.value.plot}px minmax(0, 1fr)` }
       return h(Plate, { big: tie.shared(kind.share), say: tie.kindLead(kind) }, () => [
-        h('div', {
-          class : [parts.CHART, 'grid grid-cols-[minmax(0,1fr)] items-start gap-x-[22px] gap-y-3.5'],
-          ref   : chart,
-          style : look
-        }, sized.value
-          ? [flowDrawn(calls, layout.value, lit), leaves(calls, focus.value, layout.value, lit)]
-          : []),
+        h(
+          'div',
+          { class: [parts.CHART, 'grid grid-cols-[minmax(0,1fr)] items-start gap-x-[22px] gap-y-3.5'], ref: chart, style: look },
+          sized.value ? [flowDrawn(calls, layout.value, lit), leaves(calls, focus.value, layout.value, lit)] : []
+        ),
         readout(focus.value, lit)
       ])
     }

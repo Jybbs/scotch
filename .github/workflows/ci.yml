@@ -76,13 +76,17 @@ jobs:
             cache: 'true'
             task: py:coverage
             tools: jq mr-boxington python rust uv
+          - name: 📦 Wheel
+            cache: 'true'
+            task: py:wheel
+            tools: jq mr-boxington python rust uv
           - name: 📋 Audit
             cache: 'true'
             task: repo:audit
             tools: jq mr-boxington python rust uv
           - name: 🔦 Workflows
             task: repo:lint
-            tools: zizmor
+            tools: hk taplo zizmor
           - name: 📎 Clippy
             cache: 'true'
             task: rs:check
@@ -90,7 +94,7 @@ jobs:
           - name: 🦀 Crate
             cache: 'true'
             task: rs:test
-            tools: mr-boxington python rust
+            tools: cargo-nextest jq mr-boxington python rust uv
     timeout-minutes: 15
   scoresheet:
     if: ${{ always() && !github.event.pull_request.draft }}

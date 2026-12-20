@@ -1,12 +1,12 @@
-import { ROLES, resolve }    from '../identity/roles.ts'
-import { DRAWINGS }          from '../site/pieces.ts'
-import * as track            from '../viewer/track.ts'
-import * as boards           from './boards.ts'
-import type { Outliner }     from './outline.ts'
-import * as parts            from './parts.ts'
-import { readoutOf }         from './readout.ts'
+import { ROLES, resolve } from '../identity/roles.ts'
+import { DRAWINGS } from '../site/pieces.ts'
+import * as track from '../viewer/track.ts'
+import * as boards from './boards.ts'
+import type { Outliner } from './outline.ts'
+import * as parts from './parts.ts'
+import { readoutOf } from './readout.ts'
 import type { Frame, Scene } from './scene.ts'
-import { sheetsOf }          from './sheets.ts'
+import { sheetsOf } from './sheets.ts'
 
 /**
  * The two color schemes the preview is drawn in, for GitHub's light ground and
@@ -28,8 +28,9 @@ const pieces = Object.entries(DRAWINGS)
  * the Viewer's track reads it from.
  */
 export function colorsOf(scheme: Scheme): track.TrackColors {
-  return Object.fromEntries(Object.entries(track.TRACK_ROLES).map(([key, role]) =>
-    [key, resolve(ROLES[role][scheme])])) as track.TrackColors
+  return Object.fromEntries(
+    Object.entries(track.TRACK_ROLES).map(([key, role]) => [key, resolve(ROLES[role][scheme])])
+  ) as track.TrackColors
 }
 
 /**
@@ -38,17 +39,12 @@ export function colorsOf(scheme: Scheme): track.TrackColors {
  * board's side named beneath it, the Viewer's track under them, and the line
  * the Viewer reads out for the cursor.
  */
-export async function drawFrame(
-  colors   : track.TrackColors,
-  frame    : Frame,
-  outliner : Outliner,
-  scene    : Scene
-): Promise<string> {
+export async function drawFrame(colors: track.TrackColors, frame: Frame, outliner: Outliner, scene: Scene): Promise<string> {
   const { board, gutter, ring, width } = parts.LAYOUT
-  const shot   = { colors, frame, outliner, scene }
-  const right  = width - ring - board
+  const shot = { colors, frame, outliner, scene }
+  const right = width - ring - board
   const sheets = 2 * ring + board + gutter
-  const drawn  = await Promise.all([
+  const drawn = await Promise.all([
     boards.ringOf('submitted', shot, ring),
     boards.boardOf('submitted', shot, ring),
     boards.ringOf('stored', shot, right),
@@ -59,6 +55,10 @@ export async function drawFrame(
     readoutOf(shot)
   ])
   const size = `width="${width}" height="${parts.HEIGHT}" viewBox="0 0 ${width} ${parts.HEIGHT}"`
-  return `<svg xmlns="http://www.w3.org/2000/svg" ${size}><defs>${pieces}</defs>`
-       + parts.rect({ fill: colors.page, height: parts.HEIGHT, width }) + drawn.join('') + '</svg>'
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" ${size}><defs>${pieces}</defs>` +
+    parts.rect({ fill: colors.page, height: parts.HEIGHT, width }) +
+    drawn.join('') +
+    '</svg>'
+  )
 }

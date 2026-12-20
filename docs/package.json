@@ -23,6 +23,7 @@
         "happy-dom"            : "21.0.4",
         "knip"                 : "6.45.1",
         "markdown-it-math"     : "6.1.0",
+        "oxfmt"                : "0.83.0",
         "oxlint"               : "1.94.0",
         "playwright"           : "1.65.1",
         "satori"               : "0.63.2",
@@ -36,7 +37,7 @@
         "vue"                  : "3.5.45"
     },
     "knip"            : {
-        "ignoreDependencies" : ["oxlint", "@fontsource/.+"],
+        "ignoreDependencies" : ["oxfmt", "oxlint", "@fontsource/.+"],
         "rules"              : { "cycles": "error" },
         "workspaces"         : {
             "."             : {

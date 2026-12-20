@@ -1,5 +1,5 @@
 import { clamp, isClient, useTimeoutFn } from '@vueuse/core'
-import { type Ref, shallowRef, watch }   from 'vue'
+import { type Ref, shallowRef, watch } from 'vue'
 
 import { useMotion } from '../motion/control.ts'
 
@@ -8,11 +8,11 @@ import { useMotion } from '../motion/control.ts'
  * and toggle it.
  */
 export interface Player {
-  jump    : (to: number) => void
-  playing : Ref<boolean>
-  ply     : Ref<number>
-  step    : (by: number) => void
-  toggle  : () => void
+  jump: (to: number) => void
+  playing: Ref<boolean>
+  ply: Ref<number>
+  step: (by: number) => void
+  toggle: () => void
 }
 
 /**
@@ -35,33 +35,41 @@ export const PACE = { interval: 1100, rest: 2600 } as const
  */
 export function usePlayer(last: number, still: number): Player {
   const { moving } = useMotion()
-  const ply        = shallowRef(moving.value ? 0 : still)
-  const playing    = shallowRef(false)
-  const timer      = useTimeoutFn(() => {
-    ply.value = ply.value >= last ? 0 : ply.value + 1
-    tick()
-  }, () => ply.value >= last ? PACE.rest : PACE.interval, { immediate: false })
+  const ply = shallowRef(moving.value ? 0 : still)
+  const playing = shallowRef(false)
+  const timer = useTimeoutFn(
+    () => {
+      ply.value = ply.value >= last ? 0 : ply.value + 1
+      tick()
+    },
+    () => (ply.value >= last ? PACE.rest : PACE.interval),
+    { immediate: false }
+  )
 
   function tick(): void {
     timer.stop()
     if (playing.value && isClient) timer.start()
   }
   const land = (to: number): void => {
-    ply.value     = clamp(to, 0, last)
+    ply.value = clamp(to, 0, last)
     playing.value = false
   }
 
-  watch(moving, on => {
-    playing.value = on
-  }, { immediate: true })
+  watch(
+    moving,
+    (on) => {
+      playing.value = on
+    },
+    { immediate: true }
+  )
   watch(playing, tick, { immediate: true })
 
   return {
-    jump    : land,
-    playing : playing,
-    ply     : ply,
-    step    : by => land(ply.value + by),
-    toggle  : () => {
+    jump: land,
+    playing: playing,
+    ply: ply,
+    step: (by) => land(ply.value + by),
+    toggle: () => {
       if (!playing.value && ply.value >= last) ply.value = 0
       playing.value = !playing.value
     }

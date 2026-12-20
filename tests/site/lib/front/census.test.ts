@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { FIRST_CELL }                  from '../../../../docs/.vitepress/lib/data/decades.ts'
-import type { Archive }                from '../../../../docs/.vitepress/lib/data/store.ts'
+import { FIRST_CELL } from '../../../../docs/.vitepress/lib/data/decades.ts'
+import type { Archive } from '../../../../docs/.vitepress/lib/data/store.ts'
 import { SQUARES, decadesOf, fillsOf } from '../../../../docs/.vitepress/lib/front/census.ts'
 
 const FILES = [
@@ -14,7 +14,11 @@ describe('decadesOf', () => {
   const decades = decadesOf(FILES)
 
   it(`gathers every decade before ${FIRST_CELL} under the one before it`, () => {
-    expect(decades.map(each => [each.decade, each.games])).toEqual([[1840, 5], [1950, 50], [1960, 10]])
+    expect(decades.map((each) => [each.decade, each.games])).toEqual([
+      [1840, 5],
+      [1950, 50],
+      [1960, 10]
+    ])
   })
 
   it('names a gathered decade as the games before the first', () => {
@@ -24,8 +28,8 @@ describe('decadesOf', () => {
 
   it('counts the files holding games from a decade, the most first', () => {
     expect(decades[1]).toMatchObject({
-      files : 2,
-      top   : [
+      files: 2,
+      top: [
         { decade: 1950, games: 40, name: 'Botvinnik' },
         { decade: 1950, games: 10, name: 'Alekhine' }
       ]
@@ -41,7 +45,7 @@ describe('fillsOf', () => {
   const fills = fillsOf(decadesOf())
 
   it('fills every square whole', () => {
-    const filled = Map.groupBy(fills, fill => fill.square)
+    const filled = Map.groupBy(fills, (fill) => fill.square)
     expect(filled.size).toBe(SQUARES)
     for (const [, parts] of filled) expect(parts.reduce((sum, fill) => sum + fill.share, 0)).toBeCloseTo(1)
   })
@@ -63,7 +67,7 @@ describe('fillsOf', () => {
       { decade: 1950, files: 1, games: 32.5, name: '', short: '', top: [], when: '' },
       { decade: 1960, files: 1, games: 31.5, name: '', short: '', top: [], when: '' }
     ]
-    expect(fillsOf(halves).filter(fill => fill.square === 32)).toEqual([
+    expect(fillsOf(halves).filter((fill) => fill.square === 32)).toEqual([
       { decade: 0, from: 0, share: 0.5, square: 32 },
       { decade: 1, from: 0.5, share: 0.5, square: 32 }
     ])

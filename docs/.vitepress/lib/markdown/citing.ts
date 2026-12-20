@@ -46,7 +46,7 @@ export function citeMark(md: MarkdownRenderer): void {
   const { footnote_anchor_name: numbered, footnote_open: opened } = rules
   const named: Rule = (tokens, index, ...rest) => {
     const { subId } = tokens[index]!.meta as { subId?: number }
-    const name      = rules.footnote_anchor_name!(tokens, index, ...rest)
+    const name = rules.footnote_anchor_name!(tokens, index, ...rest)
     return subId ? `${name}:${subId}` : name
   }
 
@@ -60,10 +60,10 @@ export function citeMark(md: MarkdownRenderer): void {
   rules.footnote_ref = (tokens, index, options, env, self): string => {
     const { id } = tokens[index]!.meta as { id: number }
     const number = rules.footnote_caption!(tokens, index, options, env, self)
-    const href   = `#footnote${rules.footnote_anchor_name!(tokens, index, options, env, self)}`
+    const href = `#footnote${rules.footnote_anchor_name!(tokens, index, options, env, self)}`
     const anchor = `footnote-ref${named(tokens, index, options, env, self)}`
-    const mark   = `<a class="${CITE}" data-shade="${shadeOf(id)}" href="${href}" id="${anchor}" aria-label="Source ${number}">`
-    const opens  = tokens[index - 1]?.type !== 'footnote_ref'
+    const mark = `<a class="${CITE}" data-shade="${shadeOf(id)}" href="${href}" id="${anchor}" aria-label="Source ${number}">`
+    const opens = tokens[index - 1]?.type !== 'footnote_ref'
     const closes = tokens[index + 1]?.type !== 'footnote_ref'
     return `${opens ? '<sup class="footnote-ref">' : ''}${mark}${number}</a>${closes ? '</sup>' : ''}`
   }
@@ -71,16 +71,16 @@ export function citeMark(md: MarkdownRenderer): void {
   rules.footnote_block_open = (): string =>
     `<section class="footnotes" aria-labelledby="${SOURCES}">\n<h2 id="${SOURCES}">Sources</h2>\n<ol class="footnotes-list">\n`
 
-  rules.footnote_open = (tokens, index, ...rest): string => opened!(tokens, index, ...rest)
-    .replace('>', ` data-shade="${shadeOf(Number(tokens[index]!.meta.id))}" tabindex="-1">`)
+  rules.footnote_open = (tokens, index, ...rest): string =>
+    opened!(tokens, index, ...rest).replace('>', ` data-shade="${shadeOf(Number(tokens[index]!.meta.id))}" tabindex="-1">`)
 
   rules.footnote_anchor = (tokens, index, options, env: { footnotes: { list: { count?: number }[] } }, self): string => {
-    const { id, subId } = tokens[index]!.meta as { id: number, subId: number }
-    const number        = rules.footnote_caption!(tokens, index, options, env, self)
-    const several       = (env.footnotes.list[id]!.count ?? 0) > 1
-    const href          = `#footnote-ref${named(tokens, index, options, env, self)}`
-    const label         = several ? `Back to citation ${subId + 1} of source ${number}` : `Back to the text citing source ${number}`
-    const letter        = several ? `<sup>${String.fromCodePoint(97 + subId)}</sup>` : ''
+    const { id, subId } = tokens[index]!.meta as { id: number; subId: number }
+    const number = rules.footnote_caption!(tokens, index, options, env, self)
+    const several = (env.footnotes.list[id]!.count ?? 0) > 1
+    const href = `#footnote-ref${named(tokens, index, options, env, self)}`
+    const label = several ? `Back to citation ${subId + 1} of source ${number}` : `Back to the text citing source ${number}`
+    const letter = several ? `<sup>${String.fromCodePoint(97 + subId)}</sup>` : ''
     return `${subId ? '\u00A0' : ' '}<a href="${href}" class="footnote-backref" aria-label="${label}">\u21A9\uFE0E${letter}</a>`
   }
 }

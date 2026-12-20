@@ -1,41 +1,45 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }    from '@vue/test-utils'
-import { describe, expect, vi }    from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { describe, expect, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
-import { useBeats, useUnfold }       from '../../../../docs/.vitepress/lib/reference/timeline.ts'
-import type { Beats, Story }         from '../../../../docs/.vitepress/lib/reference/timeline.ts'
-import { test }                      from '../../common/clock.ts'
+import { useBeats, useUnfold } from '../../../../docs/.vitepress/lib/reference/timeline.ts'
+import type { Beats, Story } from '../../../../docs/.vitepress/lib/reference/timeline.ts'
+import { test } from '../../common/clock.ts'
 import { pauseMotion, reduceMotion } from '../../common/motion.ts'
-import { onScreen }                  from '../../common/unfold.ts'
+import { onScreen } from '../../common/unfold.ts'
 
 function story(play: Story['play'] = vi.fn<Story['play']>()): Story {
   return { length: 1000, play, prime: vi.fn<() => void>(), settle: vi.fn<() => void>() }
 }
 
 function drawn(told: Story): ReturnType<typeof mount> {
-  return mount(defineComponent({
-    setup() {
-      const node = ref<HTMLElement>()
-      useUnfold(node, useBeats(), told)
-      return () => h('div', { ref: node, tabindex: 0 })
-    }
-  }))
+  return mount(
+    defineComponent({
+      setup() {
+        const node = ref<HTMLElement>()
+        useUnfold(node, useBeats(), told)
+        return () => h('div', { ref: node, tabindex: 0 })
+      }
+    })
+  )
 }
 
 function held(run: (beats: Beats) => void): ReturnType<typeof mount> {
-  return mount(defineComponent({
-    setup() {
-      run(useBeats())
-      return () => h('div')
-    }
-  }))
+  return mount(
+    defineComponent({
+      setup() {
+        run(useBeats())
+        return () => h('div')
+      }
+    })
+  )
 }
 
 describe('useBeats', () => {
   test('runs a timer once its time passes and drops one stopped first', ({ clock }) => {
     const run = vi.fn<() => void>()
-    held(beats => {
+    held((beats) => {
       beats.at(100, run)
       clock.advanceTimersByTime(100)
       expect(run).toHaveBeenCalledTimes(1)
@@ -48,8 +52,8 @@ describe('useBeats', () => {
 
   test('tweens from nothing to the end and reports its end', ({ clock }) => {
     const paint = vi.fn<(eased: number, share: number) => void>()
-    const done  = vi.fn<() => void>()
-    held(beats => beats.tween(100, paint, { done, ease: share => share }))
+    const done = vi.fn<() => void>()
+    held((beats) => beats.tween(100, paint, { done, ease: (share) => share }))
     clock.advanceTimersByTime(200)
     expect(paint.mock.lastCall).toEqual([1, 1])
     expect(done).toHaveBeenCalledTimes(1)
@@ -57,7 +61,7 @@ describe('useBeats', () => {
 
   test('waits out a delay before the first paint', ({ clock }) => {
     const paint = vi.fn<(eased: number, share: number) => void>()
-    held(beats => beats.tween(100, paint, { delay: 500 }))
+    held((beats) => beats.tween(100, paint, { delay: 500 }))
     clock.advanceTimersByTime(200)
     expect(paint).not.toHaveBeenCalled()
     clock.advanceTimersByTime(800)
@@ -67,9 +71,9 @@ describe('useBeats', () => {
 
 describe('useBeats, canceling', () => {
   test('replaces a glide with the next and cancels one it halts', ({ clock }) => {
-    const first  = vi.fn<(eased: number) => void>()
+    const first = vi.fn<(eased: number) => void>()
     const second = vi.fn<(eased: number) => void>()
-    held(beats => {
+    held((beats) => {
       beats.halt()
       beats.glide(100, first)
       beats.glide(100, second)
@@ -83,14 +87,14 @@ describe('useBeats, canceling', () => {
   test('cancels what is still moving and forgets a move once it finishes', () => {
     onScreen()
     const cancel = vi.fn<() => void>()
-    const moves  = [] as Animation[]
+    const moves = [] as Animation[]
     vi.mocked(Element.prototype.animate).mockImplementation(() => {
       const move = { cancel } as unknown as Animation
       moves.push(move)
       return move
     })
     const node = document.createElement('div')
-    held(beats => {
+    held((beats) => {
       beats.move(node, [], {})
       beats.move(node, [], {})
       moves[0]!.onfinish?.({} as AnimationPlaybackEvent)
@@ -103,13 +107,16 @@ describe('useBeats, canceling', () => {
     reduceMotion()
     onScreen()
     const paint = vi.fn<(eased: number, share: number) => void>()
-    const done  = vi.fn<() => void>()
-    held(beats => {
+    const done = vi.fn<() => void>()
+    held((beats) => {
       beats.tween(100, paint, { done })
       beats.tween(100, paint)
       beats.move(document.createElement('div'), [], {})
     })
-    expect(paint.mock.calls).toEqual([[1, 1], [1, 1]])
+    expect(paint.mock.calls).toEqual([
+      [1, 1],
+      [1, 1]
+    ])
     expect(done).toHaveBeenCalledTimes(1)
     expect(Element.prototype.animate).not.toHaveBeenCalled()
   })
@@ -135,7 +142,7 @@ describe('useUnfold', () => {
   })
 
   test('settles at its length or as it reports its end', async ({ clock }) => {
-    const show  = onScreen()
+    const show = onScreen()
     const early = story((_, done) => {
       done()
     })
@@ -154,22 +161,25 @@ describe('useUnfold', () => {
  * Mounts a drawing under a stand-in observer, returning the call that reports
  * it on or off screen beside the story it tells.
  */
-async function observed(): Promise<{ report: (seen: boolean) => void, told: Story }> {
+async function observed(): Promise<{ report: (seen: boolean) => void; told: Story }> {
   const reports = new Set<IntersectionObserverCallback>()
-  vi.stubGlobal('IntersectionObserver', class {
-    public disconnect = vi.fn<() => void>()
-    public observe    = vi.fn<() => void>()
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      public disconnect = vi.fn<() => void>()
+      public observe = vi.fn<() => void>()
 
-    public constructor(callback: IntersectionObserverCallback) {
-      reports.add(callback)
+      public constructor(callback: IntersectionObserverCallback) {
+        reports.add(callback)
+      }
     }
-  })
+  )
   const told = story()
   drawn(told)
   await flushPromises()
   return {
-    report: seen => {
-      reports.forEach(report => {
+    report: (seen) => {
+      reports.forEach((report) => {
         report([{ isIntersecting: seen, time: 0 } as IntersectionObserverEntry], {} as IntersectionObserver)
       })
     },
@@ -218,8 +228,8 @@ describe('useUnfold, around the first scroll', () => {
 
 describe('useUnfold, as a reader touches it', () => {
   test('settles as a reader touches it, and leaves Tab and Shift to the page', async () => {
-    const show  = onScreen()
-    const told  = story()
+    const show = onScreen()
+    const told = story()
     const drawing = drawn(told)
     await drawing.trigger('pointerdown')
     expect(told.settle).toHaveBeenCalledTimes(1)

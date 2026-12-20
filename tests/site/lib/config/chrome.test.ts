@@ -1,19 +1,19 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
-import { parse }                from 'smol-toml'
+import { parse } from 'smol-toml'
 import { describe, expect, it } from 'vitest'
 
-import * as chrome       from '../../../../docs/.vitepress/lib/config/chrome.ts'
-import { repoRoot }      from '../../../../docs/.vitepress/lib/site/paths.ts'
-import { textOf }        from '../../common/colophon.ts'
+import * as chrome from '../../../../docs/.vitepress/lib/config/chrome.ts'
+import { repoRoot } from '../../../../docs/.vitepress/lib/site/paths.ts'
+import { textOf } from '../../common/colophon.ts'
 import { pageAt, pageText } from '../../common/pages.ts'
 import { FACTS, MENTOR } from '../../common/repo.ts'
 
 function linksOf(colophon: chrome.Colophon): string[] {
-  return [colophon.rest, ...colophon.credits.map(credit => credit.full)]
+  return [colophon.rest, ...colophon.credits.map((credit) => credit.full)]
     .flat()
-    .flatMap(run => typeof run === 'string' || run.href === undefined ? [] : [run.href])
+    .flatMap((run) => (typeof run === 'string' || run.href === undefined ? [] : [run.href]))
 }
 
 describe('noticeOf', () => {
@@ -26,7 +26,7 @@ describe('colophonOf', () => {
   const colophon = chrome.colophonOf('0123456', FACTS, [MENTOR])
 
   it('sets a white piece over each fact, from the King over the commit through the Bishop over the crate to the Pawn over the pieces', () => {
-    expect(colophon.credits.map(credit => [credit.piece, credit.part, credit.short])).toEqual([
+    expect(colophon.credits.map((credit) => [credit.piece, credit.part, credit.short])).toEqual([
       ['K', 'Built from', '0123456'],
       ['Q', 'Code', 'Owner/game'],
       ['R', 'Games', 'PGN Mentor'],
@@ -37,7 +37,7 @@ describe('colophonOf', () => {
   })
 
   it('spells each fact out in full as prose', () => {
-    expect(colophon.credits.map(credit => textOf(credit.full))).toEqual([
+    expect(colophon.credits.map((credit) => textOf(credit.full))).toEqual([
       'Built from 0123456 of Owner/game.',
       'The code at Owner/game, under the GPL-3.0-or-later.',
       'Every game from the grandmaster files of PGN Mentor.',
@@ -64,7 +64,7 @@ describe('colophonOf, its links and its edges', () => {
     'https://openfontlicense.org',
     'https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces',
     '/identity/faces#the-pieces-license'
-  ])('links %s', address => {
+  ])('links %s', (address) => {
     expect(linksOf(colophon)).toContain(address)
   })
 
@@ -73,7 +73,7 @@ describe('colophonOf, its links and its edges', () => {
   })
 
   it('leaves the King out where the build knows no commit', () => {
-    const pieces = chrome.colophonOf(undefined, FACTS, [MENTOR]).credits.map(credit => credit.piece)
+    const pieces = chrome.colophonOf(undefined, FACTS, [MENTOR]).credits.map((credit) => credit.piece)
     expect(pieces).toEqual(['Q', 'R', 'B', 'N', 'P'])
   })
 
@@ -94,8 +94,8 @@ describe('colophonOf, its links and its edges', () => {
   })
 
   it('reads each line as prose', () => {
-    const lines = [colophon.rest, ...colophon.credits.map(credit => credit.full)]
-    expect(lines.map(line => textOf(line)).join('\n')).toReadAsProse()
+    const lines = [colophon.rest, ...colophon.credits.map((credit) => credit.full)]
+    expect(lines.map((line) => textOf(line)).join('\n')).toReadAsProse()
   })
 })
 
@@ -103,7 +103,9 @@ describe('colophonOf, its pieces notice', () => {
   const colophon = chrome.colophonOf('0123456', FACTS, [MENTOR])
 
   it('links the notice of the pieces under its heading on a page the site builds', () => {
-    const [route, anchor] = linksOf(colophon).find(address => address.startsWith('/'))!.split('#')
+    const [route, anchor] = linksOf(colophon)
+      .find((address) => address.startsWith('/'))!
+      .split('#')
     expect(pageAt(route!)).toBe('identity/faces.md')
     expect(anchor).toBe('the-pieces-license')
     expect(pageText('identity/faces.md')).toContain("\n## The Pieces' License\n")
@@ -112,9 +114,9 @@ describe('colophonOf, its pieces notice', () => {
 
 describe('colophonOf, its crate', () => {
   it('credits a crate the manifest under rust/ depends on', () => {
-    const file     = path.join(repoRoot(import.meta.url), 'rust', 'Cargo.toml')
+    const file = path.join(repoRoot(import.meta.url), 'rust', 'Cargo.toml')
     const manifest = parse(fs.readFileSync(file, 'utf8')) as { dependencies: Record<string, unknown> }
-    const crate    = chrome.colophonOf(undefined, FACTS, [MENTOR]).credits.find(credit => credit.piece === 'B')!
+    const crate = chrome.colophonOf(undefined, FACTS, [MENTOR]).credits.find((credit) => credit.piece === 'B')!
     expect(Object.keys(manifest.dependencies)).toContain(crate.short.split(',')[0])
   })
 })

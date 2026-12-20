@@ -1,6 +1,6 @@
 import identity from '../rendered/identity.json' with { type: 'json' }
 
-export type Face  = keyof typeof identity.faces
+export type Face = keyof typeof identity.faces
 export type Token = keyof typeof identity.palette
 
 export const IDENTITY = identity

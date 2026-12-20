@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { contrast }        from '../../../../docs/.vitepress/lib/identity/colors.ts'
+import { contrast } from '../../../../docs/.vitepress/lib/identity/colors.ts'
 import { IDENTITY, hexOf } from '../../../../docs/.vitepress/lib/identity/tokens.ts'
-import * as palette        from '../../../../docs/.vitepress/lib/reference/palette.ts'
+import * as palette from '../../../../docs/.vitepress/lib/reference/palette.ts'
 
 describe('TOKENS', () => {
   it('sets every color the palette declares, once', () => {
@@ -23,7 +23,12 @@ describe('heldOf', () => {
 })
 
 describe('levelOf', () => {
-  it.each([[4.5, 'text'], [4.49, 'mark'], [3, 'mark'], [2.99, 'fill']])('names %f as %s', (ratio, level) => {
+  it.each([
+    [4.5, 'text'],
+    [4.49, 'mark'],
+    [3, 'mark'],
+    [2.99, 'fill']
+  ])('names %f as %s', (ratio, level) => {
     expect(palette.levelOf(ratio)).toBe(level)
   })
 })

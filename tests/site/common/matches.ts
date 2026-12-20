@@ -1,6 +1,6 @@
-import { type Matches }                    from '../../../docs/.vitepress/lib/games/store.ts'
+import { type Matches } from '../../../docs/.vitepress/lib/games/store.ts'
 import { EXAMPLES, type Match, type Side } from '../../../docs/.vitepress/lib/viewer/examples.ts'
-import { Loaded, type Party }              from '../../../docs/.vitepress/lib/viewer/loaded.ts'
+import { Loaded, type Party } from '../../../docs/.vitepress/lib/viewer/loaded.ts'
 
 /**
  * The example match as the Viewer loads it.
@@ -17,10 +17,7 @@ export const { last, length: shared, meet } = loaded.shared!
  * tags of each one's stored game as a tie.
  */
 export function answered(...found: Match[]): Matches {
-  return {
-    match : place => found[place]!,
-    ties  : found.flatMap(({ stored }) => stored ? [{ headers: stored.headers }] : [])
-  }
+  return { match: (place) => found[place]!, ties: found.flatMap(({ stored }) => (stored ? [{ headers: stored.headers }] : [])) }
 }
 
 /**
@@ -35,7 +32,7 @@ function cut(side: Side, count: number): Side {
  * the stored one, at ply `ply`.
  */
 export function endedAt(ply: number, party: Party = 'submitted'): Match {
-  const side  = EXAMPLES.match[party]!
+  const side = EXAMPLES.match[party]!
   const ended = { ...side, moves: side.moves.slice(0, ply), placements: side.placements.slice(0, ply + 1) }
   return { ...EXAMPLES.match, [party]: ended }
 }
@@ -47,19 +44,13 @@ export function endedAt(ply: number, party: Party = 'submitted'): Match {
  */
 export function oneApart(): Match {
   const { stored, submitted } = EXAMPLES.match
-  const opening               = [
-    'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR'
-  ]
-  const played = (side: Side, placement: string): Side => ({
-    ...side,
-    moves      : ['e4', 'e5'],
-    placements : [...opening, placement]
-  })
+  const opening = ['rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR', 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR']
+  const played = (side: Side, placement: string): Side => ({ ...side, moves: ['e4', 'e5'], placements: [...opening, placement] })
   return {
     ...EXAMPLES.match,
-    span      : { length: 2, offset: 0, start: 0 },
-    stored    : played(stored!, 'rnbqkbnr/pppp1pp1/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR'),
-    submitted : played(submitted, 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR')
+    span: { length: 2, offset: 0, start: 0 },
+    stored: played(stored!, 'rnbqkbnr/pppp1pp1/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR'),
+    submitted: played(submitted, 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR')
   }
 }
 
@@ -71,12 +62,8 @@ export function oneApart(): Match {
  */
 export function shifted(by: number): Match {
   const { span, stored, submitted } = EXAMPLES.match
-  const offset                      = span!.offset - by
+  const offset = span!.offset - by
   return by >= 0
     ? { ...EXAMPLES.match, span: { ...span!, offset }, stored: cut(stored!, by) }
-    : {
-      ...EXAMPLES.match,
-      span      : { ...span!, offset, start: span!.start + by },
-      submitted : cut(submitted, -by)
-    }
+    : { ...EXAMPLES.match, span: { ...span!, offset, start: span!.start + by }, submitted: cut(submitted, -by) }
 }

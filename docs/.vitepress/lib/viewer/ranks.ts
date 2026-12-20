@@ -1,7 +1,7 @@
 import rendered from '../rendered/ratings.json' with { type: 'json' }
 
 import type { Piece } from '../site/pieces.ts'
-import type { Side }  from './examples.ts'
+import type { Side } from './examples.ts'
 
 /**
  * One rank the stored games tied on a run are set in by their players' mean
@@ -9,9 +9,9 @@ import type { Side }  from './examples.ts'
  * the words naming its ratings.
  */
 export interface Rank {
-  floor : number
-  piece : Piece
-  words : string
+  floor: number
+  piece: Piece
+  words: string
 }
 
 /**
@@ -28,10 +28,10 @@ const DOTS = 7
  * last holding every game below 2400 and every game rating neither player.
  */
 export const RANKS = [
-  { floor: 2700,      piece: 'Q', words: '2700 and up'           },
-  { floor: 2600,      piece: 'R', words: '2600 to 2699'          },
-  { floor: 2500,      piece: 'B', words: '2500 to 2599'          },
-  { floor: 2400,      piece: 'N', words: '2400 to 2499'          },
+  { floor: 2700, piece: 'Q', words: '2700 and up' },
+  { floor: 2600, piece: 'R', words: '2600 to 2699' },
+  { floor: 2500, piece: 'B', words: '2500 to 2599' },
+  { floor: 2400, piece: 'N', words: '2400 to 2499' },
   { floor: -Infinity, piece: 'P', words: 'below 2400 or unrated' }
 ] as const satisfies readonly Rank[]
 
@@ -44,7 +44,7 @@ function ratingOf({ headers }: Tied): number | undefined {
   const ratings = [headers.WhiteElo, headers.BlackElo]
     .filter((tag): tag is string => !!tag && /^\d+$/u.test(tag))
     .map(Number)
-    .filter(rating => rating > 0 && rating <= rendered.ceiling)
+    .filter((rating) => rating > 0 && rating <= rendered.ceiling)
   if (ratings.length === 0) return undefined
   return Math.round(ratings.reduce((sum, rating) => sum + rating) / ratings.length)
 }
@@ -56,7 +56,7 @@ function ratingOf({ headers }: Tied): number | undefined {
  */
 export function dotsOf(count: number, cap = DOTS): number[] {
   const dots = Math.min(count, cap)
-  return Array.from({ length: dots }, (_, at) => count <= cap ? at : Math.ceil(at / cap * count))
+  return Array.from({ length: dots }, (_, at) => (count <= cap ? at : Math.ceil((at / cap) * count)))
 }
 
 /**
@@ -64,7 +64,7 @@ export function dotsOf(count: number, cap = DOTS): number[] {
  * inside it, the dot whose share holds it once the rank holds more than `cap`.
  */
 export function dotOf(here: number, count: number, cap = DOTS): number {
-  return count <= cap ? here : Math.min(cap - 1, Math.floor(here / count * cap))
+  return count <= cap ? here : Math.min(cap - 1, Math.floor((here / count) * cap))
 }
 
 /**

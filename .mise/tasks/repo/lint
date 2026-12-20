@@ -1,5 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Audit every workflow and action manifest through zizmor, online wherever a GitHub token is set, as annotations under GitHub Actions"
+#MISE description = "Validate TOML with Taplo through hk and audit workflows and actions with zizmor, online wherever a GitHub token is set"
+
+hk check --all --step taplo
 
 format=plain
 [[ -z "${GITHUB_ACTIONS:-}" ]] || format=github

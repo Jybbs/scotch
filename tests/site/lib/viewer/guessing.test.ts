@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { shallowRef }           from 'vue'
+import { shallowRef } from 'vue'
 
-import { EXAMPLES }                       from '../../../../docs/.vitepress/lib/viewer/examples.ts'
-import type { Guess }                     from '../../../../docs/.vitepress/lib/viewer/guesses.ts'
-import * as guessing                      from '../../../../docs/.vitepress/lib/viewer/guessing.ts'
-import { Loaded }                         from '../../../../docs/.vitepress/lib/viewer/loaded.ts'
+import { EXAMPLES } from '../../../../docs/.vitepress/lib/viewer/examples.ts'
+import type { Guess } from '../../../../docs/.vitepress/lib/viewer/guesses.ts'
+import * as guessing from '../../../../docs/.vitepress/lib/viewer/guessing.ts'
+import { Loaded } from '../../../../docs/.vitepress/lib/viewer/loaded.ts'
 import { endedAt, loaded, meet, shifted } from '../../common/matches.ts'
 
 /**
@@ -15,7 +15,7 @@ function covering(at = meet, on = loaded): guessing.Guessing & { go: (to: number
   const cursor = shallowRef(at)
   return {
     ...guessing.useGuessing(cursor, shallowRef(on)),
-    go: to => {
+    go: (to) => {
       cursor.value = to
     }
   }
@@ -38,12 +38,23 @@ describe('passed', () => {
   const offered = new Map<number, Guess>([[meet, { matched: true, offered: 'Bb4' }]])
 
   it.each([
-    ['marks each ply a step passes as offered nothing', new Map(), meet + 2, [[meet, {}], [meet + 1, {}]]],
+    [
+      'marks each ply a step passes as offered nothing',
+      new Map(),
+      meet + 2,
+      [
+        [meet, {}],
+        [meet + 1, {}]
+      ]
+    ],
     [
       'keeps what was offered at a ply it passes',
       offered,
       meet + 2,
-      [[meet, offered.get(meet)], [meet + 1, {}]]
+      [
+        [meet, offered.get(meet)],
+        [meet + 1, {}]
+      ]
     ],
     ['passes nothing on a step back', offered, meet - 3, [[meet, offered.get(meet)]]]
   ] as const)('%s', (_, guesses, to, after) => {
@@ -51,8 +62,12 @@ describe('passed', () => {
   })
 
   it('passes nothing at a position the stored game plays no move from', () => {
-    expect(guessing.passed(19, new Map(), new Loaded(endedAt(20, 'stored')), 22).keys().toArray())
-      .toEqual([19])
+    expect(
+      guessing
+        .passed(19, new Map(), new Loaded(endedAt(20, 'stored')), 22)
+        .keys()
+        .toArray()
+    ).toEqual([19])
   })
 })
 
@@ -60,8 +75,7 @@ describe('useGuessing taking a move', () => {
   it('opens uncovered, taking no move and fixing nothing as the cursor steps on', () => {
     const viewer = covering()
     viewer.go(meet + 2)
-    expect([viewer.covered.value, viewer.guess.value, viewer.verdict.value])
-      .toEqual([false, undefined, undefined])
+    expect([viewer.covered.value, viewer.guess.value, viewer.verdict.value]).toEqual([false, undefined, undefined])
     expect([viewer.take({ typed: 'Bb4' }), viewer.guesses.value.size]).toEqual([false, 0])
   })
 
@@ -69,8 +83,7 @@ describe('useGuessing taking a move', () => {
     const viewer = covering()
     viewer.cover(true)
     const [before, first] = [viewer.guess.value, viewer.take({ typed: 'Bb4' })]
-    expect([before, first, viewer.guess.value, viewer.take({ typed: 'Bc5' })])
-      .toEqual([meet, true, undefined, false])
+    expect([before, first, viewer.guess.value, viewer.take({ typed: 'Bc5' })]).toEqual([meet, true, undefined, false])
     expect(viewer.guesses.value.get(meet)).toEqual({ matched: true, offered: 'Bb4' })
   })
 
@@ -93,19 +106,8 @@ describe('useGuessing taking a move', () => {
 
 describe('useGuessing saying what a step showed', () => {
   it.each([
-    [
-      'matching',
-      'Bb4',
-      { line: '4...Bb4 · matches', say: 'The stored game played 4...Bb4, matching yours.' }
-    ],
-    [
-      'differing',
-      'Bc5',
-      {
-        line : '4...Bb4 · you offered Bc5',
-        say  : 'The stored game played 4...Bb4, and you offered Bc5.'
-      }
-    ]
+    ['matching', 'Bb4', { line: '4...Bb4 · matches', say: 'The stored game played 4...Bb4, matching yours.' }],
+    ['differing', 'Bc5', { line: '4...Bb4 · you offered Bc5', say: 'The stored game played 4...Bb4, and you offered Bc5.' }]
   ])('says what a step on showed of a %s offer', (_, typed, verdict) => {
     const viewer = covering()
     viewer.cover(true)

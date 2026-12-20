@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import * as offering  from '../../../../docs/.vitepress/lib/viewer/offering.ts'
+import * as offering from '../../../../docs/.vitepress/lib/viewer/offering.ts'
 import { standingOf } from '../../../../docs/.vitepress/lib/viewer/placements.ts'
 
 /**
@@ -17,48 +17,76 @@ const START = standingOf('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR')
  */
 function played(...steps: ['press' | 'release', number][]): [unknown, number | undefined] {
   const picking = new offering.Picking()
-  const made    = steps.map(([step, square]) =>
-    step === 'press' ? picking.press(square, START, true) : picking.release(square))
+  const made = steps.map(([step, square]) => (step === 'press' ? picking.press(square, START, true) : picking.release(square)))
   return [made.at(-1), picking.picked]
 }
 
+const PICKING: [string, ['press' | 'release', number][], unknown, number | undefined][] = [
+  [
+    'moves a piece dragged to another square',
+    [
+      ['press', 12],
+      ['release', 28]
+    ],
+    { from: 12, to: 28 },
+    undefined
+  ],
+  [
+    'holds a piece pressed and released on its own square',
+    [
+      ['press', 12],
+      ['release', 12]
+    ],
+    undefined,
+    12
+  ],
+  [
+    'moves a piece tapped and then a square tapped',
+    [
+      ['press', 12],
+      ['release', 12],
+      ['press', 28]
+    ],
+    { from: 12, to: 28 },
+    undefined
+  ],
+  [
+    'lets a tapped piece go on a second tap',
+    [
+      ['press', 12],
+      ['release', 12],
+      ['press', 12]
+    ],
+    undefined,
+    undefined
+  ],
+  [
+    'picks another piece of the side to move instead',
+    [
+      ['press', 12],
+      ['release', 12],
+      ['press', 11]
+    ],
+    undefined,
+    11
+  ],
+  [
+    'moves a tapped piece onto a piece of the side not to move',
+    [
+      ['press', 12],
+      ['release', 12],
+      ['press', 52]
+    ],
+    { from: 12, to: 52 },
+    undefined
+  ],
+  ['picks nothing on a piece of the side not to move', [['press', 52]], undefined, undefined],
+  ['picks nothing on an empty square', [['press', 28]], undefined, undefined],
+  ['moves nothing on a release with no press before it', [['release', 28]], undefined, undefined]
+]
+
 describe('Picking', () => {
-  it.each<[string, ['press' | 'release', number][], unknown, number | undefined]>([
-    [
-      'moves a piece dragged to another square',
-      [['press', 12], ['release', 28]],
-      { from: 12, to: 28 },
-      undefined
-    ],
-    ['holds a piece pressed and released on its own square', [['press', 12], ['release', 12]], undefined, 12],
-    [
-      'moves a piece tapped and then a square tapped',
-      [['press', 12], ['release', 12], ['press', 28]],
-      { from: 12, to: 28 },
-      undefined
-    ],
-    [
-      'lets a tapped piece go on a second tap',
-      [['press', 12], ['release', 12], ['press', 12]],
-      undefined,
-      undefined
-    ],
-    [
-      'picks another piece of the side to move instead',
-      [['press', 12], ['release', 12], ['press', 11]],
-      undefined,
-      11
-    ],
-    [
-      'moves a tapped piece onto a piece of the side not to move',
-      [['press', 12], ['release', 12], ['press', 52]],
-      { from: 12, to: 52 },
-      undefined
-    ],
-    ['picks nothing on a piece of the side not to move', [['press', 52]], undefined, undefined],
-    ['picks nothing on an empty square', [['press', 28]], undefined, undefined],
-    ['moves nothing on a release with no press before it', [['release', 28]], undefined, undefined]
-  ])('%s', (_, steps, made, picked) => {
+  it.each(PICKING)('%s', (_, steps, made, picked) => {
     expect(played(...steps)).toEqual([made, picked])
   })
 })

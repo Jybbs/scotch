@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Side } from '../../../../docs/.vitepress/lib/viewer/examples.ts'
-import * as games    from '../../../../docs/.vitepress/lib/viewer/games.ts'
+import * as games from '../../../../docs/.vitepress/lib/viewer/games.ts'
 
 /**
  * Builds a game of three moves under the tags given.
@@ -37,8 +37,7 @@ describe('numbered', () => {
 
 describe('movesOf', () => {
   it('writes the start, then each move behind its number', () => {
-    expect(games.movesOf({ headers: {}, moves: ['d4', 'Nf6', 'c4'] }))
-      .toEqual(['Start', '1. d4', '1...Nf6', '2. c4'])
+    expect(games.movesOf({ headers: {}, moves: ['d4', 'Nf6', 'c4'] })).toEqual(['Start', '1. d4', '1...Nf6', '2. c4'])
   })
 })
 

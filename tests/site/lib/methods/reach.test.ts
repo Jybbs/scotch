@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import { REACH, reachOf } from '../../../../docs/.vitepress/lib/methods/reach.ts'
-import rules              from '../../../../docs/.vitepress/lib/rendered/rules.json' with { type: 'json' }
+import rules from '../../../../docs/.vitepress/lib/rendered/rules.json' with { type: 'json' }
 
 /**
  * A page setting the median and the longest as the limits page does.
  */
 const pageOf = (median: number, longest: number): string =>
-  `<!-- reach-median -->${median}<!-- /reach-median -->`
-  + ` and <!-- reach-longest -->${longest}<!-- /reach-longest -->`
+  `<!-- reach-median -->${median}<!-- /reach-median --> and <!-- reach-longest -->${longest}<!-- /reach-longest -->`
 
 describe('reachOf', () => {
   it('counts the games at each length from 1 to the longest', () => {

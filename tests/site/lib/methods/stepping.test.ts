@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest'
-import { nextTick }                 from 'vue'
+import { nextTick } from 'vue'
 
-import { PACE, usePlayer }           from '../../../../docs/.vitepress/lib/methods/stepping.ts'
-import { test }                      from '../../common/clock.ts'
+import { PACE, usePlayer } from '../../../../docs/.vitepress/lib/methods/stepping.ts'
+import { test } from '../../common/clock.ts'
 import { pauseMotion, reduceMotion } from '../../common/motion.ts'
 
 describe('usePlayer as played', () => {
@@ -31,8 +31,7 @@ describe('usePlayer as played', () => {
 
   test('arms no timer where no browser exists, as on the server', async ({ clock }) => {
     vi.resetModules()
-    vi.doMock('@vueuse/core', async original =>
-      ({ ...await original<typeof import('@vueuse/core')>(), isClient: false }))
+    vi.doMock('@vueuse/core', async (original) => ({ ...(await original<typeof import('@vueuse/core')>()), isClient: false }))
     const served = await import('../../../../docs/.vitepress/lib/methods/stepping.ts')
     expect(served.usePlayer(18, 12).playing.value).toBe(true)
     expect(clock.getTimerCount()).toBe(0)
@@ -42,25 +41,55 @@ describe('usePlayer as played', () => {
 
 describe('usePlayer as stepped', () => {
   it.each<[string, (player: ReturnType<typeof usePlayer>) => void, number, boolean]>([
-    ['jumps toward ply -3 and stops on ply 0', player => { player.jump(-3) }, 0, false],
-    ['jumps toward ply 9 and stops on ply 9', player => { player.jump(9) }, 9, false],
-    ['jumps toward ply 40 and stops on ply 18', player => { player.jump(40) }, 18, false],
+    [
+      'jumps toward ply -3 and stops on ply 0',
+      (player) => {
+        player.jump(-3)
+      },
+      0,
+      false
+    ],
+    [
+      'jumps toward ply 9 and stops on ply 9',
+      (player) => {
+        player.jump(9)
+      },
+      9,
+      false
+    ],
+    [
+      'jumps toward ply 40 and stops on ply 18',
+      (player) => {
+        player.jump(40)
+      },
+      18,
+      false
+    ],
     [
       'plays again from the start once toggled on the last ply',
-      player => {
+      (player) => {
         player.jump(18)
         player.toggle()
       },
       0,
       true
     ],
-    ['stops where a toggle pauses it', player => { player.toggle() }, 0, false]
+    [
+      'stops where a toggle pauses it',
+      (player) => {
+        player.toggle()
+      },
+      0,
+      false
+    ]
   ])('%s', (_, acted, ply, playing) => {
     const player = usePlayer(18, 12)
     acted(player)
     expect([player.ply.value, player.playing.value]).toEqual([ply, playing])
   })
+})
 
+describe('usePlayer when stopped', () => {
   test('stops where a step lands', async ({ clock }) => {
     const player = usePlayer(18, 12)
     player.step(4)

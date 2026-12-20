@@ -1,19 +1,17 @@
 // @vitest-environment happy-dom
-import { flushPromises }                               from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { type MockInstance, describe, expect, it, vi } from 'vitest'
-import { shallowRef }                                  from 'vue'
+import { shallowRef } from 'vue'
 
-import { EXAMPLES }                    from '../../../../../../docs/.vitepress/lib/viewer/examples.ts'
-import * as links                      from '../../../../../../docs/.vitepress/lib/viewer/link.ts'
-import { test }                        from '../../../../common/clock.ts'
-import { fileOf, picked }              from '../../../../common/files.ts'
-import { pressed }                     from '../../../../common/keys.ts'
-import * as matches                    from '../../../../common/matches.ts'
+import { EXAMPLES } from '../../../../../../docs/.vitepress/lib/viewer/examples.ts'
+import * as links from '../../../../../../docs/.vitepress/lib/viewer/link.ts'
+import { test } from '../../../../common/clock.ts'
+import { fileOf, picked } from '../../../../common/files.ts'
+import { pressed } from '../../../../common/keys.ts'
+import * as matches from '../../../../common/matches.ts'
 import { clearAfterEach, mountedTool } from '../../../../common/tool.ts'
 
-vi.mock('vitepress', () => ({
-  useData: () => ({ frontmatter: shallowRef({ stats: [{ label: 'Games', value: '435,321' }] }) })
-}))
+vi.mock('vitepress', () => ({ useData: () => ({ frontmatter: shallowRef({ stats: [{ label: 'Games', value: '435,321' }] }) }) }))
 
 clearAfterEach()
 
@@ -46,8 +44,8 @@ describe('Tool and the page’s address', () => {
   })
 
   test('writes a loaded file’s match into the address once it is encoded', async ({ clock }) => {
-    const encoded     = await links.encodedOf(EXAMPLES.alone)
-    const encoding    = vi.spyOn(links, 'encodedOf')
+    const encoded = await links.encodedOf(EXAMPLES.alone)
+    const encoding = vi.spyOn(links, 'encodedOf')
     const { wrapper } = mountedTool()
     await picked(wrapper, [fileOf(JSON.stringify(EXAMPLES.alone), 'mine.json')])
     await settled(encoding)
@@ -57,7 +55,7 @@ describe('Tool and the page’s address', () => {
 
   it('writes nothing once the Viewer leaves the page before a loaded file’s match is encoded', async () => {
     const encoded = await links.encodedOf(EXAMPLES.alone)
-    const held    = Promise.withResolvers<string>()
+    const held = Promise.withResolvers<string>()
     vi.spyOn(links, 'encodedOf').mockReturnValue(held.promise)
     const { wrapper } = mountedTool()
     await picked(wrapper, [fileOf(JSON.stringify(EXAMPLES.alone), 'mine.json')])
@@ -83,7 +81,7 @@ describe('Tool opened from a link', () => {
   test('opens on a match a link carries as encoded text, then writes it back as it steps', async ({ clock }) => {
     const encoded = await links.encodedOf(EXAMPLES.alone)
     history.replaceState(null, '', `#match=${encoded}&ply=5`)
-    const read     = vi.spyOn(links, 'fromLink')
+    const read = vi.spyOn(links, 'fromLink')
     const encoding = vi.spyOn(links, 'encodedOf')
     const { root, wrapper } = mountedTool()
     await settled(read)
@@ -97,7 +95,7 @@ describe('Tool opened from a link', () => {
 
   it('names a link it cannot read, and clears the line once a match loads', async () => {
     history.replaceState(null, '', '#match=AAAA')
-    const read        = vi.spyOn(links, 'fromLink')
+    const read = vi.spyOn(links, 'fromLink')
     const { wrapper } = mountedTool()
     await settled(read)
     expect(wrapper.find('[role="alert"]').text()).toBe('The link holds no match, or was cut short or altered')
@@ -108,8 +106,7 @@ describe('Tool opened from a link', () => {
   test('names what a picked file lacks under the intake', async () => {
     const { wrapper } = mountedTool()
     await picked(wrapper, [fileOf('[]', 'list.json')])
-    expect(wrapper.find('[role="alert"]').text())
-      .toBe('list.json: The file holds a list rather than an object')
+    expect(wrapper.find('[role="alert"]').text()).toBe('list.json: The file holds a list rather than an object')
   })
 })
 
@@ -119,8 +116,7 @@ describe('Tool copying the match', () => {
     const { wrapper } = mountedTool()
     await wrapper.find('div:has(> [popover]) > button').trigger('click')
     await flushPromises()
-    expect(written)
-      .toHaveBeenCalledWith(`${location.origin}${location.pathname}#sample=match&ply=${matches.meet}`)
+    expect(written).toHaveBeenCalledWith(`${location.origin}${location.pathname}#sample=match&ply=${matches.meet}`)
   })
 
   test('copies the submitted game as PGN, the stored game’s moves as a variation', async () => {
@@ -132,10 +128,10 @@ describe('Tool copying the match', () => {
   })
 
   test('copies a link carrying a loaded file’s match as encoded text', async ({ clock }) => {
-    const encoded  = await links.encodedOf(EXAMPLES.alone)
-    const copied   = Promise.withResolvers<string>()
+    const encoded = await links.encodedOf(EXAMPLES.alone)
+    const copied = Promise.withResolvers<string>()
     const encoding = vi.spyOn(links, 'encodedOf')
-    vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(text => {
+    vi.spyOn(navigator.clipboard, 'writeText').mockImplementation((text) => {
       copied.resolve(text)
       return Promise.resolve()
     })

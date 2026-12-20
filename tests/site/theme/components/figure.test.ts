@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
-import { mount }                                    from '@vue/test-utils'
-import { describe, expect, it, vi }                 from 'vitest'
+import { mount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
 import { type VNode, defineComponent, h, nextTick } from 'vue'
-import { renderToString }                           from 'vue/server-renderer'
+import { renderToString } from 'vue/server-renderer'
 
-import { FIGURE }          from '../../../../docs/.vitepress/lib/markdown/placements.ts'
+import { FIGURE } from '../../../../docs/.vitepress/lib/markdown/placements.ts'
 import { Figure, WIDGETS } from '../../../../docs/.vitepress/theme/components/figure.ts'
 
 vi.mock('../../../../docs/.vitepress/theme/components/data/index.ts', () => ({
@@ -49,7 +49,7 @@ describe('Figure', () => {
     const figure = mount(Figure, { props: { name: 'probe' }, slots: { default: rows } })
     await nextTick()
     await figure.find("details input[type='search']").setValue('  NAJDORF ')
-    expect(figure.findAll('tbody tr').map(row => row.attributes('hidden'))).toEqual([undefined, ''])
+    expect(figure.findAll('tbody tr').map((row) => row.attributes('hidden'))).toEqual([undefined, ''])
   })
 
   it('writes no field into the page a reader without scripts opens', async () => {

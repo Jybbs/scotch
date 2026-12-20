@@ -1,14 +1,14 @@
 // @vitest-environment happy-dom
-import { mount }                from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
-import * as files   from '../../../../../docs/.vitepress/lib/data/files.ts'
+import * as files from '../../../../../docs/.vitepress/lib/data/files.ts'
 import * as numbers from '../../../../../docs/.vitepress/lib/data/numbers.ts'
-import { STORE }    from '../../../../../docs/.vitepress/lib/data/store.ts'
+import { STORE } from '../../../../../docs/.vitepress/lib/data/store.ts'
 import { Archives } from '../../../../../docs/.vitepress/theme/components/data/archives.ts'
 
 const archives = STORE.files.length
-const rows     = STORE.largest
+const rows = STORE.largest
 
 describe('Archives', () => {
   it("draws a row per archive and one for the rest, the rest's bar striped", () => {
@@ -19,15 +19,16 @@ describe('Archives', () => {
   })
 
   it("sets each row's name, its games, and the share of the store held down to it", () => {
-    const cells = mount(Archives).findAll('[data-chart] > div:not([aria-hidden])')
-      .map(row => row.findAll('span').map(cell => cell.text()))
-    expect(cells)
-      .toEqual(rows.map(row => [row.name, '', numbers.counted(row.games), numbers.percent(row.held, 1)]))
+    const cells = mount(Archives)
+      .findAll('[data-chart] > div:not([aria-hidden])')
+      .map((row) => row.findAll('span').map((cell) => cell.text()))
+    expect(cells).toEqual(rows.map((row) => [row.name, '', numbers.counted(row.games), numbers.percent(row.held, 1)]))
   })
 
   it("draws each archive's bar against the largest archive's", () => {
-    const widths = mount(Archives).findAll('span > i')
-      .map(bar => Number(/width: ([\d.]+)%/u.exec(bar.attributes('style')!)![1]))
+    const widths = mount(Archives)
+      .findAll('span > i')
+      .map((bar) => Number(/width: ([\d.]+)%/u.exec(bar.attributes('style')!)![1]))
     expect(widths[1]! / widths[0]!).toBeCloseTo(rows[1]!.games / rows[0]!.games, 3)
   })
 
@@ -39,7 +40,7 @@ describe('Archives', () => {
 
   it('reads the row under the pointer and every row again as the pointer leaves', async () => {
     const drawn = mount(Archives)
-    const row   = drawn.findAll('[data-chart] > div:not([aria-hidden])')[0]!
+    const row = drawn.findAll('[data-chart] > div:not([aria-hidden])')[0]!
     await row.trigger('pointerenter')
     expect(row.attributes('data-on')).toBe('')
     expect(drawn.findAll('p').at(-1)!.text()).toBe(files.largestReading(archives, 0, rows))

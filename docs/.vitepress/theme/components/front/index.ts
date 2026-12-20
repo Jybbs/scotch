@@ -6,10 +6,10 @@ import { type Component, defineAsyncComponent } from 'vue'
  * counts and the example they read stay out of every other page.
  */
 export const FRONT_WIDGETS: Record<string, Component> = {
-  menu    : defineAsyncComponent(async () => (await import('./menu.ts')).Menu),
-  opening : defineAsyncComponent(async () => (await import('./opening.ts')).Opening),
-  prints  : defineAsyncComponent(async () => (await import('./prints.ts')).Prints),
-  session : defineAsyncComponent(async () => (await import('./session.ts')).Session),
-  split   : defineAsyncComponent(async () => (await import('./split.ts')).Split),
-  store   : defineAsyncComponent(async () => (await import('./store.ts')).Store)
+  menu: defineAsyncComponent(async () => (await import('./menu.ts')).Menu),
+  opening: defineAsyncComponent(async () => (await import('./opening.ts')).Opening),
+  prints: defineAsyncComponent(async () => (await import('./prints.ts')).Prints),
+  session: defineAsyncComponent(async () => (await import('./session.ts')).Session),
+  split: defineAsyncComponent(async () => (await import('./split.ts')).Split),
+  store: defineAsyncComponent(async () => (await import('./store.ts')).Store)
 }

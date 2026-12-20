@@ -1,6 +1,6 @@
 import type { Loaded, Party } from './loaded.ts'
-import { rowAt }              from './sheet.ts'
-import type { Point }         from './trail.ts'
+import { rowAt } from './sheet.ts'
+import type { Point } from './trail.ts'
 
 /**
  * Where the gutter between the two sheets sits and how tall a row is, in pixels
@@ -8,11 +8,11 @@ import type { Point }         from './trail.ts'
  * whether the submitted game opens on Black's move.
  */
 export interface Gutter {
-  first  : number
-  left   : number
-  row    : number
-  top    : number
-  width  : number
+  first: number
+  left: number
+  row: number
+  top: number
+  width: number
 }
 
 /**
@@ -32,8 +32,8 @@ const LANES = { black: 0.72, stored: 0.78, submitted: 0.22, white: 0.28 } as con
  * down the middle, and where each game's ring stands at a cursor.
  */
 export class Threads {
-  readonly #gutter : Gutter
-  readonly #loaded : Loaded
+  readonly #gutter: Gutter
+  readonly #loaded: Loaded
 
   /**
    * Takes the loaded match and the gutter's place in the list of rows.
@@ -48,17 +48,11 @@ export class Threads {
    * gutter from the first position the two share to the last, or `undefined`
    * where they share none.
    */
-  get band(): { height: number, rx: number, width: number, x: number, y: number } | undefined {
+  get band(): { height: number; rx: number; width: number; x: number; y: number } | undefined {
     const shared = this.#loaded.shared
     if (!shared) return undefined
     const top = this.#yAt(shared.meet)
-    return {
-      height : this.#yAt(shared.last) - top + BAR,
-      rx     : BAR / 2,
-      width  : BAR,
-      x      : this.#middle - BAR / 2,
-      y      : top - BAR / 2
-    }
+    return { height: this.#yAt(shared.last) - top + BAR, rx: BAR / 2, width: BAR, x: this.#middle - BAR / 2, y: top - BAR / 2 }
   }
 
   get #middle(): number {
@@ -75,12 +69,14 @@ export class Threads {
     for (let cursor = this.#loaded.first; cursor <= this.#loaded.last; cursor++) {
       if (this.#loaded.has(party, cursor)) points.push(this.ringAt(party, cursor))
     }
-    return points.map(({ x, y }, at) => {
-      if (!at) return `M${x} ${y}`
-      const before = points[at - 1]!
-      const middle = (before.y + y) / 2
-      return before.x === x ? `L${x} ${y}` : `C${before.x} ${middle} ${x} ${middle} ${x} ${y}`
-    }).join('')
+    return points
+      .map(({ x, y }, at) => {
+        if (!at) return `M${x} ${y}`
+        const before = points[at - 1]!
+        const middle = (before.y + y) / 2
+        return before.x === x ? `L${x} ${y}` : `C${before.x} ${middle} ${x} ${middle} ${x} ${y}`
+      })
+      .join('')
   }
 
   /**
@@ -97,7 +93,7 @@ export class Threads {
 
   #yAt(cursor: number): number {
     const { first, row, top } = this.#gutter
-    const share               = (cursor - 1 + first) % 2 ? LANES.black : LANES.white
+    const share = (cursor - 1 + first) % 2 ? LANES.black : LANES.white
     return Math.max(3, (rowAt(cursor, first) - top) * row + share * row)
   }
 }

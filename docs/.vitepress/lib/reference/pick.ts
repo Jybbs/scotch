@@ -13,7 +13,7 @@ const KEYS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowLeft: -1, Ar
  * `data-narrow` attribute its stylesheet reads, a width of 0 meaning the drawing
  * has not been measured yet.
  */
-export function narrowAt(width: number): { height: number, narrow: boolean, width: number } {
+export function narrowAt(width: number): { height: number; narrow: boolean; width: number } {
   return { height: 0, narrow: width > 0 && width < NARROW, width }
 }
 
@@ -30,21 +30,21 @@ export function narrowAt(width: number): { height: number, narrow: boolean, widt
  */
 export function pickable(index: number, at: number, count: number, pick: (index: number) => void): Record<string, unknown> {
   return {
-    'aria-pressed' : String(index === at),
-    'onClick'      : () => {
+    'aria-pressed': String(index === at),
+    onClick: () => {
       pick(index)
     },
-    'onKeydown'    : (event: KeyboardEvent) => {
+    onKeydown: (event: KeyboardEvent) => {
       const step = KEYS[event.key]
       if (step === undefined) return
       event.preventDefault()
-      const next   = (index + step + count) % count
+      const next = (index + step + count) % count
       const target = (event.currentTarget as HTMLElement).parentElement?.children[next]
       pick(next)
       if (target instanceof HTMLElement) target.focus()
     },
-    'tabindex' : index === at ? 0 : -1,
-    'type'     : 'button'
+    tabindex: index === at ? 0 : -1,
+    type: 'button'
   }
 }
 

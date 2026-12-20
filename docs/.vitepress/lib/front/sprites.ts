@@ -1,4 +1,4 @@
-import * as pieces           from '../site/pieces.ts'
+import * as pieces from '../site/pieces.ts'
 import type { Cell, Mosaic } from './mosaic.ts'
 
 /**
@@ -6,11 +6,11 @@ import type { Cell, Mosaic } from './mosaic.ts'
  * game's color laid over the page in a cell, and the opacity of each piece.
  */
 export interface Ink {
-  glyph     : number
-  page      : string
-  stored    : string
-  strength  : number
-  submitted : string
+  glyph: number
+  page: string
+  stored: string
+  strength: number
+  submitted: string
 }
 
 /**
@@ -19,9 +19,9 @@ export interface Ink {
  * cell's side in pixels.
  */
 export interface Sprite {
-  canvas : HTMLCanvasElement
-  pad    : number
-  side   : number
+  canvas: HTMLCanvasElement
+  pad: number
+  side: number
 }
 
 /**
@@ -30,23 +30,17 @@ export interface Sprite {
  * piece a whole cell holds and of each of the two a cut cell holds.
  */
 export interface SpriteTuning {
-  cut    : number
-  gap    : number
-  margin : number
-  round  : number
-  whole  : number
+  cut: number
+  gap: number
+  margin: number
+  round: number
+  whole: number
 }
 
 /**
  * The cells every reader meets.
  */
-export const SPRITE_TUNING: Readonly<SpriteTuning> = {
-  cut    : 0.62,
-  gap    : 0.06,
-  margin : 0.1,
-  round  : 0.16,
-  whole  : 0.84
-}
+export const SPRITE_TUNING: Readonly<SpriteTuning> = { cut: 0.62, gap: 0.06, margin: 0.1, round: 0.16, whole: 0.84 }
 
 /**
  * Fills a cell's square in a game's color laid over the page's.
@@ -55,7 +49,7 @@ function fill(context: CanvasRenderingContext2D, color: string, ink: Ink, side: 
   context.fillStyle = ink.page
   context.fillRect(0, 0, side, side)
   context.globalAlpha = ink.strength
-  context.fillStyle   = color
+  context.fillStyle = color
   context.fillRect(0, 0, side, side)
   context.globalAlpha = 1
 }
@@ -63,14 +57,7 @@ function fill(context: CanvasRenderingContext2D, color: string, ink: Ink, side: 
 /**
  * Sets a piece centered on a point of the cell at a share of its side.
  */
-function place(
-  context : CanvasRenderingContext2D,
-  glyph   : HTMLImageElement,
-  ink     : Ink,
-  share   : number,
-  x       : number,
-  y       : number
-): void {
+function place(context: CanvasRenderingContext2D, glyph: HTMLImageElement, ink: Ink, share: number, x: number, y: number): void {
   context.globalAlpha = ink.glyph
   context.drawImage(glyph, x - share / 2, y - share / 2, share, share)
   context.globalAlpha = 1
@@ -83,23 +70,23 @@ function place(
  * the white piece, so the mark's outline divides the two along its own curve.
  */
 function spriteOf(
-  cell    : Cell,
-  glyphs  : Readonly<Record<pieces.Piece, HTMLImageElement>>,
-  ink     : Ink,
-  mosaic  : Mosaic,
-  outline : Path2D,
-  ratio   : number,
-  scale   : number,
-  tuning  : SpriteTuning
+  cell: Cell,
+  glyphs: Readonly<Record<pieces.Piece, HTMLImageElement>>,
+  ink: Ink,
+  mosaic: Mosaic,
+  outline: Path2D,
+  ratio: number,
+  scale: number,
+  tuning: SpriteTuning
 ): Sprite {
-  const side    = mosaic.size * scale
-  const pad     = Math.ceil(side * tuning.margin)
-  const canvas  = document.createElement('canvas')
-  canvas.width  = Math.ceil((side + pad * 2) * ratio)
+  const side = mosaic.size * scale
+  const pad = Math.ceil(side * tuning.margin)
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.ceil((side + pad * 2) * ratio)
   canvas.height = canvas.width
   const context = canvas.getContext('2d')!
   const [one, other] = cell.light ? [ink.submitted, ink.stored] : [ink.stored, ink.submitted]
-  const gap     = side * tuning.gap
+  const gap = side * tuning.gap
 
   context.setTransform(ratio, 0, 0, ratio, pad * ratio, pad * ratio)
   context.beginPath()
@@ -114,8 +101,7 @@ function spriteOf(
   const [wx, wy] = cell.within!
   fill(context, other, ink, side)
   place(context, glyphs[cell.black], ink, side * tuning.cut, ox * scale, oy * scale)
-  context.setTransform(ratio * scale, 0, 0, ratio * scale, (pad - cell.left * scale) * ratio,
-    (pad - cell.top * scale) * ratio)
+  context.setTransform(ratio * scale, 0, 0, ratio * scale, (pad - cell.left * scale) * ratio, (pad - cell.top * scale) * ratio)
   context.clip(outline, 'nonzero')
   context.setTransform(ratio, 0, 0, ratio, pad * ratio, pad * ratio)
   fill(context, one, ink, side)
@@ -130,7 +116,7 @@ function spriteOf(
 export async function glyphsOf(): Promise<Record<pieces.Piece, HTMLImageElement>> {
   const loaded = Object.entries(pieces.DRAWINGS).map(async ([name, drawing]) => {
     const image = new Image()
-    image.src   = `data:image/svg+xml,${encodeURIComponent(pieces.svgOf(drawing))}`
+    image.src = `data:image/svg+xml,${encodeURIComponent(pieces.svgOf(drawing))}`
     await image.decode()
     return [name, image] as const
   })
@@ -150,13 +136,13 @@ export async function glyphsOf(): Promise<Record<pieces.Piece, HTMLImageElement>
  *   tuning : How a cell is drawn.
  */
 export function spritesOf(
-  glyphs : Readonly<Record<pieces.Piece, HTMLImageElement>>,
-  ink    : Ink,
-  mosaic : Mosaic,
-  ratio  : number,
-  scale  : number,
-  tuning : SpriteTuning = SPRITE_TUNING
+  glyphs: Readonly<Record<pieces.Piece, HTMLImageElement>>,
+  ink: Ink,
+  mosaic: Mosaic,
+  ratio: number,
+  scale: number,
+  tuning: SpriteTuning = SPRITE_TUNING
 ): Sprite[] {
   const outline = new Path2D(mosaic.path)
-  return mosaic.cells.map(cell => spriteOf(cell, glyphs, ink, mosaic, outline, ratio, scale, tuning))
+  return mosaic.cells.map((cell) => spriteOf(cell, glyphs, ink, mosaic, outline, ratio, scale, tuning))
 }

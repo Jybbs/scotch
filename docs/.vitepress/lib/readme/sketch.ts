@@ -5,11 +5,11 @@ import { rect } from './parts.ts'
  * baseline starts from, in the `font` and the fill set when it was written.
  */
 export interface Line {
-  fill : string
-  font : string
-  text : string
-  x    : number
-  y    : number
+  fill: string
+  font: string
+  text: string
+  x: number
+  y: number
 }
 
 /**
@@ -19,11 +19,11 @@ export interface Line {
  * be set into an SVG frame.
  */
 export class Sketch {
-  fillStyle      = ''
-  font           = ''
+  fillStyle = ''
+  font = ''
   readonly lines = [] as Line[]
-  textBaseline   = 'alphabetic'
-  #rects         = [] as string[]
+  textBaseline = 'alphabetic'
+  #rects = [] as string[]
 
   /**
    * The rectangles filled so far, as one run of SVG `rect` elements.
