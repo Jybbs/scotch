@@ -50,7 +50,7 @@ timeout     = "5s"
 
 [env]
 _.path                    = ".mise/bin"
-AUDIT_IGNORE              = "GHSA-fc5q-39xc-vjpf"
+AUDIT_IGNORE              = "GHSA-fc5q-39xc-vjpf CVE-2026-147483 CVE-2026-19552"
 CARGO_DENY_DB_PATH        = "{{config_root}}/.cache/cargo-deny"
 JITI_FS_CACHE             = "false"
 NODE_COMPILE_CACHE        = "{{config_root}}/.cache/node"

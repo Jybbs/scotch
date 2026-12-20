@@ -15,7 +15,8 @@ const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
 function browserSession() {
   const { AGENT_BROWSER_EXECUTABLE_PATH, HOME, PATH, SystemRoot, TEMP, TMPDIR, USERPROFILE } = process.env
   const env = { AGENT_BROWSER_EXECUTABLE_PATH, HOME, PATH, SystemRoot, TEMP, TMPDIR, USERPROFILE }
-  const args = ['--config', config, '--session', randomUUID(), '--args', '--mute-audio']
+  const flags = process.platform === 'linux' && process.env.CI ? '--mute-audio,--no-sandbox' : '--mute-audio'
+  const args = ['--config', config, '--session', randomUUID(), '--args', flags]
   const run = (...command: string[]) => execute(name, [...args, ...command], { env })
   const opening = new Set<ChildProcess>()
 
