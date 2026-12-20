@@ -112,7 +112,7 @@ def test_the_script_locks_check_stops_on_the_first_failing_script(
             ],
             id = "cargo-lock"
         ),
-        param("mise-lock", "mise", ["lock", "--check"], id="mise-lock"),
+        param("mise-lock", "mise", ["lock", "--check", "--json"], id="mise-lock"),
         param(
             "script-locks",
             "uv",

@@ -27,7 +27,7 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
     older entry naming another mise version, runner image, toolchain, crate
     lockfile, commit, or dispatch run included, while a tool subset, a Cargo
     cache, or a ref of its own keeps its one entry, and an entry another
-    action saved stays. Bun, uv, and Playwright keep one per platform.
+    action saved stays. Bun, Chrome, and uv keep one per platform.
     """
     listing(
         (
@@ -129,8 +129,8 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
         (28, "bun-Linux-ARM64-aaaa", "refs/heads/main", "2026-09-30T12:00:00Z"),
         (29, "uv-Linux-X64-aaaa", "refs/heads/main", "2026-09-30T12:00:00Z"),
         (30, "uv-Linux-X64-bbbb", "refs/heads/main", "2026-10-02T12:00:00Z"),
-        (31, "playwright-Linux-X64-1", "refs/heads/main", "2026-09-30T12:00:00Z"),
-        (32, "playwright-Linux-X64-2", "refs/heads/main", "2026-10-02T12:00:00Z")
+        (31, "chrome-Linux-X64-1", "refs/heads/main", "2026-09-30T12:00:00Z"),
+        (32, "chrome-Linux-X64-2", "refs/heads/main", "2026-10-02T12:00:00Z")
     )
     fp.register(["gh", "cache", "delete", fp.any()], occurrences=14)
 

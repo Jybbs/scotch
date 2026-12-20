@@ -68,6 +68,8 @@ jobs:
           cache: ${{ matrix.cache }}
           tools: ${{ matrix.tools }}
       - name: Run the task
+        env:
+          AGENT_BROWSER_EXECUTABLE_PATH: ${{ runner.temp }}/chrome-headless-shell-linux64/chrome-headless-shell
         run: mise run --report-file "$RUNNER_TEMP/report.json" ${{ matrix.task }}
       - name: Attach the task report
         if: ${{ !cancelled() }}
@@ -96,7 +98,7 @@ jobs:
           - name: ☂️ Coverage
             cache: 'true'
             task: site:coverage
-            tools: bun github:WebAssembly/binaryen github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
+            tools: agent-browser bun github:WebAssembly/binaryen github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
           - name: 📋 Audit
             cache: 'true'
             task: repo:audit

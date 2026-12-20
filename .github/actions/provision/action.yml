@@ -2,7 +2,7 @@ description: Checks out the repository and installs the tools a job runs through
 inputs:
   browser:
     default: 'false'
-    description: Install the site's packages and Chromium headless shell with its system dependencies
+    description: Install the site's packages and the pinned Chrome headless shell
   cache:
     default: 'false'
     description: Whether to restore the compiler cache, which every job that sets this input shares
@@ -99,17 +99,13 @@ runs:
         key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('docs/bun.lock') }}
         path: ${{ steps.bun-dir.outputs.path }}
         restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
-    - name: Install the site's packages and read the Playwright binary revisions
+    - name: Install the site's packages and select Chrome for Testing
       id: browser
       if: ${{ inputs.browser == 'true' }}
       shell: bash
       run: |
         mise run site:install
-        node - >> "$GITHUB_OUTPUT" <<'NODE'
-        const { browsers } = require('./docs/node_modules/playwright-core/browsers.json')
-        const revisions = ['chromium-headless-shell', 'ffmpeg'].map(name => browsers.find(b => b.name === name).revision)
-        console.log('revision=' + revisions.join('.'))
-        NODE
+        echo "revision=159.0.8154.6" >> "$GITHUB_OUTPUT"
     - name: Save Bun downloads
       if: ${{ github.ref == 'refs/heads/main' && inputs.downloads == 'warm' && steps.bun.outputs.cache-primary-key && steps.bun.outputs.cache-hit != 'true' }}
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
@@ -121,20 +117,26 @@ runs:
       if: ${{ inputs.browser == 'true' }}
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
-        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.browser.outputs.revision }}
-        path: ~/.cache/ms-playwright
-    - name: Install Chromium system dependencies
-      if: ${{ inputs.browser == 'true' }}
-      run: bun --no-orphans run ./docs/node_modules/.bin/playwright install-deps chromium
-      shell: bash
-    - name: Download Chromium
+        key: chrome-${{ runner.os }}-${{ runner.arch }}-${{ steps.browser.outputs.revision }}
+        path: .cache/chrome.zip
+    - name: Download Chrome
+      env:
+        REVISION: ${{ steps.browser.outputs.revision }}
       if: ${{ inputs.browser == 'true' && steps.chromium.outputs.cache-hit != 'true' }}
-      run: bun --no-orphans run ./docs/node_modules/.bin/playwright install chromium-headless-shell
       shell: bash
+      run: |
+        mkdir -p .cache
+        curl -fsSL "https://storage.googleapis.com/chrome-for-testing-public/$REVISION/linux64/chrome-headless-shell-linux64.zip" -o .cache/chrome.zip
+    - name: Verify and unpack Chrome
+      if: ${{ inputs.browser == 'true' }}
+      shell: bash
+      run: |
+        echo "77a6442fd3c8acd3bef9e1067fc26f5ef464277d22f0e8cb58dc3e4077a3e458  .cache/chrome.zip" | sha256sum --check
+        unzip -q .cache/chrome.zip -d "$RUNNER_TEMP"
     - name: Save the browser
       if: ${{ github.ref == 'refs/heads/main' && inputs.downloads == 'warm' && inputs.browser == 'true' && steps.chromium.outputs.cache-hit != 'true' }}
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         key: ${{ steps.chromium.outputs.cache-primary-key }}
-        path: ~/.cache/ms-playwright
+        path: .cache/chrome.zip
   using: composite

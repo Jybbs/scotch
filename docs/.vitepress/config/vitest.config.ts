@@ -1,11 +1,11 @@
 import path from 'node:path'
 
-import { playwright } from '@vitest/browser-playwright'
 import { configDefaults, defineConfig } from 'vitest/config'
 
 import { identityPlugin } from '../lib/identity/sheet.ts'
 import { projectFacts } from '../lib/site/manifest.ts'
 import { cacheDir, repoRoot } from '../lib/site/paths.ts'
+import { canvasBrowser } from './browser.ts'
 
 const { gate } = projectFacts(import.meta.url)
 const root = repoRoot(import.meta.url)
@@ -52,8 +52,8 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
-            instances: [{ browser: 'chromium' }],
-            provider: playwright({ launchOptions: { args: ['--mute-audio'] } }),
+            instances: [{ browser: 'chrome' }],
+            provider: canvasBrowser,
             screenshotFailures: false
           },
           include: canvas,

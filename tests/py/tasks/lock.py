@@ -131,7 +131,7 @@ def test_a_lockfile_matching_its_manifest_passes(scratch: Scratch):
     assert scratch.run().returncode == 0
     assert scratch.calls == [
         "uv lock --check", CARGO,
-        "mise lock --check", "mise install --dry-run --force --locked",
+        "mise lock --check --json", "mise install --dry-run --force --locked",
         "bun install --cwd docs --dry-run --frozen-lockfile --no-summary"
     ]
     assert scratch.residue == scratch.pristine
@@ -179,7 +179,7 @@ def test_a_lockfile_matching_its_manifest_passes(scratch: Scratch):
             "exit 0",
             "echo 'python 3.15.3 has no locked entry' >&2; exit 1",
             "exit 0",
-            ["uv lock --check", CARGO, "mise lock --check"],
+            ["uv lock --check", CARGO, "mise lock --check --json"],
             "python 3.15.3 has no locked entry",
             id = "lockfile-drifting"
         ),
@@ -191,7 +191,7 @@ def test_a_lockfile_matching_its_manifest_passes(scratch: Scratch):
             "exit 0",
             [
                 "uv lock --check", CARGO,
-                "mise lock --check", "mise install --dry-run --force --locked"
+                "mise lock --check --json", "mise install --dry-run --force --locked"
             ],
             "",
             id = "tool-missing-from-the-locked-install"
@@ -204,7 +204,7 @@ def test_a_lockfile_matching_its_manifest_passes(scratch: Scratch):
             "exit 0",
             [
                 "uv lock --check", CARGO,
-                "mise lock --check", "mise install --dry-run --force --locked",
+                "mise lock --check --json", "mise install --dry-run --force --locked",
                 "bun install --cwd docs --dry-run --frozen-lockfile --no-summary"
             ],
             "",

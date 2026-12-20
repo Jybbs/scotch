@@ -2,6 +2,77 @@
 
 lockfile_version = 3
 
+[[tools.agent-browser]]
+version = "0.45.1"
+backend = "aqua:vercel-labs/agent-browser"
+specifiers = ["0.45.1"]
+
+[tools.agent-browser."platforms.linux-arm64"]
+checksum = "sha256:dfb777dc8730ed24ddbb9f832265307d3027c302660a04bd6c83f60fc7dc78c3"
+checksum_source = "mise-versions"
+url = "https://github.com/vercel-labs/agent-browser/releases/download/v0.45.1/agent-browser-linux-arm64"
+url_api = "https://api.github.com/repos/vercel-labs/agent-browser/releases/assets/882858421"
+
+[tools.agent-browser."platforms.linux-arm64-musl"]
+checksum = "sha256:dfb777dc8730ed24ddbb9f832265307d3027c302660a04bd6c83f60fc7dc78c3"
+checksum_source = "mise-versions"
+url = "https://github.com/vercel-labs/agent-browser/releases/download/v0.45.1/agent-browser-linux-arm64"
+url_api = "https://api.github.com/repos/vercel-labs/agent-browser/releases/assets/882858421"
+
+[tools.agent-browser."platforms.linux-x64"]
+checksum = "sha256:34c35e3092926ac095dc36a1772980463a1d10012d2a93699bc253869b013a55"
+checksum_source = "mise-versions"
+url = "https://github.com/vercel-labs/agent-browser/releases/download/v0.45.1/agent-browser-linux-musl-x64"
+url_api = "https://api.github.com/repos/vercel-labs/agent-browser/releases/assets/882858426"
+
+[tools.agent-browser."platforms.linux-x64-baseline"]
+checksum = "sha256:34c35e3092926ac095dc36a1772980463a1d10012d2a93699bc253869b013a55"
+checksum_source = "mise-versions"
+url = "https://github.com/vercel-labs/agent-browser/releases/download/v0.45.1/agent-browser-linux-musl-x64"
+url_api = "https://api.github.com/repos/vercel-labs/agent-browser/releases/assets/882858426"
+
+[tools.agent-browser."platforms.linux-x64-musl"]
+checksum = "sha256:34c35e3092926ac095dc36a1772980463a1d10012d2a93699bc253869b013a55"
+checksum_source = "mise-versions"
+url = "https://github.com/vercel-labs/agent-browser/releases/download/v0.45.1/agent-browser-linux-musl-x64"
+url_api = "https://api.github.com/repos/vercel-labs/agent-browser/releases/assets/882858426"
+
+[tools.agent-browser."platforms.linux-x64-musl-baseline"]
+checksum = "sha256:34c35e3092926ac095dc36a1772980463a1d10012d2a93699bc253869b013a55"
+checksum_source = "mise-versions"
+url = "https://github.com/vercel-labs/agent-browser/releases/download/v0.45.1/agent-browser-linux-musl-x64"
+url_api = "https://api.github.com/repos/vercel-labs/agent-browser/releases/assets/882858426"
+
+[tools.agent-browser."platforms.macos-arm64"]
+checksum = "sha256:2d066f18d715ef7e89eb5bd4026cd2a266e9532c9e1dcd07fe018bdf87183fc7"
+checksum_source = "mise-versions"
+url = "https://github.com/vercel-labs/agent-browser/releases/download/v0.45.1/agent-browser-darwin-arm64"
+url_api = "https://api.github.com/repos/vercel-labs/agent-browser/releases/assets/882858427"
+
+[tools.agent-browser."platforms.macos-x64"]
+checksum = "sha256:8bedfd15ffc822f171ea835272d2afb0524489ecbf1204ea4d52d8c8dcf17e7b"
+checksum_source = "mise-versions"
+url = "https://github.com/vercel-labs/agent-browser/releases/download/v0.45.1/agent-browser-darwin-x64"
+url_api = "https://api.github.com/repos/vercel-labs/agent-browser/releases/assets/882858430"
+
+[tools.agent-browser."platforms.macos-x64-baseline"]
+checksum = "sha256:8bedfd15ffc822f171ea835272d2afb0524489ecbf1204ea4d52d8c8dcf17e7b"
+checksum_source = "mise-versions"
+url = "https://github.com/vercel-labs/agent-browser/releases/download/v0.45.1/agent-browser-darwin-x64"
+url_api = "https://api.github.com/repos/vercel-labs/agent-browser/releases/assets/882858430"
+
+[tools.agent-browser."platforms.windows-x64"]
+checksum = "sha256:a90d64f8b010b0fcba570b4835ccbf8e5b6ca3b0ac9bc325ecb03fa96b19fa29"
+checksum_source = "mise-versions"
+url = "https://github.com/vercel-labs/agent-browser/releases/download/v0.45.1/agent-browser-win32-x64.exe"
+url_api = "https://api.github.com/repos/vercel-labs/agent-browser/releases/assets/882858552"
+
+[tools.agent-browser."platforms.windows-x64-baseline"]
+checksum = "sha256:a90d64f8b010b0fcba570b4835ccbf8e5b6ca3b0ac9bc325ecb03fa96b19fa29"
+checksum_source = "mise-versions"
+url = "https://github.com/vercel-labs/agent-browser/releases/download/v0.45.1/agent-browser-win32-x64.exe"
+url_api = "https://api.github.com/repos/vercel-labs/agent-browser/releases/assets/882858552"
+
 [[tools."aqua:taiki-e/cargo-llvm-cov"]]
 version = "0.9.1"
 backend = "aqua:taiki-e/cargo-llvm-cov"

@@ -1,4 +1,4 @@
-min_version = "2026.12.10"
+min_version = "2026.12.12"
 
 [doctor.checks.bun-lock]
 description = "`docs/bun.lock` matches `docs/package.json`"
@@ -15,7 +15,7 @@ timeout     = "30s"
 [doctor.checks.mise-lock]
 description = "`.mise/mise.lock` matches `.mise/config.toml`"
 hint        = "mise relock"
-run         = "mise lock --check"
+run         = "mise lock --check --json"
 timeout     = "30s"
 
 [doctor.checks.script-locks]
@@ -71,6 +71,7 @@ source_freshness_hash_contents = true
 locked = true
 
 [tools]
+agent-browser                      = "0.45.1"
 "aqua:taiki-e/cargo-llvm-cov"      = "0.9.1"
 bun                                = "1.4.4"
 cargo-deny                         = { os = ["linux", "macos/arm64", "windows"], version = "0.21.0" }

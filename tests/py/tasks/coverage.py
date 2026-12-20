@@ -63,7 +63,8 @@ def rust_checkout(
     (tools := tmp_path / "bin").mkdir()
     launcher.link(tools, "llvm-profdata", "exit 0")
     launcher.link(
-        tools, "llvm-cov",
+        tools,
+        "llvm-cov",
         """
         case "$*" in
           *"-object src/scotch/games/readers.x.so"*) echo "SF:rust/src/python.rs";;
@@ -232,13 +233,15 @@ def test_coverage_failure_restores_the_install(
 ):
     """
     Asserts that a failing Python suite or a report with no hits in the
-    extension still replaces the instrumented extension with the ordinary one.
+    extension still replaces the instrumented extension with the ordinary
+    one.
     """
     if failure == "pytest":
         launcher.link(rust_checkout / ".venv" / "bin", "pytest", "exit 1")
     else:
         launcher.link(
-            tmp_path / "bin", "llvm-cov",
+            tmp_path / "bin",
+            "llvm-cov",
             'echo "SF:rust/src/python.rs"; echo "LH:0"; '
             'echo "SF:rust/src/lib.rs"; echo "LH:2"'
         )

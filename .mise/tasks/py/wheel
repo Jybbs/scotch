@@ -2,7 +2,7 @@
 #MISE description = "Install the wheel with only runtime dependencies and check the extension, public commands, and absence of repository tooling"
 #MISE sources     = ["pyproject.toml", "rust/**", "src/**", "uv.lock", "!@gitignore"]
 
-uv run --isolated --locked --no-dev --no-editable --reinstall-package scotch \
+uv run --exact --locked --isolated --no-dev --no-editable --reinstall-package scotch \
   python -I - <<'PY'
 from importlib import import_module
 from importlib.machinery import ExtensionFileLoader

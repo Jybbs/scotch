@@ -16,7 +16,7 @@ from subprocess  import run
 from typing      import Self
 
 DATA     = ("batches-", "deployed-", "downloads-", "site-", "store-", "total-")
-PLATFORM = ("bun-", "playwright-", "uv-")
+PLATFORM = ("bun-", "chrome-", "uv-")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -47,7 +47,7 @@ class Entry:
     cache generation, the toolchain's hash, and the commit, which a dispatch
     save follows with its run, and for a download or batch cache opens on
     `batches-`, `deployed-`, `downloads-`, `site-`, `store-`, or `total-`.
-    The `bun-`, `playwright-`, and `uv-` keys name the runner's system
+    The `bun-`, `chrome-`, and `uv-` keys name the runner's system
     and architecture before the lockfile hash or browser revision.
     """
 
@@ -74,7 +74,7 @@ class Entry:
         - For an `mbx` cache, the runner's platform and architecture ahead
           of `-mbx-` in the key `jdx/mr-boxington-action` writes, whichever
           generation, toolchain, commit, or dispatch run an older key names
-        - For Bun, Playwright, and uv, the tool and the runner platform
+        - For Bun, Chrome, and uv, the tool and the runner platform
           preceding the lockfile hash or browser revision
         - For a deploy, download, batch, site, store, or total cache,
           its first field, since each save holds all the work an earlier
