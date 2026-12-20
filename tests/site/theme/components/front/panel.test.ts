@@ -1,25 +1,21 @@
 // @vitest-environment happy-dom
-import { mount }                    from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { h, shallowRef }            from 'vue'
+import { h, shallowRef } from 'vue'
 
 import type { Drive } from '../../../../../docs/.vitepress/lib/front/drive.ts'
-import { Panel }      from '../../../../../docs/.vitepress/theme/components/front/panel.ts'
+import { Panel } from '../../../../../docs/.vitepress/theme/components/front/panel.ts'
 
 /**
  * Mounts a panel at its second step, holding a drawing, beside the drive it
  * reads.
  */
-function paneled(): { drive: Drive, panel: ReturnType<typeof mount> } {
-  const drive   = {
-    at   : shallowRef(1),
-    go   : vi.fn<(step: number) => void>(),
-    hold : vi.fn<(held: boolean) => void>()
-  }
+function paneled(): { drive: Drive; panel: ReturnType<typeof mount> } {
+  const drive = { at: shallowRef(1), go: vi.fn<(step: number) => void>(), hold: vi.fn<(held: boolean) => void>() }
   const readout = { big: '42', readings: [['Label', 'Value']], say: 'Shared by both', unit: 'games' }
-  const panel   = mount(Panel, {
-    props : { drive, label: 'Steps', names: ['One', 'Two'], readout },
-    slots : { default: () => h('svg', { class: 'drawn' }) }
+  const panel = mount(Panel, {
+    props: { drive, label: 'Steps', names: ['One', 'Two'], readout },
+    slots: { default: () => h('svg', { class: 'drawn' }) }
   })
   return { drive, panel }
 }
@@ -36,7 +32,10 @@ describe('Panel', () => {
   })
 
   it.each([
-    ['focusin', true], ['focusout', false], ['pointerenter', true], ['pointerleave', false]
+    ['focusin', true],
+    ['focusout', false],
+    ['pointerenter', true],
+    ['pointerleave', false]
   ] as const)('holds the drive on %s: %s', async (event, held) => {
     const { drive, panel } = paneled()
     await panel.trigger(event)

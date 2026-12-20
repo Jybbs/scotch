@@ -17,7 +17,7 @@ describe('stepped', () => {
     expect(stepped(10, key, 1, 5)).toBe(to)
   })
 
-  it.each(['ArrowDown', 'ArrowUp'])('leaves %s to something else where the slider is not vertical', key => {
+  it.each(['ArrowDown', 'ArrowUp'])('leaves %s to something else where the slider is not vertical', (key) => {
     expect(stepped(10, key, 1, 5, false)).toBeUndefined()
   })
 })

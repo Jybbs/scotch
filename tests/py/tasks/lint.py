@@ -48,6 +48,7 @@ def test_the_lint_audits_online_only_under_a_token(
     `.cache/zizmor` where either is, printing plain diagnostics outside
     GitHub Actions and annotations under it.
     """
+    stand_in("hk")
     zizmor = stand_in("zizmor")
 
     for name in ("GH_TOKEN", "GITHUB_ACTIONS", "GITHUB_TOKEN"):

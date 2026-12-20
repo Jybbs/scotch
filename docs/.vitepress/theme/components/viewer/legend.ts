@@ -1,8 +1,8 @@
 import { type VNode, h } from 'vue'
 
 import { GAME_MARKS } from '../../../lib/viewer/loaded.ts'
-import { Corner }     from '../data/corner.ts'
-import { DATA }       from '../data/parts.ts'
+import { Corner } from '../data/corner.ts'
+import { DATA } from '../data/parts.ts'
 
 /**
  * Draws the Viewer's legend in the corner over its track, naming the submitted

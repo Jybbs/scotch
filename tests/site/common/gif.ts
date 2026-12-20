@@ -5,13 +5,13 @@
  * method, and the size of the rectangle it stores.
  */
 interface Decoded {
-  delays    : number[]
-  disposals : number[]
-  frames    : Uint8Array[]
-  height    : number
-  loops     : number | undefined
-  sizes     : [number, number][]
-  width     : number
+  delays: number[]
+  disposals: number[]
+  frames: Uint8Array[]
+  height: number
+  loops: number | undefined
+  sizes: [number, number][]
+  width: number
 }
 
 /**
@@ -31,15 +31,15 @@ function blocksAt(bytes: Buffer, at: number): [Buffer, number] {
  */
 function unlzw(data: Uint8Array, start: number): number[] {
   const clear = 1 << start
-  const out   = [] as number[]
-  let table    = [] as number[][]
+  const out = [] as number[]
+  let table = [] as number[][]
   let previous = undefined as number[] | undefined
-  let size     = start + 1
+  let size = start + 1
   let [held, bits, at] = [0, 0, 0]
   const reset = (): void => {
-    table    = Array.from({ length: clear + 2 }, (_, code) => [code])
+    table = Array.from({ length: clear + 2 }, (_, code) => [code])
     previous = undefined
-    size     = start + 1
+    size = start + 1
   }
   reset()
   for (;;) {
@@ -62,17 +62,17 @@ function unlzw(data: Uint8Array, start: number): number[] {
  * before it and leaving each pixel its transparent index covers as it was.
  */
 export function decoded(gif: Uint8Array): Decoded {
-  const bytes   = Buffer.from(gif)
-  const width   = bytes.readUInt16LE(6)
-  const height  = bytes.readUInt16LE(8)
+  const bytes = Buffer.from(gif)
+  const width = bytes.readUInt16LE(6)
+  const height = bytes.readUInt16LE(8)
   const palette = bytes.subarray(13, 13 + 3 * 2 ** ((bytes[10]! & 7) + 1))
-  const screen  = new Uint8Array(3 * width * height)
+  const screen = new Uint8Array(3 * width * height)
   const result: Decoded = { delays: [], disposals: [], frames: [], height, loops: undefined, sizes: [], width }
   let [at, delay, disposal, clear] = [13 + palette.length, 0, 0, -1]
   while (bytes[at] !== 0x3b) {
     if (bytes[at] === 0x21) {
       if (bytes[at + 1] === 0xf9) {
-        delay    = 10 * bytes.readUInt16LE(at + 4)
+        delay = 10 * bytes.readUInt16LE(at + 4)
         disposal = (bytes[at + 3]! >> 2) & 7
         clear = bytes[at + 3]! & 1 ? bytes[at + 6]! : -1
       }
@@ -80,8 +80,8 @@ export function decoded(gif: Uint8Array): Decoded {
       at = blocksAt(bytes, at + 2)[1]
       continue
     }
-    const [left, top]  = [bytes.readUInt16LE(at + 1), bytes.readUInt16LE(at + 3)]
-    const [w, h]       = [bytes.readUInt16LE(at + 5), bytes.readUInt16LE(at + 7)]
+    const [left, top] = [bytes.readUInt16LE(at + 1), bytes.readUInt16LE(at + 3)]
+    const [w, h] = [bytes.readUInt16LE(at + 5), bytes.readUInt16LE(at + 7)]
     const [data, next] = blocksAt(bytes, at + 11)
     for (const [place, index] of unlzw(data, bytes[at + 10]!).entries()) {
       const pixel = 3 * ((top + Math.floor(place / w)) * width + left + (place % w))

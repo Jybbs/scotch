@@ -1,17 +1,17 @@
 // @vitest-environment happy-dom
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, vi }             from 'vitest'
+import { describe, expect, vi } from 'vitest'
 
-import { hexOf }        from '../../../../../docs/.vitepress/lib/identity/tokens.ts'
-import * as lib         from '../../../../../docs/.vitepress/lib/reference/palette.ts'
-import { Palette }      from '../../../../../docs/.vitepress/theme/components/reference/palette.ts'
+import { hexOf } from '../../../../../docs/.vitepress/lib/identity/tokens.ts'
+import * as lib from '../../../../../docs/.vitepress/lib/reference/palette.ts'
+import { Palette } from '../../../../../docs/.vitepress/theme/components/reference/palette.ts'
 import { test as base } from '../../../common/clock.ts'
 import { reduceMotion } from '../../../common/motion.ts'
-import { resized }      from '../../../common/size.ts'
-import { onScreen }     from '../../../common/unfold.ts'
+import { resized } from '../../../common/size.ts'
+import { onScreen } from '../../../common/unfold.ts'
 
-vi.mock('@vueuse/core', async original => ({
-  ...await original<typeof import('@vueuse/core')>(),
+vi.mock('@vueuse/core', async (original) => ({
+  ...(await original<typeof import('@vueuse/core')>()),
   useElementSize: (await import('../../../common/size.ts')).useElementSize
 }))
 
@@ -49,11 +49,14 @@ describe('Palette', () => {
 
   test('reserves the widest ratio beside each level, so a count moves nothing', ({ clock }) => {
     onScreen()
-    const drawn  = mount(Palette)
+    const drawn = mount(Palette)
     clock.runAllTimers()
-    const widest = Math.max(...lib.TOKENS.flatMap(token => lib.SCHEMES.flatMap(scheme =>
-      lib.GROUNDS.map(ground => lib.heldOf(token, ground, scheme).toFixed(2).length))))
-    const styles = drawn.findAll('b').map(figure => figure.attributes('style'))
+    const widest = Math.max(
+      ...lib.TOKENS.flatMap((token) =>
+        lib.SCHEMES.flatMap((scheme) => lib.GROUNDS.map((ground) => lib.heldOf(token, ground, scheme).toFixed(2).length))
+      )
+    )
+    const styles = drawn.findAll('b').map((figure) => figure.attributes('style'))
     expect(new Set(styles)).toEqual(new Set([`min-width: ${widest}ch;`]))
   })
 
@@ -74,12 +77,14 @@ describe('Palette, as it unfolds', () => {
     onScreen()
     const drawn = mount(Palette)
     await flushPromises()
-    expect([...drawn.element.children].slice(0, 2).map(part => new DOMWrapper(part).attributes('data-off')))
-      .toEqual([undefined, undefined])
+    expect([...drawn.element.children].slice(0, 2).map((part) => new DOMWrapper(part).attributes('data-off'))).toEqual([
+      undefined,
+      undefined
+    ])
   })
 
   test('unfolds through its colors and settles on the first', async ({ clock }) => {
-    const show  = onScreen()
+    const show = onScreen()
     const drawn = mount(Palette)
     await show()
     await flushPromises()

@@ -1,5 +1,5 @@
 import { DURATIONS, smooth, smoother, unsmoother } from '../motion/timing.ts'
-import type { Fade, Leg, Plan, Sprite, Tie }       from './sprites.ts'
+import type { Fade, Leg, Plan, Sprite, Tie } from './sprites.ts'
 
 /**
  * The pace of the motion between positions: the length of one ply, of a
@@ -12,45 +12,42 @@ import type { Fade, Leg, Plan, Sprite, Tie }       from './sprites.ts'
  * `haste`, and the fastest a piece travels, in the board's units a millisecond.
  */
 export interface Pace {
-  chain     : number
-  crossfade : number
-  fade      : number
-  haste     : number
-  least     : number
-  lift      : number
-  ply       : number
-  span      : number
-  speed     : number
-  stagger   : number
-  warp      : number
+  chain: number
+  crossfade: number
+  fade: number
+  haste: number
+  least: number
+  lift: number
+  ply: number
+  span: number
+  speed: number
+  stagger: number
+  warp: number
 }
 
 /**
  * The pace every board moves at unless it is handed another.
  */
 export const PACE: Readonly<Pace> = {
-  chain     : DURATIONS.lag,
-  crossfade : DURATIONS.fade,
-  fade      : 0.45,
-  haste     : 0.6,
-  least     : 150,
-  lift      : 0.08,
-  ply       : DURATIONS.glide,
-  span      : 800,
-  speed     : 1.2,
-  stagger   : 0.3,
-  warp      : 600
+  chain: DURATIONS.lag,
+  crossfade: DURATIONS.fade,
+  fade: 0.45,
+  haste: 0.6,
+  least: 150,
+  lift: 0.08,
+  ply: DURATIONS.glide,
+  span: 800,
+  speed: 1.2,
+  stagger: 0.3,
+  warp: 600
 }
 
 /**
  * Reads how much of a leg or a fade has run by `now`, as the share of it run
  * and the time it took, the whole of it once it has landed.
  */
-function ranBy(item: { t0: number, t1: number }, now: number): { share: number, took: number } {
-  return {
-    share : item.t1 > now ? (now - item.t0) / (item.t1 - item.t0) : 1,
-    took  : Math.min(now, item.t1) - item.t0
-  }
+function ranBy(item: { t0: number; t1: number }, now: number): { share: number; took: number } {
+  return { share: item.t1 > now ? (now - item.t0) / (item.t1 - item.t0) : 1, took: Math.min(now, item.t1) - item.t0 }
 }
 
 /**
@@ -59,26 +56,21 @@ function ranBy(item: { t0: number, t1: number }, now: number): { share: number, 
  * stands now and the order of its moves, and moves each plan's start and end
  * with its pieces.
  */
-export function hasten(
-  active : readonly Sprite[],
-  now    : number,
-  pace   : Readonly<Pace>,
-  plans  : readonly Plan[]
-): void {
+export function hasten(active: readonly Sprite[], now: number, pace: Readonly<Pace>, plans: readonly Plan[]): void {
   for (const sprite of active) {
     const left = Math.max(0, ...sprite.legs.map(({ t1 }) => t1), ...sprite.fades.map(({ t1 }) => t1)) - now
     if (left <= pace.warp) continue
     const scale = Math.max(pace.haste, pace.warp / left)
-    const tail  = sprite.fades.at(-1)
+    const tail = sprite.fades.at(-1)
     for (const item of [...sprite.legs, ...sprite.fades]) squeeze(item, now, scale)
     if (tail && tail.t0 > now) tail.t0 = Math.max(now, Math.min(tail.t0, tail.t1 - pace.chain))
-    sprite.end     = lastEnd(sprite.legs)
+    sprite.end = lastEnd(sprite.legs)
     sprite.fadeEnd = lastEnd(sprite.fades)
   }
   for (const plan of plans) {
     const items = [...plan.legs, ...plan.fades].map(([, item]) => item)
     if (items.length === 0) continue
-    plan.t0  = Math.min(...items.map(({ t0 }) => t0))
+    plan.t0 = Math.min(...items.map(({ t0 }) => t0))
     plan.end = Math.max(...items.map(({ t1 }) => t1))
   }
 }
@@ -104,7 +96,7 @@ export function lastEnd(items: readonly { t1: number }[]): number {
  * starting its moves a slot apart across at most `pace.span`, each overlapping
  * the next, so the whole jump lands within about a second.
  */
-export function paceOf(count: number, pace: Readonly<Pace> = PACE): { length: number, slot: number } {
+export function paceOf(count: number, pace: Readonly<Pace> = PACE): { length: number; slot: number } {
   if (count <= 1) return { length: pace.ply, slot: 0 }
   const slot = Math.min(pace.ply * 0.55, pace.span / count)
   return { length: Math.min(Math.max(slot * 1.8, pace.least), pace.ply), slot }
@@ -126,12 +118,10 @@ export function retime(leg: Leg): void {
  * Scales what is left of a leg or a fade after `now` by `scale`, keeping the
  * share it has run at `now`.
  */
-export function squeeze(item: { t0: number, t1: number }, now: number, scale: number): void {
+export function squeeze(item: { t0: number; t1: number }, now: number, scale: number): void {
   if (item.t1 <= now) return
   const t1 = now + (item.t1 - now) * scale
-  item.t0  = item.t0 >= now
-           ? now + (item.t0 - now) * scale
-           : t1 - (t1 - now) / (1 - (now - item.t0) / (item.t1 - item.t0))
+  item.t0 = item.t0 >= now ? now + (item.t0 - now) * scale : t1 - (t1 - now) / (1 - (now - item.t0) / (item.t1 - item.t0))
   item.t1 = t1
 }
 
@@ -153,7 +143,7 @@ export function undo(plan: Plan): void {
   if (plan.merge) {
     const [sprite, leg] = plan.merge
     Object.assign(leg, leg.merged.pop())
-    leg.ties   = leg.ties.filter(({ fade }) => fade.plan !== plan)
+    leg.ties = leg.ties.filter(({ fade }) => fade.plan !== plan)
     sprite.end = lastEnd(sprite.legs)
     retime(leg)
   }
@@ -187,8 +177,8 @@ export function unwind(chain: number, now: number, plan: Plan): void {
     without(sprite.legs, leg)
     if (leg.t0 < now) {
       const { share, took } = ranBy(leg, now)
-      const trail           = leg.trail.back(smoother(share))
-      const t1              = now + Math.max(chain, took)
+      const trail = leg.trail.back(smoother(share))
+      const t1 = now + Math.max(chain, took)
       sprite.legs.push({ batch: 0, from: 0, merged: [], plan: undefined, t0: now, t1, ties: [], trail })
     }
     sprite.end = lastEnd(sprite.legs)
@@ -197,7 +187,7 @@ export function unwind(chain: number, now: number, plan: Plan): void {
     without(sprite.fades, fade)
     if (fade.t0 < now) {
       const { share, took } = ranBy(fade, now)
-      const a0              = fade.a0 + (fade.a1 - fade.a0) * smooth(share)
+      const a0 = fade.a0 + (fade.a1 - fade.a0) * smooth(share)
       sprite.fades.push({ a0, a1: fade.a0, plan: undefined, t0: now, t1: now + Math.max(chain, took) })
     }
     sprite.fadeEnd = lastEnd(sprite.fades)

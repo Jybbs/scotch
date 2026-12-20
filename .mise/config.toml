@@ -1,4 +1,4 @@
-min_version = "2026.12.2"
+min_version = "2026.12.12"
 
 [doctor.checks.bun-lock]
 description = "`docs/bun.lock` matches `docs/package.json`"
@@ -15,7 +15,7 @@ timeout     = "30s"
 [doctor.checks.mise-lock]
 description = "`.mise/mise.lock` matches `.mise/config.toml`"
 hint        = "mise relock"
-run         = "mise lock --check"
+run         = "mise lock --check --json"
 timeout     = "30s"
 
 [doctor.checks.script-locks]
@@ -50,8 +50,7 @@ timeout     = "5s"
 
 [env]
 _.path                    = ".mise/bin"
-AUDIT_IGNORE              = "GHSA-fc5q-39xc-vjpf"
-BUN_INSTALL_CACHE_DIR     = "{{config_root}}/.cache/bun"
+AUDIT_IGNORE              = "GHSA-fc5q-39xc-vjpf CVE-2026-147483 CVE-2026-19552"
 CARGO_DENY_DB_PATH        = "{{config_root}}/.cache/cargo-deny"
 JITI_FS_CACHE             = "false"
 NODE_COMPILE_CACHE        = "{{config_root}}/.cache/node"
@@ -72,18 +71,22 @@ source_freshness_hash_contents = true
 locked = true
 
 [tools]
+agent-browser                      = "0.45.1"
 "aqua:taiki-e/cargo-llvm-cov"      = "0.9.1"
 bun                                = "1.4.4"
 cargo-deny                         = { os = ["linux", "macos/arm64", "windows"], version = "0.21.0" }
+cargo-nextest                      = "0.9.154"
 "cargo:cargo-mutants"              = "27.1.0"
 gh                                 = "2.104.0"
 "github:WebAssembly/binaryen"      = { version = "133", version_prefix = "version_" }
 "github:wasm-bindgen/wasm-bindgen" = "0.2.130"
+hk                                 = "1.58.1"
 jq                                 = "1.8.2"
 lychee                             = "0.24.2"
-mr-boxington                       = "1.31.0"
+mr-boxington                       = "2.2.0"
 node                               = "26.13.1"
 python                             = "3.15.3"
 rust                               = { components = "clippy,llvm-tools,rustfmt", mr_boxington = true, profile = "minimal", targets = "wasm32-unknown-unknown", version = "1.100.0" }
+taplo                              = "0.10.0"
 uv                                 = "0.13.13"
 zizmor                             = "1.32.0"

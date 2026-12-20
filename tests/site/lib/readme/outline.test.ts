@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { facesOf }  from '../../../../docs/.vitepress/lib/cards/faces.ts'
+import { facesOf } from '../../../../docs/.vitepress/lib/cards/faces.ts'
 import { Outliner } from '../../../../docs/.vitepress/lib/readme/outline.ts'
 
 /**
@@ -26,10 +26,7 @@ describe('Outliner', () => {
   })
 
   it('sets a line in capitals under `caps`, as the uppercase line is set', async () => {
-    const [caps, upper] = await Promise.all([
-      outliner.line('part', { ...SETTING, caps: true }),
-      outliner.line('PART', SETTING)
-    ])
+    const [caps, upper] = await Promise.all([outliner.line('part', { ...SETTING, caps: true }), outliner.line('PART', SETTING)])
     expect(caps).toBe(upper)
   })
 })

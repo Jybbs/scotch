@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest'
 
-import { mix }                        from '../../../../docs/.vitepress/lib/identity/colors.ts'
+import { mix } from '../../../../docs/.vitepress/lib/identity/colors.ts'
 import { boardOf, captionOf, ringOf } from '../../../../docs/.vitepress/lib/readme/boards.ts'
-import { sceneOf }                    from '../../../../docs/.vitepress/lib/readme/scene.ts'
-import { scene, shotAt }              from '../../common/shots.ts'
+import { sceneOf } from '../../../../docs/.vitepress/lib/readme/scene.ts'
+import { scene, shotAt } from '../../common/shots.ts'
 
 /**
  * The preview's scene with the submitted game's first position missing the
  * piece on h1, so the move to ply 1 takes it.
  */
 const capturing = (() => {
-  const front     = sceneOf().front
-  const submitted = front.example.submitted.map((position, ply) => ply === 1
-    ? { ...position, standing: position.standing.filter(({ square }) => square !== 7) }
-    : position)
+  const front = sceneOf().front
+  const submitted = front.example.submitted.map((position, ply) =>
+    ply === 1 ? { ...position, standing: position.standing.filter(({ square }) => square !== 7) } : position
+  )
   return sceneOf({ ...front, example: { ...front.example, submitted } })
 })()
 const { meet, part } = scene.loaded.shared!
@@ -26,7 +26,6 @@ function uses(svg: string): string[] {
 }
 
 describe('boardOf', () => {
-
   it('draws every piece of the position at its square while the frame holds', async () => {
     expect(uses(await boardOf('submitted', shotAt(0), 0))).toHaveLength(32)
   })
@@ -36,13 +35,13 @@ describe('boardOf', () => {
       boardOf('submitted', shotAt(0, 1, 50, capturing), 0),
       boardOf('submitted', shotAt(1, 1, 50, capturing), 0)
     ])
-    expect(uses(sliding).filter(use => use.includes('opacity'))).toHaveLength(1)
+    expect(uses(sliding).filter((use) => use.includes('opacity'))).toHaveLength(1)
     expect(uses(taken)).toHaveLength(31)
   })
 
   it('fades a taken piece back in as the preview slides back to the start', async () => {
     const back = await boardOf('submitted', shotAt(1, 0, 50, capturing), 0)
-    expect(uses(back).filter(use => use.includes('opacity'))).toHaveLength(1)
+    expect(uses(back).filter((use) => use.includes('opacity'))).toHaveLength(1)
   })
 
   it.each([
@@ -71,7 +70,7 @@ describe('ringOf', () => {
     { ply: part, share: 0, where: 'where the games part' }
   ])('rings the board in the run mixed $share% into its color $where', ({ ply, share }) => {
     const { colors } = shotAt(ply)
-    const band       = mix(colors.run, share, colors.submitted, 'srgb')
+    const band = mix(colors.run, share, colors.submitted, 'srgb')
     expect(ringOf('submitted', shotAt(ply), 3)).toContain(`fill="${band}"`)
   })
 })

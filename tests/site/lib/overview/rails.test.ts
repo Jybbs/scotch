@@ -8,18 +8,16 @@ import * as rails from '../../../../docs/.vitepress/lib/overview/rails.ts'
 const STORED = 'Kasparov vs. Sosonko'
 
 const { example } = rails
-const shared      = example.shared!
+const shared = example.shared!
 
 describe('squaresOf', () => {
   const squares = rails.squaresOf(example)
-  const lifts   = (cursor: number): number[] =>
-    squares.filter(square => square.cursor === cursor).map(square => square.lift)
+  const lifts = (cursor: number): number[] => squares.filter((square) => square.cursor === cursor).map((square) => square.lift)
 
   it('sets one square on the shared line for each position of the run', () => {
-    const both = squares.filter(square => square.game === 'both')
-    expect(both.map(square => square.cursor)).toEqual(
-      Array.from({ length: shared.length }, (_, at) => shared.meet + at))
-    expect(new Set(both.map(square => square.lift))).toEqual(new Set([0]))
+    const both = squares.filter((square) => square.game === 'both')
+    expect(both.map((square) => square.cursor)).toEqual(Array.from({ length: shared.length }, (_, at) => shared.meet + at))
+    expect(new Set(both.map((square) => square.lift))).toEqual(new Set([0]))
   })
 
   it('lifts the submitted game above the line and the stored game below it, more with distance', () => {
@@ -29,13 +27,13 @@ describe('squaresOf', () => {
   })
 
   it('draws no square for a game past its last position', () => {
-    const stored = squares.filter(square => square.game === 'stored').map(square => square.cursor)
+    const stored = squares.filter((square) => square.game === 'stored').map((square) => square.cursor)
     expect(Math.max(...stored)).toBe(example.sideOf('stored')!.moves.length)
   })
 
   it('draws as many columns as the rails hold, one step apart', () => {
-    expect(Math.max(...squares.map(square => square.cursor))).toBe(rails.lastOf(example))
-    expect(squares.find(square => square.cursor === 1)!.x).toBe(rails.RAILS.cell + rails.RAILS.gap)
+    expect(Math.max(...squares.map((square) => square.cursor))).toBe(rails.lastOf(example))
+    expect(squares.find((square) => square.cursor === 1)!.x).toBe(rails.RAILS.cell + rails.RAILS.gap)
   })
 })
 
@@ -48,7 +46,13 @@ describe('bandOf', () => {
 })
 
 describe('cursorAt', () => {
-  const shares = [[-0.2, 0], [0, 0], [0.5, 30], [0.999, 59], [1.4, 59]]
+  const shares = [
+    [-0.2, 0],
+    [0, 0],
+    [0.5, 30],
+    [0.999, 59],
+    [1.4, 59]
+  ]
 
   it.each(shares)('reads the share %s across as cursor %s', (share, at) => {
     expect(rails.cursorAt(example, share)).toBe(at)
@@ -74,9 +78,7 @@ describe('keyAt', () => {
   })
 
   it('names a shared position by its place in the run and the move both played to reach it', () => {
-    expect(rails.keyAt(example, shared.meet + 1)).toEqual([
-      { game: 'both', label: `Position 2 of ${shared.length}`, move: '4...Bb4' }
-    ])
+    expect(rails.keyAt(example, shared.meet + 1)).toEqual([{ game: 'both', label: `Position 2 of ${shared.length}`, move: '4...Bb4' }])
   })
 
   it('names each game’s move where the two reach the run’s first position by different moves', () => {

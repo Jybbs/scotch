@@ -1,18 +1,18 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import type { Mosaic }                        from '../../../../docs/.vitepress/lib/front/mosaic.ts'
+import type { Mosaic } from '../../../../docs/.vitepress/lib/front/mosaic.ts'
 import { SPRITE_TUNING, glyphsOf, spritesOf } from '../../../../docs/.vitepress/lib/front/sprites.ts'
-import { DRAWINGS, type Piece }               from '../../../../docs/.vitepress/lib/site/pieces.ts'
+import { DRAWINGS, type Piece } from '../../../../docs/.vitepress/lib/site/pieces.ts'
 
-const INK    = { glyph: 0.5, page: 'white', stored: 'blue', strength: 0.25, submitted: 'red' }
-const WHOLE  = { angle: 0, at: 0, black: 'q', cut: false, drift: 0, left: 0, light: true, top: 0, white: 'K' }
-const CUT    = { ...WHOLE, cut: true, light: false, outside: [8, 8], within: [2, 2] }
-const BOX    = { height: 10, width: 10, x: 0, y: 0 }
+const INK = { glyph: 0.5, page: 'white', stored: 'blue', strength: 0.25, submitted: 'red' }
+const WHOLE = { angle: 0, at: 0, black: 'q', cut: false, drift: 0, left: 0, light: true, top: 0, white: 'K' }
+const CUT = { ...WHOLE, cut: true, light: false, outside: [8, 8], within: [2, 2] }
+const BOX = { height: 10, width: 10, x: 0, y: 0 }
 const MOSAIC = { box: BOX, cells: [WHOLE, CUT], path: 'M0 0H10V10Z', rings: [], size: 10 }
-const PAD    = 3
-const RATIO  = 2
-const SCALE  = 3
-const SIDE   = 10 * SCALE
+const PAD = 3
+const RATIO = 2
+const SCALE = 3
+const SIDE = 10 * SCALE
 
 const TINTED = { blue: [191, 191, 255, 255], red: [255, 191, 191, 255] }
 
@@ -32,8 +32,7 @@ function pixelAt(canvas: HTMLCanvasElement, x: number, y: number): number[] {
  */
 function drawnOver(canvas: HTMLCanvasElement, tint: number[], box: [number, number, number, number]): number {
   const [left, top, width, height] = box
-  const { data } = canvas.getContext('2d')!
-    .getImageData((PAD + left) * RATIO, (PAD + top) * RATIO, width * RATIO, height * RATIO)
+  const { data } = canvas.getContext('2d')!.getImageData((PAD + left) * RATIO, (PAD + top) * RATIO, width * RATIO, height * RATIO)
   let found = 0
   for (let at = 0; at < data.length; at += 4) {
     if (data.slice(at, at + 4).some((channel, offset) => Math.abs(channel - tint[offset]!) > 2)) found++
@@ -55,13 +54,16 @@ beforeAll(async () => {
 describe('spritesOf', () => {
   it('sizes each sprite to its cell at the drawing scale, beside a margin for its corners', () => {
     const made = drawn()
-    expect(made.map(({ pad, side }) => [pad, side])).toEqual([[PAD, SIDE], [PAD, SIDE]])
+    expect(made.map(({ pad, side }) => [pad, side])).toEqual([
+      [PAD, SIDE],
+      [PAD, SIDE]
+    ])
     expect(made[0]!.canvas.width).toBe(72)
   })
 
   it('fills a whole cell in the game its shade names, rounded within its margin, and sets its piece in the middle', () => {
     const { canvas } = drawn()[0]!
-    const size       = SIDE * SPRITE_TUNING.whole
+    const size = SIDE * SPRITE_TUNING.whole
     expect(canvas.getContext('2d')!.getImageData(0, 0, 1, 1).data[3]).toBe(0)
     expect(pixelAt(canvas, 1, 1)[3]).toBe(0)
     expect(pixelAt(canvas, SIDE / 2, 3)).toEqual(TINTED.red)
@@ -70,7 +72,7 @@ describe('spritesOf', () => {
 
   it("clips a cut cell along the mark's outline, its white piece within and its black outside", () => {
     const { canvas } = drawn()[1]!
-    const size       = SIDE * SPRITE_TUNING.cut
+    const size = SIDE * SPRITE_TUNING.cut
     expect(pixelAt(canvas, 24, 6)).toEqual(TINTED.blue)
     expect(pixelAt(canvas, 6, 24)).toEqual(TINTED.red)
     expect(drawnOver(canvas, TINTED.blue, [16, 8, 10, 6])).toBe(0)

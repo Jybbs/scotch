@@ -1,8 +1,8 @@
 import { clamp } from '@vueuse/core'
 
 import type { CornerMark } from './corner.ts'
-import * as numbers        from './numbers.ts'
-import { STORE }           from './store.ts'
+import * as numbers from './numbers.ts'
+import { STORE } from './store.ts'
 
 /**
  * The tuning the two charts of game lengths share: the move past which every
@@ -12,24 +12,24 @@ import { STORE }           from './store.ts'
  * short and one running past `late` as long.
  */
 export interface Chart {
-  late      : number
-  limit     : number
-  opening   : number
-  plotted   : number
-  short     : number
-  smoothing : number
+  late: number
+  limit: number
+  opening: number
+  plotted: number
+  short: number
+  smoothing: number
 }
 
 /**
  * Where the bands, the bars beneath them, and the axis sit at a width.
  */
 export interface SharesLayout {
-  bands  : { height: number, top: number }
-  bars   : { height: number, top: number }
-  height : number
-  left   : number
-  plot   : number
-  width  : number
+  bands: { height: number; top: number }
+  bars: { height: number; top: number }
+  height: number
+  left: number
+  plot: number
+  width: number
 }
 
 /**
@@ -43,7 +43,7 @@ export const CHART: Chart = { late: 60, limit: 120, opening: 40, plotted: 100, s
  */
 export const OUTCOMES = [
   { key: 'w', labeled: 70, name: 'White won', result: '1-0' },
-  { key: 'd', labeled: 14, name: 'Drawn',     result: '1/2-1/2' },
+  { key: 'd', labeled: 14, name: 'Drawn', result: '1/2-1/2' },
   { key: 'b', labeled: 70, name: 'Black won', result: '0-1' }
 ] as const
 
@@ -52,9 +52,9 @@ export const OUTCOMES = [
  * stack, each lighting its band and filled in the tone its band is drawn in.
  */
 export const RESULT_MARKS: readonly CornerMark[] = OUTCOMES.map(({ key, name }) => ({
-  key   : key,
-  label : name,
-  tone  : `var(--sc-data-band-${key})`
+  key: key,
+  label: name,
+  tone: `var(--sc-data-band-${key})`
 }))
 
 /**
@@ -73,11 +73,7 @@ function between(counts: readonly number[], from: number, to: number): number {
  * Finds the height of the middle of one band at a move, from the shares the
  * results take there.
  */
-export function bandMiddle(
-  kind   : number,
-  layout : Pick<SharesLayout, 'bands'>,
-  share  : readonly number[]
-): number {
+export function bandMiddle(kind: number, layout: Pick<SharesLayout, 'bands'>, share: readonly number[]): number {
   return bandY(layout, numbers.summed(share.slice(0, kind)) + share[kind]! / 2)
 }
 
@@ -86,7 +82,7 @@ export function bandMiddle(
  * `OUTCOMES` names the results.
  */
 export function bandOf(outcome: string): number {
-  return OUTCOMES.findIndex(entry => entry.key === outcome)
+  return OUTCOMES.findIndex((entry) => entry.key === outcome)
 }
 
 /**
@@ -94,12 +90,11 @@ export function bandOf(outcome: string): number {
  * bottom edge running back, each band stacked on the ones before it.
  */
 export function bandPath(shares: readonly number[][], kind: number, layout: SharesLayout): string {
-  const low  = shares.map(share => numbers.summed(share.slice(0, kind)))
+  const low = shares.map((share) => numbers.summed(share.slice(0, kind)))
   const high = shares.map((share, move) => low[move]! + share[kind]!)
-  const at   = (value: number, move: number): [number, number] =>
-    [moveX(layout, move + 1, shares.length), bandY(layout, value)]
+  const at = (value: number, move: number): [number, number] => [moveX(layout, move + 1, shares.length), bandY(layout, value)]
 
-  const top  = high.map((value, move) => at(value, move))
+  const top = high.map((value, move) => at(value, move))
   const back = low.map((value, move) => at(value, move)).toReversed()
 
   return numbers.pathThrough(top, back)
@@ -116,17 +111,14 @@ export function bandY(layout: Pick<SharesLayout, 'bands'>, share: number): numbe
  * Finds the share of the games ending by `chart.short` that are drawn and the
  * share of those running past `chart.late` that are drawn.
  */
-export function drawnShares(
-  endings : readonly number[][],
-  chart   : Chart = CHART
-): { late: number, short: number } {
-  const kind  = bandOf('d')
-  const drawn = endings.map(counts => counts[kind]!)
-  const games = endings.map(counts => numbers.summed(counts))
+export function drawnShares(endings: readonly number[][], chart: Chart = CHART): { late: number; short: number } {
+  const kind = bandOf('d')
+  const drawn = endings.map((counts) => counts[kind]!)
+  const games = endings.map((counts) => numbers.summed(counts))
 
   return {
-    late  : between(drawn, chart.late + 1, chart.limit) / between(games, chart.late + 1, chart.limit),
-    short : between(drawn, 0, chart.short) / between(games, 0, chart.short)
+    late: between(drawn, chart.late + 1, chart.limit) / between(games, chart.late + 1, chart.limit),
+    short: between(drawn, 0, chart.short) / between(games, 0, chart.short)
   }
 }
 
@@ -136,14 +128,11 @@ export function drawnShares(
  * holding every game playing `chart.limit` moves or more.
  */
 export function endingsOf(store = STORE, chart = CHART): number[][] {
-  const columns = OUTCOMES.map(outcome => store.results.indexOf(outcome.result))
-  const pick    = (counts: readonly number[] = []): number[] => columns.map(column => counts[column] ?? 0)
-  const tail    = store.moves.slice(chart.limit).map(counts => pick(counts))
+  const columns = OUTCOMES.map((outcome) => store.results.indexOf(outcome.result))
+  const pick = (counts: readonly number[] = []): number[] => columns.map((column) => counts[column] ?? 0)
+  const tail = store.moves.slice(chart.limit).map((counts) => pick(counts))
 
-  return [
-    ...Array.from({ length: chart.limit }, (_, move) => pick(store.moves[move])),
-    numbers.summedColumns(tail, OUTCOMES.length)
-  ]
+  return [...Array.from({ length: chart.limit }, (_, move) => pick(store.moves[move])), numbers.summedColumns(tail, OUTCOMES.length)]
 }
 
 /**
@@ -151,7 +140,7 @@ export function endingsOf(store = STORE, chart = CHART): number[][] {
  * moves the chart draws.
  */
 export function moveAt(layout: Pick<SharesLayout, 'left' | 'plot'>, x: number, chart = CHART): number {
-  return clamp(Math.round((x - layout.left) / layout.plot * chart.plotted + 0.5), 1, chart.plotted)
+  return clamp(Math.round(((x - layout.left) / layout.plot) * chart.plotted + 0.5), 1, chart.plotted)
 }
 
 /**
@@ -166,12 +155,8 @@ export function moveName(move: number, chart = CHART): string {
  * Finds the horizontal position of a move on a chart's axis, each of the
  * `plotted` moves centered in its own share of the plot.
  */
-export function moveX(
-  layout  : Pick<SharesLayout, 'left' | 'plot'>,
-  move    : number,
-  plotted : number = CHART.plotted
-): number {
-  return layout.left + (move - 0.5) / plotted * layout.plot
+export function moveX(layout: Pick<SharesLayout, 'left' | 'plot'>, move: number, plotted: number = CHART.plotted): number {
+  return layout.left + ((move - 0.5) / plotted) * layout.plot
 }
 
 /**
@@ -180,8 +165,8 @@ export function moveX(
  */
 export function sharesLayout(width: number): SharesLayout {
   const bands = { height: 190, top: 8 }
-  const bars  = { height: 58, top: bands.top + bands.height + 18 }
-  const left  = 36
+  const bars = { height: 58, top: bands.top + bands.height + 18 }
+  const left = 36
 
   return { bands, bars, height: bars.top + bars.height + 22, left, plot: width - left - 8, width }
 }
@@ -193,11 +178,11 @@ export function sharesLayout(width: number): SharesLayout {
  */
 export function sharesOf(endings: readonly number[][], chart = CHART): number[][] {
   return Array.from({ length: chart.plotted }, (_, index) => {
-    const move   = index + 1
+    const move = index + 1
     const around = endings.slice(Math.max(1, move - chart.smoothing), move + chart.smoothing + 1)
     const counts = numbers.summedColumns(around, OUTCOMES.length)
-    const games  = numbers.summed(counts) || 1
-    return counts.map(count => count / games)
+    const games = numbers.summed(counts) || 1
+    return counts.map((count) => count / games)
   })
 }
 
@@ -207,13 +192,12 @@ export function sharesOf(endings: readonly number[][], chart = CHART): number[][
  */
 export function sharesReading(endings: readonly number[][], move: number, chart = CHART): string[][] {
   const counts = endings[move]!
-  const games  = numbers.summed(counts)
+  const games = numbers.summed(counts)
 
   return [
     ['Move', moveName(move, chart)],
     ['Ending here', numbers.counted(games)],
-    ...OUTCOMES.map(({ name }, kind) =>
-      [name, numbers.percent(counts[kind]! / Math.max(1, games)), numbers.counted(counts[kind]!)])
+    ...OUTCOMES.map(({ name }, kind) => [name, numbers.percent(counts[kind]! / Math.max(1, games)), numbers.counted(counts[kind]!)])
   ]
 }
 
@@ -223,6 +207,8 @@ export function sharesReading(endings: readonly number[][], move: number, chart 
  */
 export function sharesSummary(endings: readonly number[][], chart = CHART): string {
   const { late, short } = drawnShares(endings, chart)
-  return `Of the stored games that end by move ${chart.short}, ${numbers.percent(short)} are drawn, `
-       + `against ${numbers.percent(late)} of those that run past move ${chart.late}.`
+  return (
+    `Of the stored games that end by move ${chart.short}, ${numbers.percent(short)} are drawn, ` +
+    `against ${numbers.percent(late)} of those that run past move ${chart.late}.`
+  )
 }

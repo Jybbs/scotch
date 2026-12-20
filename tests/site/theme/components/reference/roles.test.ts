@@ -2,18 +2,18 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, onTestFinished, vi } from 'vitest'
 
-import { ORDER, START }   from '../../../../../docs/.vitepress/lib/reference/roles.ts'
-import * as palette       from '../../../../../docs/.vitepress/lib/reference/palette.ts'
-import { Roles }          from '../../../../../docs/.vitepress/theme/components/reference/roles.ts'
-import { test as base }   from '../../../common/clock.ts'
-import { prevented }      from '../../../common/keys.ts'
-import { reduceMotion }   from '../../../common/motion.ts'
+import { ORDER, START } from '../../../../../docs/.vitepress/lib/reference/roles.ts'
+import * as palette from '../../../../../docs/.vitepress/lib/reference/palette.ts'
+import { Roles } from '../../../../../docs/.vitepress/theme/components/reference/roles.ts'
+import { test as base } from '../../../common/clock.ts'
+import { prevented } from '../../../common/keys.ts'
+import { reduceMotion } from '../../../common/motion.ts'
 import { observeResizes } from '../../../common/observer.ts'
-import { resized }        from '../../../common/size.ts'
-import { onScreen }       from '../../../common/unfold.ts'
+import { resized } from '../../../common/size.ts'
+import { onScreen } from '../../../common/unfold.ts'
 
-vi.mock('@vueuse/core', async original => ({
-  ...await original<typeof import('@vueuse/core')>(),
+vi.mock('@vueuse/core', async (original) => ({
+  ...(await original<typeof import('@vueuse/core')>()),
   useElementSize: (await import('../../../common/size.ts')).useElementSize
 }))
 
@@ -36,8 +36,7 @@ describe('Roles', () => {
     clock.runAllTimers()
     expect(drawn.findAll("[data-role='page']").length).toBe(2)
     expect(drawn.find("[data-role='page']").attributes('style')).toContain(palette.colorOf('page', 'light'))
-    expect(drawn.findAll("[data-role='page']")[1]!.attributes('style'))
-      .toContain(palette.colorOf('page', 'dark'))
+    expect(drawn.findAll("[data-role='page']")[1]!.attributes('style')).toContain(palette.colorOf('page', 'dark'))
   })
 
   test('names the run color first, with its hex, paint, and ratio in each scheme', ({ clock }) => {
@@ -64,7 +63,7 @@ describe('Roles, the seam', () => {
     const hold = still.element.firstElementChild as HTMLElement
     vi.spyOn(hold, 'offsetWidth', 'get').mockReturnValue(600)
     const seam = still.find("[role='slider']")
-    const key  = async (name: string): Promise<boolean> => {
+    const key = async (name: string): Promise<boolean> => {
       const answered = prevented(seam.element, name)
       await flushPromises()
       return answered
@@ -82,10 +81,7 @@ describe('Roles, the seam', () => {
     vi.spyOn(hold, 'getBoundingClientRect').mockReturnValue({ left: 0, width: 600 } as DOMRect)
     vi.spyOn(hold, 'offsetWidth', 'get').mockReturnValue(600)
     const seam = still.find("[role='slider']")
-    Object.assign(seam.element, {
-      hasPointerCapture : vi.fn<() => boolean>(() => false),
-      setPointerCapture : vi.fn<() => void>()
-    })
+    Object.assign(seam.element, { hasPointerCapture: vi.fn<() => boolean>(() => false), setPointerCapture: vi.fn<() => void>() })
     await seam.trigger('pointerdown', { clientX: 300, pointerId: 1 })
     expect(seam.element.setPointerCapture).toHaveBeenCalledWith(1)
     expect(seam.attributes('style')).toContain('translateX(300px)')
@@ -114,7 +110,7 @@ describe('Roles, as the column or the unfold changes it', () => {
   })
 
   test('opens the seam from the far edge and rings each role it unfolds through', async ({ clock }) => {
-    const show  = onScreen()
+    const show = onScreen()
     const drawn = mount(Roles)
     await show()
     await flushPromises()
@@ -166,7 +162,7 @@ describe('Roles, the ring', () => {
 
   test('measures the ring again when the light page resizes or the fonts load', async ({ clock }) => {
     const { resize } = observeResizes()
-    const fonts      = fontsStandIn()
+    const fonts = fontsStandIn()
     onScreen()
     reduceMotion()
     const drawn = mount(Roles)
@@ -185,8 +181,8 @@ describe('Roles, the ring', () => {
 
   test('leaves the seam where the unfold holds it until the ring shows', async ({ clock }) => {
     const { resize } = observeResizes()
-    const show       = onScreen()
-    const drawn      = mount(Roles)
+    const show = onScreen()
+    const drawn = mount(Roles)
     await show()
     await flushPromises()
     for (const role of ['ink', 'run']) {
@@ -204,9 +200,12 @@ describe('Roles, the ring', () => {
 })
 
 describe('Roles, the colored parts', () => {
-  test.for(['quiet', 'run', 'lit_number', 'start_submitted', 'start_stored'] as const)('draws the %s part in the color the page sets for it', (role, { still }) => {
-    const light    = still.find("[data-role='page']")
-    const property = /var\((--sc-ref-[\w-]+)\)/u.exec(light.find(`[data-role="${role}"]`).attributes('style') ?? '')?.[1]
-    expect(light.attributes('style')).toContain(`${property}: ${palette.colorOf(role, 'light')}`)
-  })
+  test.for(['quiet', 'run', 'lit_number', 'start_submitted', 'start_stored'] as const)(
+    'draws the %s part in the color the page sets for it',
+    (role, { still }) => {
+      const light = still.find("[data-role='page']")
+      const property = /var\((--sc-ref-[\w-]+)\)/u.exec(light.find(`[data-role="${role}"]`).attributes('style') ?? '')?.[1]
+      expect(light.attributes('style')).toContain(`${property}: ${palette.colorOf(role, 'light')}`)
+    }
+  )
 })

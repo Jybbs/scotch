@@ -1,0 +1,47 @@
+amends "package://github.com/jdx/hk/releases/download/v1.58.1/hk@1.58.1#/Config.pkl"
+import "package://github.com/jdx/hk/releases/download/v1.58.1/hk@1.58.1#/Builtins.pkl"
+
+local typescript = List("docs/.vitepress/**/*.ts", "tests/site/**/*.ts")
+
+local checks = new Mapping<String, Step> {
+    ["check-merge-conflict"] = Builtins.check_merge_conflict
+    ["check-added-large-files"] = (Builtins.check_added_large_files) {
+        exclude = List("docs/assets/readme/preview-dark.gif", "docs/assets/readme/preview-light.gif")
+    }
+    ["check-preview-size"] {
+        glob = "docs/assets/readme/preview-*.gif"
+        check = "hk util check-added-large-files --maxkb 2200 {{ files }}"
+    }
+    ["prose"] {
+        glob = List(".mise/tasks/**/*.py", "src/**/*.py", "tests/py/**/*.py")
+        check = ".mise/bin/prose check {{ files }}"
+        fix = ".mise/bin/prose format {{ files }}"
+    }
+    ["taplo"] {
+        glob = "**/*.toml"
+        check = "taplo check {{ files }}"
+    }
+    ["oxfmt"] {
+        glob = typescript
+        check = "bun --no-orphans run ./docs/node_modules/.bin/oxfmt --config docs/.vitepress/config/.oxfmtrc.json --check {{ files }}"
+        fix = "bun --no-orphans run ./docs/node_modules/.bin/oxfmt --config docs/.vitepress/config/.oxfmtrc.json --write {{ files }}"
+    }
+    ["oxlint"] {
+        glob = typescript
+        check = "bun --no-orphans run ./docs/node_modules/.bin/oxlint --config docs/.vitepress/config/.oxlintrc.json {{ files }}"
+    }
+}
+
+hooks {
+    ["check"] {
+        steps = checks
+    }
+    ["fix"] {
+        steps = checks
+    }
+    ["pre-commit"] {
+        fix = false
+        stash = "git"
+        steps = checks
+    }
+}

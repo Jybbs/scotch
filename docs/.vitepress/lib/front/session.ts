@@ -1,6 +1,6 @@
-import { LISTED }     from '../data/files.ts'
-import { counted }    from '../data/numbers.ts'
-import { STORE }      from '../data/store.ts'
+import { LISTED } from '../data/files.ts'
+import { counted } from '../data/numbers.ts'
+import { STORE } from '../data/store.ts'
 import type { Front } from './example.ts'
 import { type Line, printedOf } from './printed.ts'
 
@@ -10,9 +10,9 @@ import { type Line, printedOf } from './printed.ts'
  * it leaves.
  */
 export interface Beat {
-  done  : boolean
-  step  : number
-  typed : number
+  done: boolean
+  step: number
+  typed: number
 }
 
 /**
@@ -20,11 +20,11 @@ export interface Beat {
  * prints, and the figure the readout names beside its unit.
  */
 export interface Command {
-  command : string
-  figure  : string
-  out     : readonly Line[]
-  unit    : string
-  verb    : string
+  command: string
+  figure: string
+  out: readonly Line[]
+  unit: string
+  verb: string
 }
 
 /**
@@ -38,8 +38,11 @@ const TYPED = 3
  */
 export function beatsOf(commands: readonly Pick<Command, 'command'>[]): Beat[] {
   return commands.flatMap(({ command }, step) => [
-    ...Array.from({ length: Math.ceil(command.length / TYPED) + 1 }, (_, beat) =>
-      ({ done: false, step, typed: Math.min(beat * TYPED, command.length) })),
+    ...Array.from({ length: Math.ceil(command.length / TYPED) + 1 }, (_, beat) => ({
+      done: false,
+      step,
+      typed: Math.min(beat * TYPED, command.length)
+    })),
     { done: true, step, typed: command.length }
   ])
 }
@@ -48,7 +51,7 @@ export function beatsOf(commands: readonly Pick<Command, 'command'>[]): Beat[] {
  * Reads whether a printed line opens on `word` once its label is right-aligned.
  */
 function starts(word: string): (line: string) => boolean {
-  return line => line.trimStart().startsWith(word)
+  return (line) => line.trimStart().startsWith(word)
 }
 
 /**
@@ -59,23 +62,8 @@ function starts(word: string): (line: string) => boolean {
  */
 export function commandsOf(front: Front): Command[] {
   return [
-    {
-      ...printedOf('fetch-clone'),
-      figure : counted(LISTED.length),
-      unit   : 'files',
-      verb   : 'Fetch'
-    },
-    {
-      ...printedOf('index-games', starts('indexed')),
-      figure : counted(STORE.positions),
-      unit   : 'positions',
-      verb   : 'Index'
-    },
-    {
-      ...printedOf('match-front', starts('shares')),
-      figure : String(front.example.run.length),
-      unit   : 'positions shared',
-      verb   : 'Match'
-    }
+    { ...printedOf('fetch-clone'), figure: counted(LISTED.length), unit: 'files', verb: 'Fetch' },
+    { ...printedOf('index-games', starts('indexed')), figure: counted(STORE.positions), unit: 'positions', verb: 'Index' },
+    { ...printedOf('match-front', starts('shares')), figure: String(front.example.run.length), unit: 'positions shared', verb: 'Match' }
   ]
 }

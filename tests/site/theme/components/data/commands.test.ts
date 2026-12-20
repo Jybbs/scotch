@@ -1,29 +1,31 @@
 // @vitest-environment happy-dom
-import { mount }                from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
-import disk     from '../../../../../docs/.vitepress/lib/rendered/disk.json' with { type: 'json' }
+import disk from '../../../../../docs/.vitepress/lib/rendered/disk.json' with { type: 'json' }
 import rendered from '../../../../../docs/.vitepress/lib/rendered/commands.json' with { type: 'json' }
 
 import { Commands } from '../../../../../docs/.vitepress/theme/components/data/commands.ts'
-import { pressed }  from '../../../common/keys.ts'
+import { pressed } from '../../../common/keys.ts'
 
 /**
  * Lists the text of each mark the grid draws, row by row.
  */
 const MARKS = rendered.commands.flatMap(({ noun, verb }) => {
   const name = `scotch ${verb} ${noun}`
-  return rendered.files.flatMap(file => [
-    ...[file.writer].filter(writer => writer === name).map(() => 'writes'),
-    ...file.readers.filter(reader => reader === name).map(() => 'reads')
-  ].map(kind => `${name} ${kind} ${file.path.replace('.cache/data/', '')}`))
+  return rendered.files.flatMap((file) =>
+    [
+      ...[file.writer].filter((writer) => writer === name).map(() => 'writes'),
+      ...file.readers.filter((reader) => reader === name).map(() => 'reads')
+    ].map((kind) => `${name} ${kind} ${file.path.replace('.cache/data/', '')}`)
+  )
 })
 
 /**
  * Reads the label of each reading beneath the grid.
  */
 function readings(grid: ReturnType<typeof mount>): string[] {
-  return grid.findAll('dl dt').map(label => label.text())
+  return grid.findAll('dl dt').map((label) => label.text())
 }
 
 describe('Commands', () => {
@@ -31,12 +33,12 @@ describe('Commands', () => {
     const grid = mount(Commands)
     expect(grid.findAll('tbody th[scope="row"]')).toHaveLength(rendered.commands.length)
     expect(grid.findAll('td[data-kind="writes"]')).toHaveLength(rendered.files.length)
-    expect(grid.findAll('td[data-kind="reads"]'))
-      .toHaveLength(rendered.files.reduce((total, file) => total + file.readers.length, 0))
-    expect(grid.findAll('td[data-kind] span').map(mark => mark.text())).toEqual(MARKS)
+    expect(grid.findAll('td[data-kind="reads"]')).toHaveLength(rendered.files.reduce((total, file) => total + file.readers.length, 0))
+    expect(grid.findAll('td[data-kind] span').map((mark) => mark.text())).toEqual(MARKS)
     const folders = [...new Set(rendered.files.map(({ path }) => /^\.cache\/data\/(\w+\/)/u.exec(path)![1]!))]
-    expect(grid.findAll('thead th[scope=colgroup]').map(folder => folder.text()))
-      .toEqual(folders.map(folder => `${folder}${disk[folder as keyof typeof disk]}`))
+    expect(grid.findAll('thead th[scope=colgroup]').map((folder) => folder.text())).toEqual(
+      folders.map((folder) => `${folder}${disk[folder as keyof typeof disk]}`)
+    )
   })
 
   it('lights the rows a verb tab picks and moves between the tabs by the arrow keys', async () => {
@@ -45,8 +47,8 @@ describe('Commands', () => {
     await tabs[3]!.trigger('click')
     expect(grid.findAll('tbody[data-in]')).toHaveLength(1)
     const label = tabs[3]!.text().toLowerCase()
-    const verb  = rendered.commands.find(each => label.includes(each.verb))!.verb
-    expect(grid.find('dl dd').text()).toBe(String(rendered.commands.filter(each => each.verb === verb).length))
+    const verb = rendered.commands.find((each) => label.includes(each.verb))!.verb
+    expect(grid.find('dl dd').text()).toBe(String(rendered.commands.filter((each) => each.verb === verb).length))
     expect(await pressed(tabs[3]!.element, 'ArrowRight')).toBe(true)
     expect(document.activeElement?.textContent).toContain('show')
     expect(await pressed(tabs[4]!.element, 'a')).toBe(false)

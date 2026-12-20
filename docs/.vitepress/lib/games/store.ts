@@ -1,6 +1,6 @@
-import type { Match, Side }   from '../viewer/examples.ts'
+import type { Match, Side } from '../viewer/examples.ts'
 import { type Piece, Store } from './crate/scotch.js'
-import type { Game }         from './readers.ts'
+import type { Game } from './readers.ts'
 
 /**
  * Where the store is published: `manifest.json` naming the current file and
@@ -13,8 +13,8 @@ const ORIGIN = 'https://store.scotch.fyi'
  * What `scotch publish store` writes beside the file it publishes.
  */
 interface Manifest {
-  head  : number
-  store : string
+  head: number
+  store: string
 }
 
 /**
@@ -29,20 +29,15 @@ type Shelf = readonly Readonly<Record<string, string>>[]
  * the submitted game, whose moves are read only once it is asked for.
  */
 export interface Matches {
-  match : (place: number) => Match
-  ties  : readonly Pick<Side, 'headers'>[]
+  match: (place: number) => Match
+  ties: readonly Pick<Side, 'headers'>[]
 }
 
 /**
  * Reads the bytes of `url` from `from` to the one before `to` through a range
  * request, refusing an answer holding other than the range.
  */
-async function ranged(
-  fetch : typeof globalThis.fetch,
-  from  : bigint,
-  to    : bigint,
-  url   : string
-): Promise<Uint8Array<ArrayBuffer>> {
+async function ranged(fetch: typeof globalThis.fetch, from: bigint, to: bigint, url: string): Promise<Uint8Array<ArrayBuffer>> {
   const answered = await fetch(url, { headers: { Range: `bytes=${from}-${to - 1n}` } })
   if (answered.status !== 206) throw new Error(`The store answered ${answered.status} to a range request`)
   return new Uint8Array(await answered.arrayBuffer())
@@ -60,15 +55,15 @@ function sideOf(game: Game): Side {
  * lookup has reached, and the tags each game piece's block carries.
  */
 export class Published {
-  private readonly fetch   : typeof globalThis.fetch
+  private readonly fetch: typeof globalThis.fetch
   private readonly shelves = new Map<number, Shelf>()
-  private readonly store   : Store
-  private readonly url     : string
+  private readonly store: Store
+  private readonly url: string
 
   private constructor(fetch: typeof globalThis.fetch, store: Store, url: string) {
     this.fetch = fetch
     this.store = store
-    this.url   = url
+    this.url = url
   }
 
   /**
@@ -78,8 +73,8 @@ export class Published {
   static async open(origin = ORIGIN, fetch = globalThis.fetch): Promise<Published> {
     const answered = await fetch(`${origin}/manifest.json`, { cache: 'no-cache' })
     if (!answered.ok) throw new Error(`The store’s manifest answered ${answered.status}`)
-    const { head, store } = await answered.json() as Manifest
-    const url             = `${origin}/${store}`
+    const { head, store } = (await answered.json()) as Manifest
+    const url = `${origin}/${store}`
     return new Published(fetch, new Store(await ranged(fetch, 0n, BigInt(head), url)), url)
   }
 
@@ -90,17 +85,17 @@ export class Published {
    */
   async matches(game: Game): Promise<Matches> {
     const submitted = sideOf(game)
-    const keys      = BigUint64Array.from(game.keys)
-    using first     = await this.settled(() => this.store.best(keys, 1))
-    using more      = first.ties > 0 ? await this.settled(() => this.store.best(keys, first.ties + 1)) : undefined
-    const best      = more ?? first
-    const ties      = best.ties
-    const runs      = best.runs.map(run => {
+    const keys = BigUint64Array.from(game.keys)
+    using first = await this.settled(() => this.store.best(keys, 1))
+    using more = first.ties > 0 ? await this.settled(() => this.store.best(keys, first.ties + 1)) : undefined
+    const best = more ?? first
+    const ties = best.ties
+    const runs = best.runs.map((run) => {
       using owned = run
       return {
-        headers : this.shelves.get(owned.piece)?.[owned.place] ?? {},
-        slot    : owned.slot,
-        span    : { length: owned.length, offset: owned.offset, start: owned.start }
+        headers: this.shelves.get(owned.piece)?.[owned.place] ?? {},
+        slot: owned.slot,
+        span: { length: owned.length, offset: owned.offset, start: owned.start }
       }
     })
     return {
@@ -110,12 +105,7 @@ export class Published {
         const run = runs[place]
         if (!run) return { span: null, stored: null, submitted, ties: 0 }
         using side = this.store.side(run.slot)
-        return {
-          span   : run.span,
-          stored : { headers: run.headers, moves: side.moves, placements: side.placements },
-          submitted,
-          ties
-        }
+        return { span: run.span, stored: { headers: run.headers, moves: side.moves, placements: side.placements }, submitted, ties }
       }
     }
   }
@@ -133,8 +123,8 @@ export class Published {
       return
     }
     const inflated = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
-    const block    = new Uint8Array(await new Response(inflated).arrayBuffer())
-    const length   = new DataView(block.buffer).getUint32(0, true)
+    const block = new Uint8Array(await new Response(inflated).arrayBuffer())
+    const length = new DataView(block.buffer).getUint32(0, true)
     this.store.add(false, owned.at, block.subarray(4, 4 + length))
     this.shelves.set(owned.at, JSON.parse(new TextDecoder().decode(block.subarray(4 + length))) as Shelf)
   }
@@ -149,7 +139,7 @@ export class Published {
     const wanted = this.store.wanted()
     if (wanted.length === 0) return answer
     answer[Symbol.dispose]()
-    await Promise.all(wanted.map(piece => this.fetched(piece)))
+    await Promise.all(wanted.map((piece) => this.fetched(piece)))
     return this.settled(look)
   }
 }

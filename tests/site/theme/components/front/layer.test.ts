@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { mount }                    from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Layer } from '../../../../../docs/.vitepress/theme/components/front/layer.ts'

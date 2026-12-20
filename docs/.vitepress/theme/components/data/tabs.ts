@@ -8,15 +8,14 @@ import { tabbed } from '../../../lib/data/keys.ts'
  * apart and unpadded, and the pill row unruled, its picked tab tinted.
  */
 const LOOKS = {
-  pill  : { row: 'gap-1', tab: 'rounded-[14px] px-2.5 py-[7px] aria-selected:bg-(--sc-data-tint)' },
-  plain : {
-    row : 'gap-0.5 border-b border-b-(--sc-data-rule)',
-    tab : '-mb-px border-b-2 border-b-transparent px-2.5 pt-[7px] pb-2 '
-        + 'aria-selected:border-b-(--sc-data-link)'
+  pill: { row: 'gap-1', tab: 'rounded-[14px] px-2.5 py-[7px] aria-selected:bg-(--sc-data-tint)' },
+  plain: {
+    row: 'gap-0.5 border-b border-b-(--sc-data-rule)',
+    tab: '-mb-px border-b-2 border-b-transparent px-2.5 pt-[7px] pb-2 aria-selected:border-b-(--sc-data-link)'
   },
-  wide  : {
-    row : 'gap-6 border-b border-b-(--sc-data-rule)',
-    tab : '-mb-px border-b-2 border-b-transparent px-0 pt-2 pb-2.5 aria-selected:border-b-(--sc-data-link)'
+  wide: {
+    row: 'gap-6 border-b border-b-(--sc-data-rule)',
+    tab: '-mb-px border-b-2 border-b-transparent px-0 pt-2 pb-2.5 aria-selected:border-b-(--sc-data-link)'
   }
 }
 /**
@@ -41,18 +40,18 @@ export const Tabs = defineComponent({
   name: 'ScotchDataTabs',
 
   props: {
-    controls : { required: true, type: Function as PropType<(name: string) => string> },
-    label    : { required: true, type: String },
-    look     : { default: 'plain', type: String as PropType<keyof typeof LOOKS> },
-    names    : { required: true, type: Array as PropType<readonly string[]> },
-    on       : { required: true, type: String },
-    tabOf    : { default: undefined, type: Function as PropType<(name: string) => string> }
+    controls: { required: true, type: Function as PropType<(name: string) => string> },
+    label: { required: true, type: String },
+    look: { default: 'plain', type: String as PropType<keyof typeof LOOKS> },
+    names: { required: true, type: Array as PropType<readonly string[]> },
+    on: { required: true, type: String },
+    tabOf: { default: undefined, type: Function as PropType<(name: string) => string> }
   },
 
   emits: { 'update:on': (name: string) => typeof name === 'string' },
 
   setup: (props, { emit, slots }) => {
-    const tabs  = new Map<string, HTMLElement>()
+    const tabs = new Map<string, HTMLElement>()
     const keyed = (event: KeyboardEvent): void => {
       const to = tabbed(props.names.indexOf(props.on), event.key, props.names.length)
       if (to === undefined) return
@@ -61,21 +60,31 @@ export const Tabs = defineComponent({
       tabs.get(props.names[to]!)?.focus()
     }
 
-    return (): VNode => h('div', {
-      'aria-label' : props.label,
-      'class'      : ['flex flex-wrap', LOOKS[props.look].row],
-      'onKeydown'  : keyed,
-      'role'       : 'tablist'
-    }, props.names.map(name => h('button', {
-      'aria-controls' : props.controls(name),
-      'aria-selected' : String(name === props.on),
-      'class'         : [TAB, LOOKS[props.look].tab],
-      'id'            : props.tabOf?.(name),
-      'onClick'       : () => { emit('update:on', name) },
-      'ref'           : (node: unknown) => { if (node instanceof HTMLElement) tabs.set(name, node) },
-      'role'          : 'tab',
-      'tabindex'      : name === props.on ? 0 : -1,
-      'type'          : 'button'
-    }, slots.default?.({ name }) ?? name)))
+    return (): VNode =>
+      h(
+        'div',
+        { 'aria-label': props.label, class: ['flex flex-wrap', LOOKS[props.look].row], onKeydown: keyed, role: 'tablist' },
+        props.names.map((name) =>
+          h(
+            'button',
+            {
+              'aria-controls': props.controls(name),
+              'aria-selected': String(name === props.on),
+              class: [TAB, LOOKS[props.look].tab],
+              id: props.tabOf?.(name),
+              onClick: () => {
+                emit('update:on', name)
+              },
+              ref: (node: unknown) => {
+                if (node instanceof HTMLElement) tabs.set(name, node)
+              },
+              role: 'tab',
+              tabindex: name === props.on ? 0 : -1,
+              type: 'button'
+            },
+            slots.default?.({ name }) ?? name
+          )
+        )
+      )
   }
 })

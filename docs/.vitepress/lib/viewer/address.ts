@@ -1,20 +1,20 @@
 import { type Ref, onBeforeUnmount, shallowRef } from 'vue'
 
 import { SAMPLES, type Sample } from './examples.ts'
-import * as links               from './link.ts'
-import type { Loaded }          from './loaded.ts'
-import type { Viewer }          from './state.ts'
+import * as links from './link.ts'
+import type { Loaded } from './loaded.ts'
+import type { Viewer } from './state.ts'
 
 /**
  * The page's address as the Viewer keeps it, beside the line naming why a
  * link's match could not be read.
  */
 export interface Address {
-  carry   : (loaded: Loaded) => Promise<void>
-  link    : () => Promise<string>
-  open    : () => Promise<void>
-  problem : Ref<string>
-  settle  : (delay: number) => void
+  carry: (loaded: Loaded) => Promise<void>
+  link: () => Promise<string>
+  open: () => Promise<void>
+  problem: Ref<string>
+  settle: (delay: number) => void
 }
 
 /**
@@ -52,9 +52,9 @@ function placeOf(viewer: Viewer): links.Place {
 export function useAddress(viewer: Viewer): Address {
   const problem = shallowRef('')
   const carried = shallowRef<Carried>()
-  let opened    = false
+  let opened = false
   let unmounted = false
-  let writing   : ReturnType<typeof setTimeout> | undefined
+  let writing: ReturnType<typeof setTimeout> | undefined
 
   const write = (): void => {
     if (!carried.value) return
@@ -68,8 +68,8 @@ export function useAddress(viewer: Viewer): Address {
   return {
     problem: problem,
 
-    carry: async loaded => {
-      const sample  = viewer.sample.value
+    carry: async (loaded) => {
+      const sample = viewer.sample.value
       carried.value = sample ? { sample } : undefined
       if (sample) return
       const encoded = await links.encodedOf(loaded.match)
@@ -84,7 +84,7 @@ export function useAddress(viewer: Viewer): Address {
     },
 
     open: async () => {
-      opened     = true
+      opened = true
       const text = location.hash.slice(1)
       if (!text) return
       const reading = await links.fromLink(text)
@@ -92,7 +92,7 @@ export function useAddress(viewer: Viewer): Address {
       else problem.value = reading.problem
     },
 
-    settle: delay => {
+    settle: (delay) => {
       clearTimeout(writing)
       if (opened) writing = setTimeout(write, delay)
     }

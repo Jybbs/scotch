@@ -1,26 +1,26 @@
-import { flushPromises, mount }                                       from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, shallowRef }                             from 'vue'
+import { defineComponent, h, shallowRef } from 'vue'
 
 import { LAYER_TUNING, MarkLayer, useMarkLayer } from '../../../../docs/.vitepress/lib/front/layer.ts'
-import { type Mosaic, mosaicOf }                 from '../../../../docs/.vitepress/lib/front/mosaic.ts'
-import { POUR_TUNING, Pour }                     from '../../../../docs/.vitepress/lib/front/pour.ts'
-import { glyphsOf }                              from '../../../../docs/.vitepress/lib/front/sprites.ts'
-import { MOTION_KEY, type Motion, useMotion }    from '../../../../docs/.vitepress/lib/motion/control.ts'
-import { drawnPixels }                           from '../../common/pixels.ts'
+import { type Mosaic, mosaicOf } from '../../../../docs/.vitepress/lib/front/mosaic.ts'
+import { POUR_TUNING, Pour } from '../../../../docs/.vitepress/lib/front/pour.ts'
+import { glyphsOf } from '../../../../docs/.vitepress/lib/front/sprites.ts'
+import { MOTION_KEY, type Motion, useMotion } from '../../../../docs/.vitepress/lib/motion/control.ts'
+import { drawnPixels } from '../../common/pixels.ts'
 
 /**
  * A canvas laid out on the page.
  */
 interface Drawn {
-  canvas : HTMLCanvasElement
+  canvas: HTMLCanvasElement
 }
 
-const loop = { frame: undefined as ((step: { delta: number, timestamp: number }) => void) | undefined }
-const raf  = { pause: vi.fn<() => void>(), resume: vi.fn<() => void>() }
+const loop = { frame: undefined as ((step: { delta: number; timestamp: number }) => void) | undefined }
+const raf = { pause: vi.fn<() => void>(), resume: vi.fn<() => void>() }
 
-vi.mock('@vueuse/core', async original => ({
-  ...await original<typeof import('@vueuse/core')>(),
+vi.mock('@vueuse/core', async (original) => ({
+  ...(await original<typeof import('@vueuse/core')>()),
   useRafFn: (frame: typeof loop.frame) => {
     loop.frame = frame
     return raf
@@ -33,8 +33,8 @@ vi.mock('@vueuse/core', async original => ({
 function canvasOf(width: number, height: number): Drawn {
   const canvas = document.createElement('canvas')
   canvas.style.display = 'block'
-  canvas.style.height  = `${height}px`
-  canvas.style.width   = `${width}px`
+  canvas.style.height = `${height}px`
+  canvas.style.width = `${width}px`
   document.body.append(canvas)
   return { canvas }
 }
@@ -43,16 +43,16 @@ function canvasOf(width: number, height: number): Drawn {
  * Reads the box that bounds every pixel a canvas holds, or none where it holds
  * nothing.
  */
-function inked(canvas: HTMLCanvasElement): { bottom: number, left: number, right: number, top: number } | undefined {
+function inked(canvas: HTMLCanvasElement): { bottom: number; left: number; right: number; top: number } | undefined {
   const { data, width } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
-  const box             = { bottom: -1, left: Infinity, right: -1, top: Infinity }
+  const box = { bottom: -1, left: Infinity, right: -1, top: Infinity }
   for (let at = 3; at < data.length; at += 4) {
     if (data[at] === 0) continue
     const [x, y] = [(at >> 2) % width, Math.floor((at >> 2) / width)]
     box.bottom = Math.max(box.bottom, y)
-    box.left   = Math.min(box.left, x)
-    box.right  = Math.max(box.right, x)
-    box.top    = Math.min(box.top, y)
+    box.left = Math.min(box.left, x)
+    box.right = Math.max(box.right, x)
+    box.top = Math.min(box.top, y)
   }
   return box.right < 0 ? undefined : box
 }
@@ -79,13 +79,16 @@ async function mounted(): Promise<Drawn & { home: HTMLElement }> {
   const { canvas } = canvasOf(800, 600)
   vi.spyOn(home, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -500, 800, 2600))
   vi.spyOn(hero, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -500, 800, 1000))
-  mount(defineComponent({
-    setup: () => {
-      const node = shallowRef<HTMLCanvasElement | null>(canvas)
-      useMarkLayer(node)
-      return () => h('i')
-    }
-  }), { attachTo: home })
+  mount(
+    defineComponent({
+      setup: () => {
+        const node = shallowRef<HTMLCanvasElement | null>(canvas)
+        useMarkLayer(node)
+        return () => h('i')
+      }
+    }),
+    { attachTo: home }
+  )
   home.append(canvas)
   await vi.waitFor(() => {
     expect(raf.resume).toHaveBeenCalled()
@@ -98,12 +101,14 @@ async function mounted(): Promise<Drawn & { home: HTMLElement }> {
  */
 async function switched(): Promise<Motion> {
   let read: Motion | undefined
-  mount(defineComponent({
-    setup: () => {
-      read = useMotion()
-      return () => null
-    }
-  }))
+  mount(
+    defineComponent({
+      setup: () => {
+        read = useMotion()
+        return () => null
+      }
+    })
+  )
   await flushPromises()
   return read!
 }
@@ -129,8 +134,8 @@ describe('MarkLayer', () => {
 
   it('draws no piece until one pours in', () => {
     const { canvas } = canvasOf(800, 600)
-    const context    = canvas.getContext('2d')!
-    const layer      = new MarkLayer(canvas, glyphs, mosaic)
+    const context = canvas.getContext('2d')!
+    const layer = new MarkLayer(canvas, glyphs, mosaic)
     layer.paint(false, 2)
     context.fillRect(0, 0, canvas.width, canvas.height)
     context.setTransform(1, 0, 0, 1, canvas.width / 2, 0)
@@ -140,29 +145,43 @@ describe('MarkLayer', () => {
 
   it('draws every poured piece at its cell once the pour completes', () => {
     const { canvas } = canvasOf(800, 600)
-    const layer      = new MarkLayer(canvas, glyphs, mosaic)
+    const layer = new MarkLayer(canvas, glyphs, mosaic)
     layer.pour.advance(0, false, 0, 1)
     layer.paint(true, 1)
     const { box, size } = mosaic
-    const scale         = LAYER_TUNING.fill * Math.min(600 / box.height, 800 / box.width)
-    const alphas        = mosaic.cells.map(cell => canvas.getContext('2d')!.getImageData(
-      Math.round((800 - box.width * scale) / 2 + (cell.left - box.x) * scale + size * scale / 2),
-      Math.round((600 - box.height * scale) / 2 + (cell.top - box.y) * scale + size * scale / 2),
-      1, 1
-    ).data[3])
-    expect(alphas.every(alpha => alpha! > 0)).toBe(true)
+    const scale = LAYER_TUNING.fill * Math.min(600 / box.height, 800 / box.width)
+    const alphas = mosaic.cells.map(
+      (cell) =>
+        canvas
+          .getContext('2d')!
+          .getImageData(
+            Math.round((800 - box.width * scale) / 2 + (cell.left - box.x) * scale + (size * scale) / 2),
+            Math.round((600 - box.height * scale) / 2 + (cell.top - box.y) * scale + (size * scale) / 2),
+            1,
+            1
+          ).data[3]
+    )
+    expect(alphas.every((alpha) => alpha! > 0)).toBe(true)
   })
+})
 
+describe('MarkLayer on resize', () => {
+  const mosaic = mosaicOf()
   it('draws its sprites again only once the size, the ratio, or the scheme changes', () => {
     const { canvas } = canvasOf(800, 600)
-    const layer      = new MarkLayer(canvas, glyphs, mosaic)
-    const made       = vi.spyOn(document, 'createElement')
-    const counts     = [] as number[]
-    for (const [dark, ratio] of [[false, 1], [false, 1], [true, 1], [true, 2]] as const) {
+    const layer = new MarkLayer(canvas, glyphs, mosaic)
+    const made = vi.spyOn(document, 'createElement')
+    const counts = [] as number[]
+    for (const [dark, ratio] of [
+      [false, 1],
+      [false, 1],
+      [true, 1],
+      [true, 2]
+    ] as const) {
       layer.paint(dark, ratio)
       counts.push(made.mock.calls.filter(([name]) => name === 'canvas').length)
     }
-    expect(counts).toEqual([1, 1, 2, 3].map(builds => builds * mosaic.cells.length))
+    expect(counts).toEqual([1, 1, 2, 3].map((builds) => builds * mosaic.cells.length))
   })
 
   it('draws nothing into a canvas with no size', () => {
@@ -176,9 +195,9 @@ describe('MarkLayer on a pour', () => {
   const lone = { ...mosaicOf(), cells: [mosaicOf().cells[0]!] }
 
   it('draws a piece still on its course away from its cell along the angle it pours in on', () => {
-    const at = (moving: boolean, elapsed: number): { away: number, x: number, y: number } => {
+    const at = (moving: boolean, elapsed: number): { away: number; x: number; y: number } => {
       const { canvas } = canvasOf(800, 600)
-      const layer      = new MarkLayer(canvas, glyphs, lone)
+      const layer = new MarkLayer(canvas, glyphs, lone)
       layer.pour.advance(0, moving, 0, 1)
       layer.pour.advance(elapsed, moving, 10_000, 1)
       layer.paint(false, 1)
@@ -213,7 +232,6 @@ describe('useMarkLayer', () => {
     expect(drawnPixels(canvas)).toBeGreaterThan(0)
     expect(raf.pause).toHaveBeenCalled()
   })
-
 })
 
 describe('useMarkLayer on the page', () => {
@@ -225,7 +243,7 @@ describe('useMarkLayer on the page', () => {
   })
 
   it('pours every piece in on a page no taller than the layer', async () => {
-    const advance  = vi.spyOn(Pour.prototype, 'advance')
+    const advance = vi.spyOn(Pour.prototype, 'advance')
     const { home } = await mounted()
     vi.spyOn(home, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600))
     loop.frame!({ delta: 16, timestamp: 16 })
@@ -249,7 +267,6 @@ describe('useMarkLayer on the page', () => {
     expect(home.style.getPropertyValue('--sc-front-fade')).toBe('')
     expect(drawnPixels(canvas)).toBeGreaterThan(0)
   })
-
 })
 
 describe('useMarkLayer on a change', () => {

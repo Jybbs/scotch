@@ -1,4 +1,4 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import { vi } from 'vitest'
@@ -10,8 +10,8 @@ import { docsDir, publicDir } from '../../../docs/.vitepress/lib/site/paths.ts'
  * answered, each as its address beside the range it named.
  */
 export interface Bucket {
-  fetch    : typeof globalThis.fetch
-  requests : string[]
+  fetch: typeof globalThis.fetch
+  requests: string[]
 }
 
 /**
@@ -22,9 +22,7 @@ export const ORIGIN = 'https://store.test'
 /**
  * The bytes of the reader `rs:wasm` builds from the crate.
  */
-export const module = fs.readFileSync(
-  path.join(docsDir(import.meta.url), '.vitepress/lib/games/crate/scotch_bg.wasm')
-)
+export const module = fs.readFileSync(path.join(docsDir(import.meta.url), '.vitepress/lib/games/crate/scotch_bg.wasm'))
 
 /**
  * The game the Viewer opens on.
@@ -49,7 +47,11 @@ function answer(name: string, range: string | null, status: number): Response {
   if (!fs.existsSync(new URL(`../lib/games/fixtures/${name}`, import.meta.url))) {
     return new Response(null, { status: 404 })
   }
-  const [from = 0, to = 0] = /bytes=(\d+)-(\d+)/u.exec(range ?? '')?.slice(1).map(Number) ?? []
+  const [from = 0, to = 0] =
+    /bytes=(\d+)-(\d+)/u
+      .exec(range ?? '')
+      ?.slice(1)
+      .map(Number) ?? []
   return new Response(fixture(name).slice(from, to + 1), { status })
 }
 
@@ -59,8 +61,8 @@ function answer(name: string, range: string | null, status: number): Response {
  */
 export function bucket(status = 206): Bucket {
   const requests: string[] = []
-  const fetch              = vi.fn<typeof globalThis.fetch>((input, init) => {
-    const url   = String(input)
+  const fetch = vi.fn<typeof globalThis.fetch>((input, init) => {
+    const url = String(input)
     const range = new Headers(init?.headers).get('Range')
     requests.push(range ? `${url} ${range}` : url)
     return Promise.resolve(answer(url.slice(ORIGIN.length + 1), range, status))

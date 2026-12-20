@@ -1,6 +1,6 @@
 import { type VueWrapper, flushPromises } from '@vue/test-utils'
-import { test as base, vi }               from 'vitest'
-import { createApp }                      from 'vue'
+import { test as base, vi } from 'vitest'
+import { createApp } from 'vue'
 
 /**
  * Extends Vitest's `test` with a `clock` fixture, Vitest's fake timers standing

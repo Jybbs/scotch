@@ -13,7 +13,7 @@ describe('frontOf', () => {
 
   it('writes each decimal key as the 16 hex digits of its 64 bits', () => {
     const keys = ['255', '18446744073709551615']
-    const raw  = { ...examples.front, submitted: { ...examples.front.submitted, keys } }
+    const raw = { ...examples.front, submitted: { ...examples.front.submitted, keys } }
     expect(frontOf(raw).keys.submitted).toEqual(['00000000000000ff', 'ffffffffffffffff'])
   })
 })
@@ -31,8 +31,12 @@ describe('moveAt', () => {
 })
 
 describe('same', () => {
-  it.each([[6, false], [7, true], [12, true], [13, false]] as const)(
-    'reads whether the keys match at ply %i as %s', (ply, matched) => {
-      expect(same(front, ply)).toBe(matched)
-    })
+  it.each([
+    [6, false],
+    [7, true],
+    [12, true],
+    [13, false]
+  ] as const)('reads whether the keys match at ply %i as %s', (ply, matched) => {
+    expect(same(front, ply)).toBe(matched)
+  })
 })

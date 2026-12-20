@@ -1,15 +1,14 @@
 import type { Position } from '../methods/example.ts'
-import * as motion       from '../methods/motion.ts'
-import { PieceLayer }    from '../methods/piece-layer.ts'
-import * as squares      from '../methods/squares.ts'
+import * as motion from '../methods/motion.ts'
+import { PieceLayer } from '../methods/piece-layer.ts'
+import * as squares from '../methods/squares.ts'
 
 /**
  * Reads each piece a position holds as the board's layer places it, by the
  * number it keeps from the line's first position.
  */
 export function placedOf(position: Position): Map<string, squares.Placed> {
-  return new Map(position.standing.map(({ id, piece, square }) =>
-    [String(id), { ghost: false, opacity: 1, piece, square }]))
+  return new Map(position.standing.map(({ id, piece, square }) => [String(id), { ghost: false, opacity: 1, piece, square }]))
 }
 
 /**
@@ -20,9 +19,9 @@ export function placedOf(position: Position): Map<string, squares.Placed> {
  * the mark on the square the last move landed on.
  */
 export class SplitBoard {
-  readonly #board   : HTMLElement
-  readonly #pieces  : PieceLayer
-  readonly #running : Animation[] = []
+  readonly #board: HTMLElement
+  readonly #pieces: PieceLayer
+  readonly #running: Animation[] = []
 
   /**
    * Takes over a board as drawn, reading each piece node it holds by its name.
@@ -31,7 +30,7 @@ export class SplitBoard {
    *   board : The board, holding its layer of pieces and the landed mark.
    */
   constructor(board: HTMLElement) {
-    this.#board  = board
+    this.#board = board
     this.#pieces = new PieceLayer(board)
   }
 
@@ -47,10 +46,7 @@ export class SplitBoard {
     motion.settleAll(this.#running)
     this.#pieces.place(placedOf(position), how, this.#running)
     const landed = this.#board.querySelector<HTMLElement>('[data-landed]')!
-    const to     = position.to
-    motion.moveNode(landed, how, this.#running, to === null ? { opacity: 0 } : {
-      opacity   : 1,
-      transform : squares.squareAt(to)
-    })
+    const to = position.to
+    motion.moveNode(landed, how, this.#running, to === null ? { opacity: 0 } : { opacity: 1, transform: squares.squareAt(to) })
   }
 }

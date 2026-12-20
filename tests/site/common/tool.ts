@@ -1,7 +1,7 @@
 import { type VueWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach }                                                from 'vitest'
+import { afterEach } from 'vitest'
 
-import { Tool }         from '../../../docs/.vitepress/theme/components/viewer/tool.ts'
+import { Tool } from '../../../docs/.vitepress/theme/components/viewer/tool.ts'
 import { test as base } from './clock.ts'
 
 /**
@@ -28,7 +28,7 @@ export const test = base.extend<{ tool: typeof mountedTool }>({
     })
     clock.advanceTimersByTime(5000)
     clear()
-    mounts.forEach(wrapper => {
+    mounts.forEach((wrapper) => {
       wrapper.unmount()
     })
   }
@@ -42,7 +42,7 @@ function clear(): void {
 /**
  * Mounts the Viewer into the document, as its page does.
  */
-export function mountedTool(): { root: HTMLElement, wrapper: ReturnType<typeof mount<typeof Tool>> } {
+export function mountedTool(): { root: HTMLElement; wrapper: ReturnType<typeof mount<typeof Tool>> } {
   const wrapper = mount(Tool, { attachTo: document.body })
   return { root: wrapper.element as HTMLElement, wrapper }
 }
@@ -52,8 +52,7 @@ export function mountedTool(): { root: HTMLElement, wrapper: ReturnType<typeof m
  * moves offered that match.
  */
 export function said(wrapper: VueWrapper): string[] {
-  return ['p:has(> button[title])', 'p[role=status]', '#sc-viewer-guess-note']
-    .map(name => wrapper.get(name).text())
+  return ['p:has(> button[title])', 'p[role=status]', '#sc-viewer-guess-note'].map((name) => wrapper.get(name).text())
 }
 
 /**

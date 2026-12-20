@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { sceneOf }       from '../../../../docs/.vitepress/lib/readme/scene.ts'
-import { sheetsOf }      from '../../../../docs/.vitepress/lib/readme/sheets.ts'
+import { sceneOf } from '../../../../docs/.vitepress/lib/readme/scene.ts'
+import { sheetsOf } from '../../../../docs/.vitepress/lib/readme/sheets.ts'
 import { scene, shotAt } from '../../common/shots.ts'
 
 /**
@@ -32,10 +32,7 @@ describe('sheetsOf', () => {
   })
 
   it('leaves a cell empty where a game has no move for its ply', async () => {
-    const [full, short] = await Promise.all([
-      sheetsOf(shotAt(0, 0, 50, scene), 300, 0),
-      sheetsOf(shotAt(0, 0, 50, ended), 300, 0)
-    ])
+    const [full, short] = await Promise.all([sheetsOf(shotAt(0, 0, 50, scene), 300, 0), sheetsOf(shotAt(0, 0, 50, ended), 300, 0)])
     expect([movesIn(full), movesIn(short)]).toEqual([28, 27])
   })
 
@@ -45,8 +42,8 @@ describe('sheetsOf', () => {
     { chips: 2, faded: 0, frame: [3, 4], where: 'sliding between two moves' },
     { chips: 2, faded: 2, frame: [part, 0], where: 'sliding back to the start' }
   ])('draws $chips chips, $faded faded, $where', async ({ chips, faded, frame }) => {
-    const svg   = await sheetsOf(shotAt(frame[0]!, frame[1]), 300, 0)
+    const svg = await sheetsOf(shotAt(frame[0]!, frame[1]), 300, 0)
     const drawn = [...svg.matchAll(CHIP)].map(([chip]) => chip)
-    expect([drawn.length, drawn.filter(chip => chip.includes('opacity')).length]).toEqual([chips, faded])
+    expect([drawn.length, drawn.filter((chip) => chip.includes('opacity')).length]).toEqual([chips, faded])
   })
 })

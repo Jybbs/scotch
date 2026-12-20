@@ -1,18 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { MATCHED, PASSED } from '../../../../docs/.vitepress/lib/methods/passes.ts'
-import rules               from '../../../../docs/.vitepress/lib/rendered/rules.json' with { type: 'json' }
+import rules from '../../../../docs/.vitepress/lib/rendered/rules.json' with { type: 'json' }
 
 describe('PASSED', () => {
-  it('lists the four measures in the page\'s order', () => {
-    expect(PASSED.map(({ name }) => name))
-      .toEqual(['Runs starting later', 'Ties', 'Crowded positions', 'Rarer by another order'])
+  it("lists the four measures in the page's order", () => {
+    expect(PASSED.map(({ name }) => name)).toEqual(['Runs starting later', 'Ties', 'Crowded positions', 'Rarer by another order'])
   })
 
   it('reads each share from the figure the page sets, within rounding of the count it stands for', () => {
     const counts = [rules.later, rules.tied, rules.crowded, rules.transposed]
-    const errors = PASSED.map(({ share }, at) => Math.abs(share - 100 * counts[at]! / MATCHED))
-    expect(errors.every(error => error <= 0.5)).toBe(true)
+    const errors = PASSED.map(({ share }, at) => Math.abs(share - (100 * counts[at]!) / MATCHED))
+    expect(errors.every((error) => error <= 0.5)).toBe(true)
   })
 
   it('boxes the positions before the run where the run starts later', () => {
@@ -49,16 +48,12 @@ describe('PASSED', () => {
 })
 
 describe('PASSED as read from its picks', () => {
-  it('names the tie\'s and the transposed game\'s matches each from its own pick', async () => {
+  it("names the tie's and the transposed game's matches each from its own pick", async () => {
     vi.resetModules()
     vi.doMock('../../../../docs/.vitepress/lib/rendered/rules.json', () => ({
       default: {
         ...rules,
-        picked: {
-          ...rules.picked,
-          passing : { ...rules.picked.passing, stored: -1 },
-          tied    : { ...rules.picked.tied, stored: -2 }
-        }
+        picked: { ...rules.picked, passing: { ...rules.picked.passing, stored: -1 }, tied: { ...rules.picked.tied, stored: -2 } }
       }
     }))
     const { PASSED: moved } = await import('../../../../docs/.vitepress/lib/methods/passes.ts')

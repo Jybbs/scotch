@@ -4,4 +4,4 @@
 #MISE description = "Serve the site locally, reloading a page as it is edited, and passing any further arguments to VitePress"
 #MISE dir         = "docs"
 
-node_modules/.bin/vitepress dev "$@"
+bun --no-orphans run ./node_modules/.bin/vitepress dev "$@"

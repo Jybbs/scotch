@@ -1,7 +1,7 @@
-import { squareName }                   from '../reference/pieces.ts'
+import { squareName } from '../reference/pieces.ts'
 import { type Piece, pieceKind, white } from '../site/pieces.ts'
-import type { Hop }                     from './placements.ts'
-import { type Facing, SQUARE }          from './trail.ts'
+import type { Hop } from './placements.ts'
+import { type Facing, SQUARE } from './trail.ts'
 
 /**
  * Takes a move on a board from the pointer: a press on a piece of the side to
@@ -11,8 +11,8 @@ import { type Facing, SQUARE }          from './trail.ts'
  * picks that piece instead, and a tap on the picked square lets it go.
  */
 export class Picking {
-  #held    = false
-  #picked? : number
+  #held = false
+  #picked?: number
 
   /**
    * The square whose piece is picked, `undefined` while none is.
@@ -26,7 +26,7 @@ export class Picking {
    */
   drop(): void {
     this.#picked = undefined
-    this.#held   = false
+    this.#held = false
   }
 
   /**
@@ -39,7 +39,7 @@ export class Picking {
   press(square: number, standing: readonly (Piece | undefined)[], whiteMoves: boolean): Hop | undefined {
     const piece = standing[square]
     if (piece && white(piece) === whiteMoves) {
-      this.#held   = square !== this.#picked
+      this.#held = square !== this.#picked
       this.#picked = this.#held ? square : undefined
       return undefined
     }
@@ -84,6 +84,6 @@ export function squareAt(x: number, y: number, facing: Facing): number | undefin
  */
 export function writtenOf(hop: Hop, standing: readonly (Piece | undefined)[]): string {
   const piece = standing[hop.from]
-  const kind  = piece && pieceKind(piece) !== 'p' ? piece.toUpperCase() : ''
+  const kind = piece && pieceKind(piece) !== 'p' ? piece.toUpperCase() : ''
   return `${kind}${squareName(hop.from)}-${squareName(hop.to)}`
 }

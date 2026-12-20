@@ -1,5 +1,5 @@
-import type { Side }   from './examples.ts'
-import * as games      from './games.ts'
+import type { Side } from './examples.ts'
+import * as games from './games.ts'
 import type { Loaded } from './loaded.ts'
 
 /**
@@ -9,7 +9,7 @@ import type { Loaded } from './loaded.ts'
 const WIDTH = 79
 
 function quoted(value: string): string {
-  return `"${value.replaceAll(/["\\]/gu, mark => `\\${mark}`)}"`
+  return `"${value.replaceAll(/["\\]/gu, (mark) => `\\${mark}`)}"`
 }
 
 /**
@@ -51,9 +51,8 @@ export function movesOf(from: number, side: Side): string[] {
  */
 export function pgnOf(loaded: Loaded): string {
   const { stored, submitted } = loaded.match
-  const tags                  = Object.entries(submitted.headers)
-    .map(([name, value]) => `[${name} ${quoted(value ?? '')}]`)
-  const words  = movesOf(0, submitted)
+  const tags = Object.entries(submitted.headers).map(([name, value]) => `[${name} ${quoted(value ?? '')}]`)
+  const words = movesOf(0, submitted)
   const shared = loaded.shared
   if (stored && shared && loaded.parting) {
     const line = movesOf(shared.last + loaded.offset, stored)

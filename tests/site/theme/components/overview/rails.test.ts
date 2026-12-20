@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }                 from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h }                   from 'vue'
+import { defineComponent, h } from 'vue'
 
-import * as rails           from '../../../../../docs/.vitepress/lib/overview/rails.ts'
+import * as rails from '../../../../../docs/.vitepress/lib/overview/rails.ts'
 import { OVERVIEW_WIDGETS } from '../../../../../docs/.vitepress/theme/components/overview/index.ts'
-import { Rails }            from '../../../../../docs/.vitepress/theme/components/overview/rails.ts'
-import { reduceMotion }     from '../../../common/motion.ts'
+import { Rails } from '../../../../../docs/.vitepress/theme/components/overview/rails.ts'
+import { reduceMotion } from '../../../common/motion.ts'
 
 /**
  * Sends a pointer event to the rails' drawing at a share of the way across it,
@@ -41,18 +41,19 @@ describe('Rails', () => {
     const wrapper = mount(Rails)
     expect(wrapper.findAll('rect[data-game]')).toHaveLength(rails.squaresOf(rails.example).length)
     expect(wrapper.find('svg[role=img] > rect:first-child').attributes('data-on')).toBeUndefined()
-    expect(wrapper.find('p[aria-live]').text())
-      .toBe('positions shared36Yours22. c6Kasparov vs. Sosonko22. Bc2')
+    expect(wrapper.find('p[aria-live]').text()).toBe('positions shared36Yours22. c6Kasparov vs. Sosonko22. Bc2')
   })
 
   it('shades the shared squares as a board does, light and dark by turns', () => {
-    const tones = mount(Rails).findAll('rect[data-game=both]').map(square => square.attributes('data-tone'))
+    const tones = mount(Rails)
+      .findAll('rect[data-game=both]')
+      .map((square) => square.attributes('data-tone'))
     expect(tones.slice(0, 2)).toEqual(['dark', 'light'])
   })
 
   it('reads the position under the pointer into the key, the start mark at the first', async () => {
     const wrapper = mount(Rails)
-    const band    = (): ReturnType<typeof wrapper.find> => wrapper.find('svg[role=img] > rect:first-child')
+    const band = (): ReturnType<typeof wrapper.find> => wrapper.find('svg[role=img] > rect:first-child')
     await point(wrapper, 'pointermove', 0)
     expect(wrapper.find('p[aria-live] [data-start]').exists()).toBe(true)
     expect(wrapper.find('rect[data-lit]').attributes('data-game')).toBe('submitted')
@@ -80,8 +81,8 @@ describe('Rails’ replay', () => {
 
   it('fades the parting line in after the run, still under reduced motion', async () => {
     const { delay, duration, keys } = rails.cutReplayOf(rails.example)
-    const wrapper                   = mount(Rails)
-    const cut                       = wrapper.find('line').element
+    const wrapper = mount(Rails)
+    const cut = wrapper.find('line').element
     await wrapper.find('svg[role=img]').trigger('pointerenter')
     const at = animate.mock.contexts.indexOf(cut)
     expect(animate.mock.calls[at]).toEqual([keys, { delay, duration, fill: 'backwards' }])

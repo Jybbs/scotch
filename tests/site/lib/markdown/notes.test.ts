@@ -1,18 +1,11 @@
 // @vitest-environment happy-dom
-import { createMarkdownRenderer }              from 'vitepress'
+import { createMarkdownRenderer } from 'vitepress'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { citeMark } from '../../../../docs/.vitepress/lib/markdown/citing.ts'
-import {
-  CITED,
-  PICKED,
-  anchored,
-  citationOf,
-  clauseOf,
-  pick
-} from '../../../../docs/.vitepress/lib/markdown/notes.ts'
+import { CITED, PICKED, anchored, citationOf, clauseOf, pick } from '../../../../docs/.vitepress/lib/markdown/notes.ts'
 
-const md   = await createMarkdownRenderer('/tmp', { config: citeMark, highlight: () => '' })
+const md = await createMarkdownRenderer('/tmp', { config: citeMark, highlight: () => '' })
 const PAGE = [
   'Keys hash a board.[^zobrist1970] Two games share a run, and the rule reads it.[^gusfield1997][^fide2023]',
   '',
@@ -44,13 +37,13 @@ describe('citationOf', () => {
   })
 
   it('reads a way back as the citation it returns to', () => {
-    const doc  = page()
+    const doc = page()
     const back = doc.querySelector('a.footnote-backref[href="#footnote-ref-gusfield1997"]')!
     expect(citationOf(back, doc)).toBe(mark('footnote-ref-gusfield1997'))
   })
 
   it('reads a way back whose citation the page no longer holds as no citation', () => {
-    const doc  = page()
+    const doc = page()
     const back = doc.querySelector('a.footnote-backref[href="#footnote-ref-gusfield1997"]')!
     mark('footnote-ref-gusfield1997').remove()
     expect(citationOf(back, doc)).toBeNull()
@@ -95,8 +88,7 @@ describe('pick', () => {
   it("picks out the citation, its source's entry, and the way back to that citation", () => {
     const doc = page()
     pick(mark('footnote-ref-gusfield1997'), doc)
-    expect([...doc.querySelectorAll(`[${PICKED}]`)].map(node => node.id))
-      .toEqual(['footnote-ref-gusfield1997', 'footnote-gusfield1997'])
+    expect([...doc.querySelectorAll(`[${PICKED}]`)].map((node) => node.id)).toEqual(['footnote-ref-gusfield1997', 'footnote-gusfield1997'])
     expect(doc.querySelector('[aria-current]')!.getAttribute('href')).toBe('#footnote-ref-gusfield1997')
   })
 
@@ -104,14 +96,25 @@ describe('pick', () => {
     const doc = page()
     pick(mark('footnote-ref-gusfield1997'), doc)
     pick(mark('footnote-ref-zobrist1970'), doc)
-    expect([...doc.querySelectorAll(`[${PICKED}], [aria-current]`)].map(node => node.id))
-      .toEqual(['footnote-ref-zobrist1970', 'footnote-zobrist1970', ''])
+    expect([...doc.querySelectorAll(`[${PICKED}], [aria-current]`)].map((node) => node.id)).toEqual([
+      'footnote-ref-zobrist1970',
+      'footnote-zobrist1970',
+      ''
+    ])
   })
 
   it('registers the clause as the highlight the stylesheet draws, and removes it where no clause is spanned', () => {
     const highlights = new Map<string, unknown>()
     const { escape } = CSS
-    vi.stubGlobal('Highlight', class { range: Range; constructor(range: Range) { this.range = range } })
+    vi.stubGlobal(
+      'Highlight',
+      class {
+        range: Range
+        constructor(range: Range) {
+          this.range = range
+        }
+      }
+    )
     vi.stubGlobal('CSS', { escape, highlights })
     const doc = page()
     pick(mark('footnote-ref-zobrist1970'), doc)

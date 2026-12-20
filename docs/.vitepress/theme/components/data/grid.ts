@@ -13,10 +13,10 @@ export type Aiming = (to: commands.Aim) => Record<string, unknown>
  * and whether the picked tab shows the verb, picked alone or among them all.
  */
 interface Verbed {
-  aim    : commands.Aim
-  aimAt  : Aiming
-  shown  : boolean
-  single : boolean
+  aim: commands.Aim
+  aimAt: Aiming
+  shown: boolean
+  single: boolean
 }
 
 /**
@@ -34,18 +34,17 @@ export const DOT = 'inline-block size-2 rounded-full bg-(--sc-commands-hue)'
  * an aimed row or file, and the link's color on an aimed square.
  */
 export const FILLS = {
-  aimed  : 'bg-(--sc-data-tint)!',
-  clear  : 'bg-transparent!',
-  ground : 'bg-raised!',
-  hue    : 'bg-[color-mix(in_oklab,var(--sc-commands-hue)_7%,var(--sc-data-page))]!',
-  picked : 'bg-[color-mix(in_oklab,var(--sc-commands-hue)_16%,var(--sc-data-page))]!',
-  square : 'bg-[color-mix(in_oklab,var(--sc-data-link)_22%,var(--sc-data-page))]!'
+  aimed: 'bg-(--sc-data-tint)!',
+  clear: 'bg-transparent!',
+  ground: 'bg-raised!',
+  hue: 'bg-[color-mix(in_oklab,var(--sc-commands-hue)_7%,var(--sc-data-page))]!',
+  picked: 'bg-[color-mix(in_oklab,var(--sc-commands-hue)_16%,var(--sc-data-page))]!',
+  square: 'bg-[color-mix(in_oklab,var(--sc-data-link)_22%,var(--sc-data-page))]!'
 }
 /**
  * The ring a cell takes while it holds the focus.
  */
-export const FOCUS = 'focus-visible:outline-2 focus-visible:-outline-offset-2 '
-                   + 'focus-visible:outline-(--sc-data-link)'
+export const FOCUS = 'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--sc-data-link)'
 /**
  * A cell clear of the page's table rules, its type in the body weight.
  */
@@ -53,21 +52,17 @@ export const FRAME = '[border:0]! font-normal!'
 /**
  * The mark of what a command does to a file, a square ruled in its color.
  */
-const MARK = 'box-border inline-block flex-none rounded-[2px] border-[1.5px] transition-opacity '
-           + 'duration-fade ease-glide'
+const MARK = 'box-border inline-block flex-none rounded-[2px] border-[1.5px] transition-opacity duration-fade ease-glide'
 /**
  * The colors of a mark, ruled and filled for a write and hollow for a read, in
  * the link's color in the key and larger in the verb's hue in the grid.
  */
 const MARKS = {
-  cell : {
-    reads  : 'size-3.5 align-middle border-(--sc-commands-hue) bg-(--sc-data-page)',
-    writes : 'size-3.5 align-middle border-(--sc-commands-hue) bg-(--sc-commands-hue)'
+  cell: {
+    reads: 'size-3.5 align-middle border-(--sc-commands-hue) bg-(--sc-data-page)',
+    writes: 'size-3.5 align-middle border-(--sc-commands-hue) bg-(--sc-commands-hue)'
   },
-  key  : {
-    reads  : 'size-2.5 border-(--sc-data-link) bg-(--sc-data-page)',
-    writes : 'size-2.5 border-(--sc-data-link) bg-(--sc-data-link)'
-  }
+  key: { reads: 'size-2.5 border-(--sc-data-link) bg-(--sc-data-page)', writes: 'size-2.5 border-(--sc-data-link) bg-(--sc-data-link)' }
 } satisfies Record<string, Record<commands.Kind, string>>
 /**
  * The noun ending a command's path, set one line under its verb in a narrow
@@ -90,8 +85,9 @@ const SPOKEN = 'absolute h-px w-px overflow-hidden [clip-path:inset(50%)] whites
  * The parts of a command's path before its noun, each followed by the arrow
  * that leads to the next, set one over the next in a narrow grid.
  */
-const STEP = "whitespace-nowrap text-(--sc-data-quiet) after:whitespace-normal after:content-[' ›__'] "
-           + "@max-[36rem]:block @max-[36rem]:after:content-[' ›']"
+const STEP =
+  "whitespace-nowrap text-(--sc-data-quiet) after:whitespace-normal after:content-[' ›__'] " +
+  "@max-[36rem]:block @max-[36rem]:after:content-[' ›']"
 /**
  * The columns a verb's row spans: the commands', each file's, and the gap
  * between each two folders.
@@ -105,7 +101,10 @@ export const GAP = [FRAME, FILLS.clear, 'p-0! text-center!']
  * The header of a command's row, edged in its verb's hue.
  */
 const NAME = [
-  FRAME, FOCUS, SHIFT, 'pt-1! pr-1.5! pb-1! pl-3! text-left! @max-[36rem]:py-[7px]!',
+  FRAME,
+  FOCUS,
+  SHIFT,
+  'pt-1! pr-1.5! pb-1! pl-3! text-left! @max-[36rem]:py-[7px]!',
   'shadow-[inset_3px_0_0_var(--sc-commands-hue)]'
 ]
 /**
@@ -121,7 +120,9 @@ const SQUARE = [FRAME, FOCUS, 'px-1.5! py-1! text-center!']
  * gives.
  */
 const VERB = [
-  FRAME, FILLS.clear, 'pt-[18px]! pr-1.5! pb-1.5! pl-3! -indent-3 text-left! font-body!',
+  FRAME,
+  FILLS.clear,
+  'pt-[18px]! pr-1.5! pb-1.5! pl-3! -indent-3 text-left! font-body!',
   'text-[0.8125rem]/[20px]! text-(--sc-data-quiet)! not-italic normal-nums'
 ]
 /**
@@ -135,19 +136,18 @@ const VERB_NAME = [CODE, 'mr-2.5 text-[0.875rem]/[24px]! font-bold!']
  */
 function commandRow(command: commands.Command, verb: commands.Verb, verbed: Verbed): VNode {
   const on = commands.reaches(verbed.aim, command.name, null)
-  return h('tr', { 'class': ROW, 'data-on': on || undefined }, [
-    h('th', {
-      ...verbed.aimAt({ command: command.name }),
-      class : [NAME, filled(on, verbed)],
-      scope : 'row'
-    }, h('code', { class: [PATH, on ? 'font-bold!' : 'font-medium!', inked(on, verbed.shown)] }, [
-      h('span', { class: STEP }, 'scotch'), h('span', { class: STEP }, verb),
-      h('b', { class: [NOUN, on ? 'text-(--sc-data-link)' : ''] }, command.noun)
-    ])),
+  return h('tr', { class: ROW, 'data-on': on || undefined }, [
+    h(
+      'th',
+      { ...verbed.aimAt({ command: command.name }), class: [NAME, filled(on, verbed)], scope: 'row' },
+      h('code', { class: [PATH, on ? 'font-bold!' : 'font-medium!', inked(on, verbed.shown)] }, [
+        h('span', { class: STEP }, 'scotch'),
+        h('span', { class: STEP }, verb),
+        h('b', { class: [NOUN, on ? 'text-(--sc-data-link)' : ''] }, command.noun)
+      ])
+    ),
     ...commands.FILES.flatMap((file, column) => [
-      column > 0 && file.folder !== commands.FILES[column - 1]!.folder
-        ? h('td', { 'aria-hidden': 'true', 'class': GAP })
-        : null,
+      column > 0 && file.folder !== commands.FILES[column - 1]!.folder ? h('td', { 'aria-hidden': 'true', class: GAP }) : null,
       square(column, command, file, on, verbed)
     ])
   ])
@@ -184,24 +184,20 @@ function spoken(command: commands.Command, file: commands.File, kind: commands.K
  * Draws the square where a command meets a file, a mark where the command
  * writes or reads it, in the link's color while it is aimed.
  */
-function square(
-  column  : number,
-  command : commands.Command,
-  file    : commands.File,
-  on      : boolean,
-  verbed  : Verbed
-): VNode {
+function square(column: number, command: commands.Command, file: commands.File, on: boolean, verbed: Verbed): VNode {
   const kind = commands.edgeOf(command.name, file.path)
-  const aim  = commands.reaches(verbed.aim, command.name, file.path)
-  return h('td', {
-    ...verbed.aimAt({ square: [commands.COMMANDS.indexOf(command), column] }),
-    'class'     : [SQUARE, aim ? FILLS.square : filled(on, verbed), kind ? SHIFT : ''],
-    'data-kind' : kind,
-    'data-on'   : aim || undefined,
-    'tabindex'  : kind ? 0 : -1
-  }, kind
-    ? [mark(kind, 'cell', verbed.shown), h('span', { class: SPOKEN }, spoken(command, file, kind))]
-    : [])
+  const aim = commands.reaches(verbed.aim, command.name, file.path)
+  return h(
+    'td',
+    {
+      ...verbed.aimAt({ square: [commands.COMMANDS.indexOf(command), column] }),
+      class: [SQUARE, aim ? FILLS.square : filled(on, verbed), kind ? SHIFT : ''],
+      'data-kind': kind,
+      'data-on': aim || undefined,
+      tabindex: kind ? 0 : -1
+    },
+    kind ? [mark(kind, 'cell', verbed.shown), h('span', { class: SPOKEN }, spoken(command, file, kind))] : []
+  )
 }
 
 /**
@@ -209,11 +205,15 @@ function square(
  * help gives, quiet where the picked tab leaves it out.
  */
 function verbHead(shown: boolean, verb: commands.Verb): VNode {
-  return h('tr', { class: ROW }, h('th', { class: VERB, colspan: WIDTH, scope: 'rowgroup' }, [
-    h('i', { 'aria-hidden': 'true', 'class': [DOT, 'mr-1'] }),
-    h('code', { class: [VERB_NAME, shown ? 'text-(--sc-data-ink)!' : 'text-(--sc-data-quiet)!'] }, verb),
-    h('span', commands.GROUPS[verb])
-  ]))
+  return h(
+    'tr',
+    { class: ROW },
+    h('th', { class: VERB, colspan: WIDTH, scope: 'rowgroup' }, [
+      h('i', { 'aria-hidden': 'true', class: [DOT, 'mr-1'] }),
+      h('code', { class: [VERB_NAME, shown ? 'text-(--sc-data-ink)!' : 'text-(--sc-data-quiet)!'] }, verb),
+      h('span', commands.GROUPS[verb])
+    ])
+  )
 }
 
 /**
@@ -222,11 +222,11 @@ function verbHead(shown: boolean, verb: commands.Verb): VNode {
  * mark and a read a hollow one, with a gap between two folders.
  */
 export function group(aim: commands.Aim, aimAt: Aiming, tab: commands.Tab, verb: commands.Verb): VNode {
-  const shown  = tab === 'all' || tab === verb
+  const shown = tab === 'all' || tab === verb
   const verbed = { aim, aimAt, shown, single: tab !== 'all' }
-  return h('tbody', { 'data-in': shown ? '' : undefined, 'style': hue(verb) }, [
+  return h('tbody', { 'data-in': shown ? '' : undefined, style: hue(verb) }, [
     verbHead(shown, verb),
-    ...commands.commandsOf(verb).map(command => commandRow(command, verb, verbed))
+    ...commands.commandsOf(verb).map((command) => commandRow(command, verb, verbed))
   ])
 }
 
@@ -242,9 +242,5 @@ export function hue(verb: commands.Verb): Record<string, string> {
  * the grid, faded on a row the picked tab leaves out.
  */
 export function mark(kind: commands.Kind, place: keyof typeof MARKS, shown: boolean = true): VNode {
-  return h('i', {
-    'aria-hidden' : 'true',
-    'class'       : [MARK, MARKS[place][kind], shown ? '' : 'opacity-30'],
-    'data-kind'   : kind
-  })
+  return h('i', { 'aria-hidden': 'true', class: [MARK, MARKS[place][kind], shown ? '' : 'opacity-30'], 'data-kind': kind })
 }

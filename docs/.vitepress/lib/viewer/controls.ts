@@ -8,8 +8,8 @@ import type { Loaded } from './loaded.ts'
  * where it goes nowhere.
  */
 export interface Control extends Key {
-  group : keyof typeof GROUPS
-  to    : (loaded: Loaded, cursor: number) => number | undefined
+  group: keyof typeof GROUPS
+  to: (loaded: Loaded, cursor: number) => number | undefined
 }
 
 /**
@@ -18,11 +18,11 @@ export interface Control extends Key {
  * naming what it does.
  */
 export interface Key {
-  cap   : string
-  keys  : readonly string[]
-  label : string
-  name  : string
-  title : string
+  cap: string
+  keys: readonly string[]
+  label: string
+  name: string
+  title: string
 }
 
 /**
@@ -34,58 +34,42 @@ export interface Key {
  */
 export const CONTROLS: readonly Control[] = [
   {
-    cap   : '↑',
-    group : 'step',
-    keys  : ['ArrowUp', 'Home'],
-    label : 'Start',
-    name  : 'start',
-    title : 'To the starting position',
-    to    : loaded => loaded.first
+    cap: '↑',
+    group: 'step',
+    keys: ['ArrowUp', 'Home'],
+    label: 'Start',
+    name: 'start',
+    title: 'To the starting position',
+    to: (loaded) => loaded.first
+  },
+  { cap: '←', group: 'step', keys: ['ArrowLeft'], label: 'Back', name: 'back', title: 'Back one ply', to: (_, cursor) => cursor - 1 },
+  { cap: '→', group: 'step', keys: ['ArrowRight'], label: 'Next', name: 'next', title: 'On one ply', to: (_, cursor) => cursor + 1 },
+  {
+    cap: '↓',
+    group: 'step',
+    keys: ['ArrowDown', 'End'],
+    label: 'End',
+    name: 'end',
+    title: 'To the last position',
+    to: (loaded) => loaded.last
   },
   {
-    cap   : '←',
-    group : 'step',
-    keys  : ['ArrowLeft'],
-    label : 'Back',
-    name  : 'back',
-    title : 'Back one ply',
-    to    : (_, cursor) => cursor - 1
+    cap: 'M',
+    group: 'run',
+    keys: ['m'],
+    label: 'Meet',
+    name: 'meet',
+    title: 'To the first position the two share',
+    to: (loaded) => loaded.shared?.meet
   },
   {
-    cap   : '→',
-    group : 'step',
-    keys  : ['ArrowRight'],
-    label : 'Next',
-    name  : 'next',
-    title : 'On one ply',
-    to    : (_, cursor) => cursor + 1
-  },
-  {
-    cap   : '↓',
-    group : 'step',
-    keys  : ['ArrowDown', 'End'],
-    label : 'End',
-    name  : 'end',
-    title : 'To the last position',
-    to    : loaded => loaded.last
-  },
-  {
-    cap   : 'M',
-    group : 'run',
-    keys  : ['m'],
-    label : 'Meet',
-    name  : 'meet',
-    title : 'To the first position the two share',
-    to    : loaded => loaded.shared?.meet
-  },
-  {
-    cap   : 'P',
-    group : 'run',
-    keys  : ['p'],
-    label : 'Part',
-    name  : 'part',
-    title : 'To the move where the two part',
-    to    : loaded => loaded.partAt
+    cap: 'P',
+    group: 'run',
+    keys: ['p'],
+    label: 'Part',
+    name: 'part',
+    title: 'To the move where the two part',
+    to: (loaded) => loaded.partAt
   }
 ]
 /**
@@ -93,23 +77,17 @@ export const CONTROLS: readonly Control[] = [
  * the stored game is covered, beside the key that takes it.
  */
 export const COVER: Key = {
-  cap   : 'C',
-  keys  : ['c'],
-  label : 'Cover',
-  name  : 'cover',
-  title : 'Cover the stored game’s moves past this position'
+  cap: 'C',
+  keys: ['c'],
+  label: 'Cover',
+  name: 'cover',
+  title: 'Cover the stored game’s moves past this position'
 }
 /**
  * The control turning both boards to the other side, which presses while the
  * boards face Black's, beside the key that takes it.
  */
-export const FLIP: Key = {
-  cap   : 'F',
-  keys  : ['f'],
-  label : 'Flip',
-  name  : 'flip',
-  title : 'Turn both boards to the other side'
-}
+export const FLIP: Key = { cap: 'F', keys: ['f'], label: 'Flip', name: 'flip', title: 'Turn both boards to the other side' }
 /**
  * The two groups the controls sit in, in the order the pill sets them, each
  * beside the name a screen reader gives it.
@@ -120,7 +98,7 @@ export const GROUPS = { step: 'Step', run: 'The shared run' } as const
  * Finds the control a key takes, the letters in either case.
  */
 export function controlOf(key: string): Control | undefined {
-  return CONTROLS.find(control => control.keys.some(each => each.toLowerCase() === key.toLowerCase()))
+  return CONTROLS.find((control) => control.keys.some((each) => each.toLowerCase() === key.toLowerCase()))
 }
 
 /**

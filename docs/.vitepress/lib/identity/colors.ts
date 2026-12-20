@@ -11,11 +11,11 @@ type Space = 'oklab' | 'srgb'
 function channels(hex: string): Rgb {
   const value = /^#([0-9a-f]{6})$/iu.exec(hex)?.[1]
   if (value === undefined) throw new Error(`${hex} is not six hexadecimal digits behind a #`)
-  return [0, 2, 4].map(at => Number.parseInt(value.slice(at, at + 2), 16) / 255) as unknown as Rgb
+  return [0, 2, 4].map((at) => Number.parseInt(value.slice(at, at + 2), 16) / 255) as unknown as Rgb
 }
 
 function fromChannels(rgb: Rgb): string {
-  return `#${rgb.map(channel => byteHex(channel)).join('')}`
+  return `#${rgb.map((channel) => byteHex(channel)).join('')}`
 }
 
 function fromOklab([lightness, a, b]: Lab): Rgb {
@@ -38,7 +38,7 @@ function linear(channel: number): number {
 }
 
 function linearOf(hex: string): Rgb {
-  return channels(hex).map(channel => linear(channel)) as unknown as Rgb
+  return channels(hex).map((channel) => linear(channel)) as unknown as Rgb
 }
 
 /**
@@ -96,11 +96,11 @@ export function luminance(hex: string): number {
  */
 export function mix(first: string, share: number, second: string, space: Space = 'oklab'): string {
   const weight = share / 100
-  const blend  = <T extends readonly number[]>(a: T, b: T): T =>
+  const blend = <T extends readonly number[]>(a: T, b: T): T =>
     a.map((value, index) => value * weight + b[index]! * (1 - weight)) as unknown as T
 
   if (space === 'srgb') return fromChannels(blend(channels(first), channels(second)))
 
-  const [a, b] = [first, second].map(hex => oklab(linearOf(hex)))
-  return fromChannels(fromOklab(blend(a!, b!)).map(channel => gamma(channel)) as unknown as Rgb)
+  const [a, b] = [first, second].map((hex) => oklab(linearOf(hex)))
+  return fromChannels(fromOklab(blend(a!, b!)).map((channel) => gamma(channel)) as unknown as Rgb)
 }

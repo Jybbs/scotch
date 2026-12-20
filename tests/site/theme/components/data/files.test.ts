@@ -1,22 +1,22 @@
 // @vitest-environment happy-dom
 import { type DOMWrapper, type VueWrapper, flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, it, vi }                               from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import * as files       from '../../../../../docs/.vitepress/lib/data/files.ts'
-import { Files }        from '../../../../../docs/.vitepress/theme/components/data/files.ts'
-import { test }         from '../../../common/clock.ts'
-import { pressed }      from '../../../common/keys.ts'
+import * as files from '../../../../../docs/.vitepress/lib/data/files.ts'
+import { Files } from '../../../../../docs/.vitepress/theme/components/data/files.ts'
+import { test } from '../../../common/clock.ts'
+import { pressed } from '../../../common/keys.ts'
 import { reduceMotion } from '../../../common/motion.ts'
-import { resized }      from '../../../common/size.ts'
-import { onScreen }     from '../../../common/unfold.ts'
+import { resized } from '../../../common/size.ts'
+import { onScreen } from '../../../common/unfold.ts'
 
-vi.mock('@vueuse/core', async original => ({
-  ...await original<typeof import('@vueuse/core')>(),
+vi.mock('@vueuse/core', async (original) => ({
+  ...(await original<typeof import('@vueuse/core')>()),
   useElementSize: (await import('../../../common/size.ts')).useElementSize
 }))
 
-vi.mock('../../../../../docs/.vitepress/lib/data/files.ts', async original => ({
-  ...await original<typeof import('../../../../../docs/.vitepress/lib/data/files.ts')>(),
+vi.mock('../../../../../docs/.vitepress/lib/data/files.ts', async (original) => ({
+  ...(await original<typeof import('../../../../../docs/.vitepress/lib/data/files.ts')>()),
   LISTED: (await import('../../../lib/data/fixtures/listed.ts')).SAMPLE_LISTED
 }))
 
@@ -24,7 +24,7 @@ vi.mock('../../../../../docs/.vitepress/lib/data/files.ts', async original => ({
  * Finds the bands of the Openings drawing, each a group round its shaded rect.
  */
 function bands(list: VueWrapper): DOMWrapper<Element>[] {
-  return list.findAll('svg g').filter(group => group.find('rect[fill-opacity]').exists())
+  return list.findAll('svg g').filter((group) => group.find('rect[fill-opacity]').exists())
 }
 
 /**
@@ -38,13 +38,16 @@ function shown(list: VueWrapper): string {
  * Picks a section by its tab and waits for what it draws.
  */
 async function picked(list: VueWrapper, section: files.Section): Promise<void> {
-  await list.findAll('[role="tab"]').find(tab => tab.text().startsWith(section))!.trigger('click')
+  await list
+    .findAll('[role="tab"]')
+    .find((tab) => tab.text().startsWith(section))!
+    .trigger('click')
 }
 
 describe('Files', () => {
   it('opens on the Players, the archive under two sections on the card, a disc per dated archive', () => {
     const list = mount(Files)
-    expect(list.findAll('[role="tab"]').map(tab => tab.text())).toEqual(['Players4', 'Events5', 'Openings5'])
+    expect(list.findAll('[role="tab"]').map((tab) => tab.text())).toEqual(['Players4', 'Events5', 'Openings5'])
     expect(list.find('[aria-selected="true"]').text()).toBe('Players4')
     expect(list.findAll('circle[style]')).toHaveLength(3)
     expect(shown(list)).toBe('Henry Bird')
@@ -68,7 +71,7 @@ describe('Files', () => {
 
   it('steps the card along the marks on the arrow keys', async () => {
     const list = mount(Files)
-    const svg  = list.find('svg[role=group]').element
+    const svg = list.find('svg[role=group]').element
     expect(await pressed(svg, 'ArrowRight')).toBe(true)
     expect(shown(list)).toBe('Magnus Carlsen')
     expect(await pressed(svg, 'Tab')).toBe(false)
@@ -79,7 +82,7 @@ describe('Files', () => {
     await list.find('input').setValue('  MORPHY ')
     expect(list.findAll('[data-dim]')).toHaveLength(2)
     expect(list.find('label span').text()).toBe('1 of 3 Players')
-    expect(list.findAll('[role="tab"] small').map(count => count.text())).toEqual(['1', '0', '0'])
+    expect(list.findAll('[role="tab"] small').map((count) => count.text())).toEqual(['1', '0', '0'])
   })
 })
 
@@ -122,8 +125,7 @@ describe('Files, on the Openings', () => {
     await picked(list, 'Openings')
     await bands(list)[0]!.trigger('click')
     await flushPromises()
-    expect(list.findAll('text').at(-1)!.text())
-      .toBe('All openings  ›  1.e4   ·   press the open band to step back')
+    expect(list.findAll('text').at(-1)!.text()).toBe('All openings  ›  1.e4   ·   press the open band to step back')
     await bands(list)[0]!.trigger('click')
     await flushPromises()
     expect(list.findAll('text').at(-1)!.text()).toBe('All openings')
@@ -142,7 +144,7 @@ describe('Files, on the Openings', () => {
 describe('Files, as it comes into view', () => {
   test('unfolds its marks once, then stops', async ({ clock }) => {
     const report = onScreen()
-    const list   = mount(Files)
+    const list = mount(Files)
     await report()
     expect(list.find('svg[data-unfold]').exists()).toBe(true)
     clock.advanceTimersByTime(1800)
@@ -153,7 +155,7 @@ describe('Files, as it comes into view', () => {
   it('holds still for a reader who prefers reduced motion', async () => {
     reduceMotion()
     const report = onScreen()
-    const list   = mount(Files)
+    const list = mount(Files)
     await report()
     expect(list.find('svg[data-unfold]').exists()).toBe(false)
   })

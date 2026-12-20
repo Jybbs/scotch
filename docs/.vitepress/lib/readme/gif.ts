@@ -17,12 +17,12 @@ type Packed = number
  * the pixel beneath as it was, and how long it shows in milliseconds.
  */
 interface Patch {
-  delay   : number
-  height  : number
-  indices : Uint8Array
-  left    : number
-  top     : number
-  width   : number
+  delay: number
+  height: number
+  indices: Uint8Array
+  left: number
+  top: number
+  width: number
 }
 
 /**
@@ -48,9 +48,9 @@ function channelsOf(color: Packed): [number, number, number] {
 
 function cut(box: [Packed, number][], channel: number): [[Packed, number][], [Packed, number][]] {
   const sorted = box.toSorted((a, b) => ((a[0] >> channel) & 255) - ((b[0] >> channel) & 255) || a[0] - b[0])
-  const total  = sorted.reduce((sum, [, count]) => sum + count, 0)
+  const total = sorted.reduce((sum, [, count]) => sum + count, 0)
   let seen = 0
-  let at   = 1
+  let at = 1
   for (; at < sorted.length - 1; at++) {
     seen += sorted[at - 1]![1]
     if (seen >= total / 2) break
@@ -60,16 +60,17 @@ function cut(box: [Packed, number][], channel: number): [[Packed, number][], [Pa
 
 function meanOf(box: [Packed, number][]): Packed {
   const total = box.reduce((sum, [, count]) => sum + count, 0)
-  const mean  = [16, 8, 0].map(shift =>
-    Math.round(box.reduce((sum, [color, count]) => sum + ((color >> shift) & 255) * count, 0) / total))
+  const mean = [16, 8, 0].map((shift) => Math.round(box.reduce((sum, [color, count]) => sum + ((color >> shift) & 255) * count, 0) / total))
   return (mean[0]! << 16) | (mean[1]! << 8) | mean[2]!
 }
 
-function widest(box: [Packed, number][]): { channel: number, span: number } {
-  return [16, 8, 0].map(channel => {
-    const values = box.map(([color]) => (color >> channel) & 255)
-    return { channel, span: (Math.max(...values) - Math.min(...values)) * Math.log2(box.length + 1) }
-  }).reduce((best, each) => each.span > best.span ? each : best)
+function widest(box: [Packed, number][]): { channel: number; span: number } {
+  return [16, 8, 0]
+    .map((channel) => {
+      const values = box.map(([color]) => (color >> channel) & 255)
+      return { channel, span: (Math.max(...values) - Math.min(...values)) * Math.log2(box.length + 1) }
+    })
+    .reduce((best, each) => (each.span > best.span ? each : best))
 }
 
 /**
@@ -83,15 +84,15 @@ function widest(box: [Packed, number][]): { channel: number, span: number } {
  *   fixed  : The colors kept exact, such as the identity's own.
  */
 export function paletteOf(counts: ReadonlyMap<Packed, number>, fixed: readonly Packed[]): Packed[] {
-  const kept  = [...new Set(fixed)]
-  const boxes = [[...counts].filter(([color]) => !kept.includes(color))].filter(box => box.length)
+  const kept = [...new Set(fixed)]
+  const boxes = [[...counts].filter(([color]) => !kept.includes(color))].filter((box) => box.length)
   while (kept.length + boxes.length < CLEAR) {
-    const spans = boxes.map(box => widest(box))
-    const best  = spans.reduce((top, each, at) => each.span > spans[top]!.span ? at : top, 0)
+    const spans = boxes.map((box) => widest(box))
+    const best = spans.reduce((top, each, at) => (each.span > spans[top]!.span ? at : top), 0)
     if (!spans[best]?.span) break
     boxes.splice(best, 1, ...cut(boxes[best]!, spans[best].channel))
   }
-  return [...kept, ...boxes.map(box => meanOf(box))]
+  return [...kept, ...boxes.map((box) => meanOf(box))]
 }
 
 /**
@@ -106,13 +107,13 @@ export function packed(pixels: Uint8Array, at: number): Packed {
  * one RGB pixel, as a screenshot at a device scale of 2 is shown at its CSS size.
  */
 export function halve(rgba: Uint8Array, width: number, height: number): Uint8Array {
-  const out  = new Uint8Array(width * height * 3)
+  const out = new Uint8Array(width * height * 3)
   const wide = width * 2 * 4
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const from = 2 * y * wide + 8 * x
       for (let channel = 0; channel < 3; channel++) {
-        const at  = from + channel
+        const at = from + channel
         const sum = rgba[at]! + rgba[at + 4]! + rgba[at + wide]! + rgba[at + wide + 4]!
         out[(y * width + x) * 3 + channel] = (sum + 2) >> 2
       }
@@ -129,13 +130,13 @@ export function halve(rgba: Uint8Array, width: number, height: number): Uint8Arr
  * frame takes.
  */
 export class Encoder {
-  readonly #delay   : number
-  readonly #height  : number
+  readonly #delay: number
+  readonly #height: number
   readonly #nearest = new Map<Packed, number>()
-  readonly #palette : readonly Packed[]
+  readonly #palette: readonly Packed[]
   readonly #patches = [] as Patch[]
-  readonly #shown   : Uint8Array
-  readonly #width   : number
+  readonly #shown: Uint8Array
+  readonly #width: number
 
   /**
    * Args:
@@ -146,11 +147,11 @@ export class Encoder {
    *   width   : The frames' width in pixels.
    */
   constructor(delay: number, height: number, palette: readonly Packed[], width: number) {
-    this.#delay   = delay
-    this.#height  = height
+    this.#delay = delay
+    this.#height = height
     this.#palette = palette
-    this.#shown   = new Uint8Array(width * height).fill(CLEAR)
-    this.#width   = width
+    this.#shown = new Uint8Array(width * height).fill(CLEAR)
+    this.#width = width
   }
 
   /**
@@ -172,7 +173,7 @@ export class Encoder {
       return
     }
     const [width, height] = [right - left + 1, bottom - top + 1]
-    const patch           = new Uint8Array(width * height)
+    const patch = new Uint8Array(width * height)
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const at = (top + y) * this.#width + left + x
@@ -198,11 +199,11 @@ export class Encoder {
       const start = encoder.bytesView().length
       encoder.writeFrame(indices, width, height, {
         delay,
-        dispose          : KEEP,
+        dispose: KEEP,
         first,
-        palette          : first ? palette : undefined,
-        transparent      : true,
-        transparentIndex : CLEAR
+        palette: first ? palette : undefined,
+        transparent: true,
+        transparentIndex: CLEAR
       })
       if (!first) encoder.bytesView().set([left & 255, left >> 8, top & 255, top >> 8], start + DESCRIPTOR)
     }
@@ -222,7 +223,7 @@ export class Encoder {
     let best = Infinity
     for (const [at, each] of this.#palette.entries()) {
       const [pr, pg, pb] = channelsOf(each)
-      const distance     = 2 * (pr - r) ** 2 + 4 * (pg - g) ** 2 + 3 * (pb - b) ** 2
+      const distance = 2 * (pr - r) ** 2 + 4 * (pg - g) ** 2 + 3 * (pb - b) ** 2
       if (distance < best) [best, found] = [distance, at]
     }
     this.#nearest.set(color, found!)

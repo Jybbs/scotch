@@ -1,15 +1,15 @@
 // @vitest-environment happy-dom
 import { type Mock, describe, expect, it, vi } from 'vitest'
 
-import * as motion           from '../../../../docs/.vitepress/lib/methods/motion.ts'
+import * as motion from '../../../../docs/.vitepress/lib/methods/motion.ts'
 import { CURVES, DURATIONS } from '../../../../docs/.vitepress/lib/motion/timing.ts'
 
 /**
  * Builds a node holding a transform and an opacity in its inline style, its
  * `animate` recording each call it receives.
  */
-function nodeAt(transform = '', opacity = ''): { animate: Mock<HTMLElement['animate']>, node: HTMLElement } {
-  const node    = document.createElement('span')
+function nodeAt(transform = '', opacity = ''): { animate: Mock<HTMLElement['animate']>; node: HTMLElement } {
+  const node = document.createElement('span')
   const animate = vi.fn<HTMLElement['animate']>(() => ({}) as Animation)
   Object.assign(node.style, { opacity, transform })
   node.animate = animate
@@ -31,7 +31,7 @@ describe('howOf', () => {
 describe('moveNode', () => {
   it('writes the target at once and starts nothing where no motion is named', () => {
     const { animate, node } = nodeAt('translate(0%, 0%)', '1')
-    const running           = [] as Animation[]
+    const running = [] as Animation[]
     motion.moveNode(node, undefined, running, { opacity: 0.2, transform: 'translate(100%, 0%)' })
     expect([node.style.transform, node.style.opacity]).toEqual(['translate(100%, 0%)', '0.2'])
     expect(animate).not.toHaveBeenCalled()
@@ -49,14 +49,11 @@ describe('moveNode', () => {
 
   it('glides the transform along the glide and the opacity over the settle', () => {
     const { animate, node } = nodeAt('translate(0%, 0%)', '1')
-    const running           = [] as Animation[]
+    const running = [] as Animation[]
     motion.moveNode(node, 'glide', running, { opacity: 0.2, transform: 'translate(100%, 0%)' })
     const easing = `cubic-bezier(${CURVES.glide.join(', ')})`
     expect(animate.mock.calls).toEqual([
-      [
-        [{ transform: 'translate(0%, 0%)' }, { transform: 'translate(100%, 0%)' }],
-        { duration: DURATIONS.glide, easing }
-      ],
+      [[{ transform: 'translate(0%, 0%)' }, { transform: 'translate(100%, 0%)' }], { duration: DURATIONS.glide, easing }],
       [[{ opacity: 1 }, { opacity: 0.2 }], { duration: DURATIONS.settle, easing }]
     ])
     expect(running).toHaveLength(2)
@@ -67,15 +64,27 @@ describe('moveNode across plies', () => {
   it.each([
     [
       'fades a hidden node in at its new square, gliding nothing a reader could not see',
-      'translate(0%, 0%)', '0', 'glide', { opacity: 1, transform: 'translate(100%, 0%)' }, 1
+      'translate(0%, 0%)',
+      '0',
+      'glide',
+      { opacity: 1, transform: 'translate(100%, 0%)' },
+      1
     ],
     [
       'fades a node holding no transform yet in place, with no stop across',
-      '', '0', 'fade', { opacity: 1, transform: 'translate(100%, 0%)' }, 1
+      '',
+      '0',
+      'fade',
+      { opacity: 1, transform: 'translate(100%, 0%)' },
+      1
     ],
     [
       'glides a node it never showed to its square without sliding it from nowhere',
-      '', '', 'glide', { opacity: 1, transform: 'translate(100%, 0%)' }, 1
+      '',
+      '',
+      'glide',
+      { opacity: 1, transform: 'translate(100%, 0%)' },
+      1
     ],
     ['fades a node that keeps its place by its opacity alone', '', '1', 'fade', { opacity: 0 }, 0]
   ] as const)('%s', (_, transform, opacity, how, target, to) => {
@@ -87,23 +96,25 @@ describe('moveNode across plies', () => {
   it('fades a node out, across while hidden, and back in along the sway', () => {
     const { animate, node } = nodeAt('translate(0%, 0%)', '1')
     motion.moveNode(node, 'fade', [], { opacity: 1, transform: 'translate(700%, 0%)' })
-    expect(animate.mock.calls).toEqual([[
+    expect(animate.mock.calls).toEqual([
       [
-        { opacity: 1, transform: 'translate(0%, 0%)' },
-        { offset: 0.45, opacity: 0, transform: 'translate(0%, 0%)' },
-        { offset: 0.55, opacity: 0, transform: 'translate(700%, 0%)' },
-        { opacity: 1, transform: 'translate(700%, 0%)' }
-      ],
-      { duration: DURATIONS.settle, easing: `cubic-bezier(${CURVES.sway.join(', ')})` }
-    ]])
+        [
+          { opacity: 1, transform: 'translate(0%, 0%)' },
+          { offset: 0.45, opacity: 0, transform: 'translate(0%, 0%)' },
+          { offset: 0.55, opacity: 0, transform: 'translate(700%, 0%)' },
+          { opacity: 1, transform: 'translate(700%, 0%)' }
+        ],
+        { duration: DURATIONS.settle, easing: `cubic-bezier(${CURVES.sway.join(', ')})` }
+      ]
+    ])
   })
 })
 
 describe('settleAll', () => {
   it('writes where each running animation stands before ending it, and empties the list', () => {
     const running = { cancel: vi.fn<() => void>(), commitStyles: vi.fn<() => void>(), playState: 'running' }
-    const done    = { cancel: vi.fn<() => void>(), commitStyles: vi.fn<() => void>(), playState: 'finished' }
-    const list    = [running, done] as unknown as Animation[]
+    const done = { cancel: vi.fn<() => void>(), commitStyles: vi.fn<() => void>(), playState: 'finished' }
+    const list = [running, done] as unknown as Animation[]
     motion.settleAll(list)
     expect(running.commitStyles).toHaveBeenCalledBefore(running.cancel)
     expect(running.commitStyles).toHaveBeenCalledOnce()

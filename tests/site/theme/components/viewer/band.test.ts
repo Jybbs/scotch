@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }                from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { EXAMPLES, type Match, type Sample } from '../../../../../docs/.vitepress/lib/viewer/examples.ts'
-import * as games         from '../../../../../docs/.vitepress/lib/viewer/games.ts'
-import { Loaded }         from '../../../../../docs/.vitepress/lib/viewer/loaded.ts'
-import { Band }           from '../../../../../docs/.vitepress/theme/components/viewer/band.ts'
+import * as games from '../../../../../docs/.vitepress/lib/viewer/games.ts'
+import { Loaded } from '../../../../../docs/.vitepress/lib/viewer/loaded.ts'
+import { Band } from '../../../../../docs/.vitepress/theme/components/viewer/band.ts'
 import { fileOf, picked } from '../../../common/files.ts'
-import { endedAt }        from '../../../common/matches.ts'
+import { endedAt } from '../../../common/matches.ts'
 
 const loaded = new Loaded(EXAMPLES.match)
 
@@ -28,13 +28,8 @@ function dragged(type: string, files: readonly File[]): Event {
  */
 function mounted(match = loaded, sample: Sample | null = 'match'): ReturnType<typeof mount<typeof Band>> {
   return mount(Band, {
-    attachTo : document.body,
-    props    : {
-      link    : () => Promise.resolve('https://scotch.fyi/viewer'),
-      loaded  : match,
-      problem : '',
-      sample  : sample ?? undefined
-    }
+    attachTo: document.body,
+    props: { link: () => Promise.resolve('https://scotch.fyi/viewer'), loaded: match, problem: '', sample: sample ?? undefined }
   })
 }
 
@@ -51,9 +46,8 @@ describe('Band naming the match', () => {
 
   it('names where the stored game was played, the run’s plies, and the two moves where they part', () => {
     const { last, meet } = loaded.shared!
-    const where          = games.whereOf(EXAMPLES.match.stored!)
-    expect(mounted().find('p + p').text())
-      .toBe(`${where} · plies ${meet} to ${last} · then ${loaded.leaving} against ${loaded.parting}`)
+    const where = games.whereOf(EXAMPLES.match.stored!)
+    expect(mounted().find('p + p').text()).toBe(`${where} · plies ${meet} to ${last} · then ${loaded.leaving} against ${loaded.parting}`)
   })
 
   it.each([
@@ -67,23 +61,28 @@ describe('Band naming the match', () => {
 
   it('names no stored game where none shares a position', () => {
     const wrapper = mounted(new Loaded(EXAMPLES.alone), 'alone')
-    expect([wrapper.find('b'), wrapper.find('b + span > span:last-child'), wrapper.find('p + p')]
-      .map(part => part.text()))
-      .toEqual(['0', 'no stored game', 'No stored game shares a position with this game'])
+    expect([wrapper.find('b'), wrapper.find('b + span > span:last-child'), wrapper.find('p + p')].map((part) => part.text())).toEqual([
+      '0',
+      'no stored game',
+      'No stored game shares a position with this game'
+    ])
   })
 
   it('names an unknown event and leaves out the parting where the stored game ends with the run', () => {
     const { last, meet } = loaded.shared!
-    const ended          = endedAt(last, 'stored')
-    const headers        = { ...ended.stored!.headers, Date: '????.??.??', Event: '?' }
-    const unknown        = { ...ended.stored!, headers }
-    expect(mounted(new Loaded({ ...ended, stored: unknown })).find('p + p').text())
-      .toBe(`Unknown event · plies ${meet} to ${last}`)
+    const ended = endedAt(last, 'stored')
+    const headers = { ...ended.stored!.headers, Date: '????.??.??', Event: '?' }
+    const unknown = { ...ended.stored!, headers }
+    expect(
+      mounted(new Loaded({ ...ended, stored: unknown }))
+        .find('p + p')
+        .text()
+    ).toBe(`Unknown event · plies ${meet} to ${last}`)
   })
 
   it('draws the match afresh for each match it loads', async () => {
     const wrapper = mounted()
-    const was     = wrapper.find('section > div').element
+    const was = wrapper.find('section > div').element
     await wrapper.setProps({ loaded: new Loaded(EXAMPLES.match) })
     expect(wrapper.find('section > div').element).not.toBe(was)
   })
@@ -91,11 +90,10 @@ describe('Band naming the match', () => {
 
 describe('Band tallying the tied games', () => {
   it('sets a tally of the tied games in place of their count where the match lists them', async () => {
-    const ties    = [{ headers: { WhiteElo: '2700' } }, { headers: {} }, { headers: { BlackElo: '2550' } }]
+    const ties = [{ headers: { WhiteElo: '2700' } }, { headers: {} }, { headers: { BlackElo: '2550' } }]
     const wrapper = mount(Band, {
-      attachTo : document.body,
-      props    : { at: 1, link: () => Promise.resolve(''), loaded: new Loaded({ ...EXAMPLES.match, ties: 2 } as Match),
-                   problem: '', ties }
+      attachTo: document.body,
+      props: { at: 1, link: () => Promise.resolve(''), loaded: new Loaded({ ...EXAMPLES.match, ties: 2 } as Match), problem: '', ties }
     })
     expect(wrapper.find('p + p').text()).not.toContain('stored games sharing')
     expect(wrapper.find('p + p + div > p').text()).toContain(`3 games tied on ${loaded.shared!.length}`)
@@ -108,8 +106,8 @@ describe('Band tallying the tied games', () => {
     ['no stored game', [{ headers: {} }, { headers: {} }], EXAMPLES.alone]
   ])('draws no tally for %s', (_, ties, match) => {
     const wrapper = mount(Band, {
-      attachTo : document.body,
-      props    : { link: () => Promise.resolve(''), loaded: new Loaded(match), problem: '', ties }
+      attachTo: document.body,
+      props: { link: () => Promise.resolve(''), loaded: new Loaded(match), problem: '', ties }
     })
     expect(wrapper.find('button[aria-pressed][title]').exists()).toBe(false)
   })
@@ -126,19 +124,21 @@ describe('Band taking a match', () => {
   })
 
   it('shows the opening of the example match’s own moves in the PGN entry', () => {
-    expect(mounted().find('textarea[placeholder]').attributes('placeholder'))
-      .toBe('1. Nf3 Nf6 2. c4 e6 3. Nc3 d5 4. d4 Bb4 5. cxd5 exd5 …')
+    expect(mounted().find('textarea[placeholder]').attributes('placeholder')).toBe('1. Nf3 Nf6 2. c4 e6 3. Nc3 d5 4. d4 Bb4 5. cxd5 exd5 …')
   })
 
   it('presses the chip of the example it shows', () => {
-    expect(mounted().findAll('[aria-label="Examples"] button').map(chip => chip.attributes('aria-pressed')))
-      .toEqual(['true', 'false'])
+    expect(
+      mounted()
+        .findAll('[aria-label="Examples"] button')
+        .map((chip) => chip.attributes('aria-pressed'))
+    ).toEqual(['true', 'false'])
   })
 })
 
 describe('Band taking a file', () => {
   it('opens the file picker from its chip', async () => {
-    const opened  = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
+    const opened = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
     const wrapper = mounted()
     await wrapper.find('[aria-label="Examples"] + button').trigger('click')
     expect(opened).toHaveBeenCalledOnce()
@@ -146,8 +146,8 @@ describe('Band taking a file', () => {
 
   it('takes a file picked, then clears the picker', async () => {
     const wrapper = mounted()
-    const file    = fileOf('{}')
-    const input   = await picked(wrapper, [file])
+    const file = fileOf('{}')
+    const input = await picked(wrapper, [file])
     expect(wrapper.emitted('file')).toEqual([[file]])
     expect(input.value).toBe('')
   })
@@ -170,7 +170,7 @@ describe('Band taking a game in PGN', () => {
     ['nothing on Enter in an empty entry', '  ', 'keydown', { key: 'Enter' }, undefined]
   ])('sends %s', async (_, text, event, ending, sent) => {
     const wrapper = mounted()
-    const field   = wrapper.find('textarea[placeholder]')
+    const field = wrapper.find('textarea[placeholder]')
     await field.setValue(text)
     await field.trigger(event, ending)
     expect(wrapper.emitted('pgn')).toEqual(sent)
@@ -180,8 +180,8 @@ describe('Band taking a game in PGN', () => {
 describe('Band taking a dropped file', () => {
   it('marks itself while a file is dragged over it and takes the file dropped', async () => {
     const wrapper = mounted()
-    const band    = wrapper.element as HTMLElement
-    const file    = fileOf('{}')
+    const band = wrapper.element as HTMLElement
+    const file = fileOf('{}')
     band.dispatchEvent(dragged('dragenter', [file]))
     await flushPromises()
     expect('drag' in band.dataset).toBe(true)
@@ -189,26 +189,24 @@ describe('Band taking a dropped file', () => {
     band.dispatchEvent(over)
     band.dispatchEvent(dragged('drop', [file]))
     await flushPromises()
-    expect([over.defaultPrevented, 'drag' in band.dataset, wrapper.emitted('file')])
-      .toEqual([true, false, [[file]]])
+    expect([over.defaultPrevented, 'drag' in band.dataset, wrapper.emitted('file')]).toEqual([true, false, [[file]]])
   })
 
   it('leaves a drag carrying no file to the page', async () => {
     const wrapper = mounted()
-    const band    = wrapper.element as HTMLElement
-    const over    = dragged('dragover', [])
+    const band = wrapper.element as HTMLElement
+    const over = dragged('dragover', [])
     band.dispatchEvent(dragged('dragenter', []))
     band.dispatchEvent(over)
     band.dispatchEvent(dragged('drop', []))
     await flushPromises()
-    expect(['drag' in band.dataset, over.defaultPrevented, wrapper.emitted('file')])
-      .toEqual([false, false, undefined])
+    expect(['drag' in band.dataset, over.defaultPrevented, wrapper.emitted('file')]).toEqual([false, false, undefined])
   })
 
   it('unmarks itself once a drag leaves it', async () => {
     const wrapper = mounted()
-    const band    = wrapper.element as HTMLElement
-    const file    = fileOf('{}')
+    const band = wrapper.element as HTMLElement
+    const file = fileOf('{}')
     band.dispatchEvent(dragged('dragenter', [file]))
     band.dispatchEvent(dragged('dragleave', [file]))
     band.dispatchEvent(dragged('dragleave', [file]))
@@ -217,7 +215,7 @@ describe('Band taking a dropped file', () => {
   })
 
   it('names the problem it is handed under the intake', () => {
-    const props   = { link: () => Promise.resolve(''), loaded, problem: 'The link holds no match' }
+    const props = { link: () => Promise.resolve(''), loaded, problem: 'The link holds no match' }
     const wrapper = mount(Band, { props })
     expect(wrapper.find('[role="alert"]').text()).toBe('The link holds no match')
   })

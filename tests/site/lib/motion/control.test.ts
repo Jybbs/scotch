@@ -1,29 +1,27 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }                from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, nextTick }           from 'vue'
+import { flushPromises, mount } from '@vue/test-utils'
+import { describe, expect, it, vi } from 'vitest'
+import { defineComponent, nextTick } from 'vue'
 
 import { MOTION_KEY, type Motion, useMotion } from '../../../../docs/.vitepress/lib/motion/control.ts'
-import { reduceMotion }                       from '../../common/motion.ts'
+import { reduceMotion } from '../../common/motion.ts'
 
 /**
  * Mounts a component calling `useMotion` and returns what the call returned.
  */
 async function motion(): Promise<Motion> {
   let read: Motion | undefined
-  mount(defineComponent({
-    setup: () => {
-      read = useMotion()
-      return () => null
-    }
-  }))
+  mount(
+    defineComponent({
+      setup: () => {
+        read = useMotion()
+        return () => null
+      }
+    })
+  )
   await flushPromises()
   return read!
 }
-
-afterEach(() => {
-  sessionStorage.clear()
-})
 
 describe('useMotion', () => {
   it("moves and marks the root as playing while the reader's system states no preference", async () => {
@@ -55,8 +53,7 @@ describe('useMotion', () => {
 
   it('marks no root element where no document exists, as on the server', async () => {
     vi.resetModules()
-    vi.doMock('@vueuse/core', async original =>
-      ({ ...await original<typeof import('@vueuse/core')>(), defaultDocument: undefined }))
+    vi.doMock('@vueuse/core', async (original) => ({ ...(await original<typeof import('@vueuse/core')>()), defaultDocument: undefined }))
     const served = await import('../../../../docs/.vitepress/lib/motion/control.ts')
     delete document.documentElement.dataset.motion
     served.useMotion()

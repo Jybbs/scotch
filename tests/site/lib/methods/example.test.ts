@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import examples     from '../../../../docs/.vitepress/lib/rendered/examples.json' with { type: 'json' }
+import examples from '../../../../docs/.vitepress/lib/rendered/examples.json' with { type: 'json' }
 import * as example from '../../../../docs/.vitepress/lib/methods/example.ts'
 
 const methods = example.exampleOf()
 
 describe('exampleOf', () => {
   it('reads every run the two games share, the starting position one of them', () => {
-    expect(methods.runs).toEqual([{ length: 11, offset: 0, start: 7 }, { length: 1, offset: 0, start: 0 }])
+    expect(methods.runs).toEqual([
+      { length: 11, offset: 0, start: 7 },
+      { length: 1, offset: 0, start: 0 }
+    ])
   })
 
   it('reads both games over the 18 plies the pages show, from the starting position', () => {
@@ -18,8 +21,7 @@ describe('exampleOf', () => {
   })
 
   it('keeps each piece under the number it stands under at the first position', () => {
-    expect(methods.submitted[1]!.standing.find(({ id }) => id === 11))
-      .toEqual({ id: 11, piece: 'P', square: 27 })
+    expect(methods.submitted[1]!.standing.find(({ id }) => id === 11)).toEqual({ id: 11, piece: 'P', square: 27 })
   })
 
   it('refuses a span pairing ply n of one game with another ply of the other', () => {

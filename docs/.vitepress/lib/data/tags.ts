@@ -3,15 +3,15 @@ import { clamp } from '@vueuse/core'
 import rendered from '../rendered/tags.json' with { type: 'json' }
 
 import type { CornerMark } from './corner.ts'
-import * as numbers        from './numbers.ts'
+import * as numbers from './numbers.ts'
 
 /**
  * One cell of the grid of tags: the place of its column among `COLUMNS` and of
  * its tag among the names the index counts.
  */
 export interface Carried {
-  column : number
-  tag    : number
+  column: number
+  tag: number
 }
 
 /**
@@ -19,11 +19,11 @@ export interface Carried {
  * a width.
  */
 export interface DatedLayout {
-  band   : number
-  cell   : number
-  height : number
-  left   : number
-  width  : number
+  band: number
+  cell: number
+  height: number
+  left: number
+  width: number
 }
 
 /**
@@ -31,10 +31,10 @@ export interface DatedLayout {
  * files holding the most of them, the most first.
  */
 export interface Gap {
-  decade  : string
-  files   : readonly Held[]
-  missing : number
-  tag     : string
+  decade: string
+  files: readonly Held[]
+  missing: number
+  tag: string
 }
 
 /**
@@ -42,8 +42,8 @@ export interface Gap {
  * provider's site.
  */
 interface Held {
-  count : number
-  path  : string
+  count: number
+  path: string
 }
 
 /**
@@ -51,9 +51,9 @@ interface Held {
  * below where `low` is `null` and above where `high` is.
  */
 export interface MeanBin {
-  games : number
-  high  : number | null
-  low   : number | null
+  games: number
+  high: number | null
+  low: number | null
 }
 
 /**
@@ -62,11 +62,11 @@ export interface MeanBin {
  * value, beside their count and the decade's name.
  */
 export interface TagCounts {
-  dates   : { day: number, month: number, none: number, year: number }
-  games   : number
-  name    : string
-  ratings : { both: number, neither: number, one: number }
-  tags    : Readonly<Record<string, number>>
+  dates: { day: number; month: number; none: number; year: number }
+  games: number
+  name: string
+  ratings: { both: number; neither: number; one: number }
+  tags: Readonly<Record<string, number>>
 }
 
 /**
@@ -75,11 +75,11 @@ export interface TagCounts {
  * ratings by their mean, and the tags counted.
  */
 export interface Tags {
-  decades : readonly TagCounts[]
-  every   : TagCounts
-  gaps    : readonly Gap[]
-  means   : readonly MeanBin[]
-  names   : readonly string[]
+  decades: readonly TagCounts[]
+  every: TagCounts
+  gaps: readonly Gap[]
+  means: readonly MeanBin[]
+  names: readonly string[]
 }
 
 /**
@@ -118,13 +118,12 @@ export const COLUMNS: readonly TagCounts[] = [...TAGS.decades, TAGS.every]
  */
 export function carriedSentence(cell: Carried): string {
   const column = COLUMNS[cell.column]!
-  const tag    = TAGS.names[cell.tag]!
-  const gap    = gapOf(cell)
-  const games  = column === TAGS.every ? 'stored games' : `games of the ${column.name}`
+  const tag = TAGS.names[cell.tag]!
+  const gap = gapOf(cell)
+  const games = column === TAGS.every ? 'stored games' : `games of the ${column.name}`
   const [most] = gap.files
-  const files  = most ? `, the most of them in ${most.path}` : ''
-  return `Of the ${numbers.counted(column.games)} ${games}, ${numbers.counted(gap.missing)} carry no `
-       + `${tag} tag with a value${files}.`
+  const files = most ? `, the most of them in ${most.path}` : ''
+  return `Of the ${numbers.counted(column.games)} ${games}, ${numbers.counted(gap.missing)} carry no ${tag} tag with a value${files}.`
 }
 
 /**
@@ -136,18 +135,10 @@ export function carriedSentence(cell: Carried): string {
  *   grid does not answer.
  */
 export function carriedStepped(cell: Carried, key: string): Carried | undefined {
-  const steps: Partial<Record<string, [number, number]>> = {
-    ArrowDown  : [0, 1],
-    ArrowLeft  : [-1, 0],
-    ArrowRight : [1, 0],
-    ArrowUp    : [0, -1]
-  }
+  const steps: Partial<Record<string, [number, number]>> = { ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1] }
   const by = steps[key]
   if (!by) return undefined
-  return {
-    column : clamp(cell.column + by[0], 0, COLUMNS.length - 1),
-    tag    : clamp(cell.tag + by[1], 0, TAGS.names.length - 1)
-  }
+  return { column: clamp(cell.column + by[0], 0, COLUMNS.length - 1), tag: clamp(cell.tag + by[1], 0, TAGS.names.length - 1) }
 }
 
 /**
@@ -164,15 +155,15 @@ export function datedAt(layout: DatedLayout, x: number): number {
  */
 export function datedLayout(width: number): DatedLayout {
   const narrow = width < 480
-  const band   = narrow ? 74 : 96
-  const left   = narrow ? 50 : 70
+  const band = narrow ? 74 : 96
+  const left = narrow ? 50 : 70
 
   return {
-    band   : band,
-    cell   : Math.max(0, (width - left - 8) / TAGS.decades.length),
-    height : 4 + 2 * band + 16 + 22,
-    left   : left,
-    width  : width
+    band: band,
+    cell: Math.max(0, (width - left - 8) / TAGS.decades.length),
+    height: 4 + 2 * band + 16 + 22,
+    left: left,
+    width: width
   }
 }
 
@@ -184,11 +175,11 @@ export function datedLayout(width: number): DatedLayout {
  *   The share of the games in each tier, the fullest first, for the dates and
  *   then the ratings.
  */
-export function datedParts(column: TagCounts): { dates: number[], ratings: number[] } {
+export function datedParts(column: TagCounts): { dates: number[]; ratings: number[] } {
   const { dates, games, ratings } = column
   return {
-    dates   : [dates.day, dates.month, dates.year + dates.none].map(count => count / games),
-    ratings : [ratings.both, ratings.one, ratings.neither].map(count => count / games)
+    dates: [dates.day, dates.month, dates.year + dates.none].map((count) => count / games),
+    ratings: [ratings.both, ratings.one, ratings.neither].map((count) => count / games)
   }
 }
 
@@ -197,10 +188,12 @@ export function datedParts(column: TagCounts): { dates: number[], ratings: numbe
  */
 export function datedSentence(column: TagCounts): string {
   const { dates, ratings } = datedParts(column)
-  const games               = column === TAGS.every ? 'stored games' : `games of the ${column.name}`
-  return `Of the ${numbers.counted(column.games)} ${games}, ${numbers.percent(dates[0]!)} carry a date `
-       + `naming the day and ${numbers.percent(ratings[0]!)} carry both ratings, while `
-       + `${numbers.percent(ratings[2]!)} carry neither.`
+  const games = column === TAGS.every ? 'stored games' : `games of the ${column.name}`
+  return (
+    `Of the ${numbers.counted(column.games)} ${games}, ${numbers.percent(dates[0]!)} carry a date ` +
+    `naming the day and ${numbers.percent(ratings[0]!)} carry both ratings, while ` +
+    `${numbers.percent(ratings[2]!)} carry neither.`
+  )
 }
 
 /**
@@ -209,9 +202,15 @@ export function datedSentence(column: TagCounts): string {
  */
 export function gapOf(cell: Carried): Gap {
   const column = COLUMNS[cell.column]!
-  const tag    = TAGS.names[cell.tag]!
-  return TAGS.gaps.find(gap => gap.decade === column.name && gap.tag === tag)
-    ?? { decade: column.name, files: [], missing: column.games - (column.tags[tag] ?? 0), tag }
+  const tag = TAGS.names[cell.tag]!
+  return (
+    TAGS.gaps.find((gap) => gap.decade === column.name && gap.tag === tag) ?? {
+      decade: column.name,
+      files: [],
+      missing: column.games - (column.tags[tag] ?? 0),
+      tag
+    }
+  )
 }
 
 /**

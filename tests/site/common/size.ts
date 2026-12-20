@@ -1,4 +1,4 @@
-import { onTestFinished }              from 'vitest'
+import { onTestFinished } from 'vitest'
 import { type ShallowRef, shallowRef } from 'vue'
 
 /**
@@ -29,6 +29,6 @@ export function unsized(): void {
  * Stands in for VueUse's `useElementSize`, measuring every element at `width`
  * across and no height.
  */
-export function useElementSize(): { height: ShallowRef<number>, width: ShallowRef<number> } {
+export function useElementSize(): { height: ShallowRef<number>; width: ShallowRef<number> } {
   return { height: shallowRef(0), width }
 }

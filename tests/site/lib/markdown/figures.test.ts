@@ -11,10 +11,10 @@ describe('figureOf', () => {
     expect(figureOf('meet at ply <!-- start --> 7\n<!-- /start -->.', 'start')).toBe('7')
   })
 
-  it.each([['no markers', 'plain text'], ['an opening marker alone', '<!-- start -->7']])(
-    'refuses a page with %s',
-    (_, page) => {
-      expect(() => figureOf(page, 'start')).toThrow('no figure start')
-    }
-  )
+  it.each([
+    ['no markers', 'plain text'],
+    ['an opening marker alone', '<!-- start -->7']
+  ])('refuses a page with %s', (_, page) => {
+    expect(() => figureOf(page, 'start')).toThrow('no figure start')
+  })
 })

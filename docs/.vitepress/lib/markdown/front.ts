@@ -1,8 +1,8 @@
 import type { MarkdownRenderer } from 'vitepress'
 
 import { propertyOf } from '../identity/tokens.ts'
-import { SECTIONS }   from '../site/sections.ts'
-import * as stream    from './stream.ts'
+import { SECTIONS } from '../site/sections.ts'
+import * as stream from './stream.ts'
 
 /**
  * A section the front page opens, its entry naming the question it answers.
@@ -34,8 +34,7 @@ export const FRONT = 'index.md'
  * The head an entry opens on, its numeral beside its heading on a narrow
  * screen and out in the margin on a wide one.
  */
-const HEAD = 'relative grid gap-1.5 max-lg:grid-cols-[auto_minmax(0,1fr)] max-lg:items-baseline '
-           + 'max-lg:gap-x-3'
+const HEAD = 'relative grid gap-1.5 max-lg:grid-cols-[auto_minmax(0,1fr)] max-lg:items-baseline max-lg:gap-x-3'
 /**
  * The section's name over its heading, a link to the section ending on a bar
  * in the section's color, which keeps the document's link color on hover.
@@ -63,9 +62,11 @@ export const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI'] as const
  * link to the section, ahead of the heading naming its question.
  */
 function headOf(numeral: string, section: Entered): string {
-  return `<header class="${HEAD}">\n`
-       + `<span aria-hidden="true" class="${NUMERAL}">${numeral}</span>\n`
-       + `<a class="${KICKER}" href="/${section.slug}/"><span>${section.label}</span></a>\n`
+  return (
+    `<header class="${HEAD}">\n` +
+    `<span aria-hidden="true" class="${NUMERAL}">${numeral}</span>\n` +
+    `<a class="${KICKER}" href="/${section.slug}/"><span>${section.label}</span></a>\n`
+  )
 }
 
 /**
@@ -78,20 +79,19 @@ function headOf(numeral: string, section: Entered): string {
  */
 function entries(state: stream.Core): void {
   const tokens = state.tokens
-  const opens  = tokens.flatMap((token, index) =>
-    token.type === 'heading_open' && token.tag === 'h2' ? [index] : [])
+  const opens = tokens.flatMap((token, index) => (token.type === 'heading_open' && token.tag === 'h2' ? [index] : []))
 
   for (const [place, start] of [...opens.entries()].toReversed()) {
-    const inline  = tokens[start + 1]!
-    const label   = inline.content.trim()
+    const inline = tokens[start + 1]!
+    const label = inline.content.trim()
     const section = SECTIONS.find((each): each is Entered => 'question' in each && each.label === label)
     if (!section) throw new Error(`the front page's heading ${label} names no section it opens`)
 
-    const text = inline.children?.find(child => child.type === 'text')
+    const text = inline.children?.find((child) => child.type === 'text')
     if (text) text.content = section.question
     inline.content = section.question
 
-    const end   = opens[place + 1] ?? tokens.length
+    const end = opens[place + 1] ?? tokens.length
     const style = `--sc-entry: var(${propertyOf(section.color)})`
     tokens.splice(end, 0, stream.html(state, '</section>\n'))
     tokens.splice(start + 3, 0, stream.html(state, '</header>\n'))
@@ -112,14 +112,13 @@ function entries(state: stream.Core): void {
  *   md: The renderer VitePress builds for the site.
  */
 export function frontPage(md: MarkdownRenderer): void {
-  md.core.ruler.push('scotch-front', state => {
+  md.core.ruler.push('scotch-front', (state) => {
     if (state.env?.relativePath !== FRONT) return
-    const tokens  = state.tokens
-    const heading = tokens.findIndex(token => token.type === 'heading_open' && token.tag === 'h1')
+    const tokens = state.tokens
+    const heading = tokens.findIndex((token) => token.type === 'heading_open' && token.tag === 'h1')
     if (heading !== -1) {
       // Finds the block after the tagline's, which is a paragraph's three tokens or an HTML block's one.
-      const next = tokens.findIndex((token, index) =>
-        index > heading + 3 && token.level === 0 && token.nesting !== -1)
+      const next = tokens.findIndex((token, index) => index > heading + 3 && token.level === 0 && token.nesting !== -1)
       tokens.splice(heading, next === -1 ? tokens.length : next - heading)
     }
     entries(state)

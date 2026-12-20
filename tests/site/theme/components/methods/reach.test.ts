@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-import { mount }                    from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
-import { counted }      from '../../../../../docs/.vitepress/lib/data/numbers.ts'
-import { REACH }        from '../../../../../docs/.vitepress/lib/methods/reach.ts'
-import { Reach }        from '../../../../../docs/.vitepress/theme/components/methods/reach.ts'
-import { prevented }    from '../../../common/keys.ts'
+import { counted } from '../../../../../docs/.vitepress/lib/data/numbers.ts'
+import { REACH } from '../../../../../docs/.vitepress/lib/methods/reach.ts'
+import { Reach } from '../../../../../docs/.vitepress/theme/components/methods/reach.ts'
+import { prevented } from '../../../common/keys.ts'
 import { reduceMotion } from '../../../common/motion.ts'
 
 type Wrapper = ReturnType<typeof mount<typeof Reach>>
@@ -24,10 +24,8 @@ function still(): Wrapper {
  * each length.
  */
 async function point(wrapper: Wrapper, type: string, x: number, kind = 'mouse'): Promise<void> {
-  vi.spyOn(Element.prototype, 'getBoundingClientRect')
-    .mockReturnValue(new DOMRect(0, 0, 10 * REACH.longest, 160))
-  wrapper.find('[role=slider]').element
-    .dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, pointerType: kind }))
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 10 * REACH.longest, 160))
+  wrapper.find('[role=slider]').element.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, pointerType: kind }))
   await wrapper.vm.$nextTick()
 }
 
@@ -35,26 +33,30 @@ async function point(wrapper: Wrapper, type: string, x: number, kind = 'mouse'):
  * Mounts the widget and reads whether its bars glide from one fill to the next.
  */
 const glides = (): boolean => mount(Reach).find('rect').classes().includes('duration-glide')
-const now    = (wrapper: Wrapper): number => Number(wrapper.find('[role=slider]').attributes('aria-valuenow'))
-const read   = (wrapper: Wrapper): string => wrapper.find('[aria-live=polite]').text()
+const now = (wrapper: Wrapper): number => Number(wrapper.find('[role=slider]').attributes('aria-valuenow'))
+const read = (wrapper: Wrapper): string => wrapper.find('[aria-live=polite]').text()
 
 describe('Reach as drawn', () => {
-  it('draws a bar for each length, the median filled in the run\'s color', () => {
+  it("draws a bar for each length, the median filled in the run's color", () => {
     const bars = still().findAll('rect')
     expect(bars).toHaveLength(REACH.longest)
-    expect(bars.filter(bar => bar.classes().includes('fill-run')).map(bar => bar.attributes('x')))
-      .toEqual([String(REACH.median - 1 + 0.12)])
+    expect(bars.filter((bar) => bar.classes().includes('fill-run')).map((bar) => bar.attributes('x'))).toEqual([
+      String(REACH.median - 1 + 0.12)
+    ])
   })
 
   it('shades the middle half and quiets the lengths outside it', () => {
-    const fills = still().findAll('rect').map(bar => bar.classes()[0])
+    const fills = still()
+      .findAll('rect')
+      .map((bar) => bar.classes()[0])
     expect(new Set(fills.slice(REACH.low - 1, REACH.high))).toEqual(new Set(['fill-run', 'fill-run/65']))
-    expect(new Set([...fills.slice(0, REACH.low - 1), ...fills.slice(REACH.high)]))
-      .toEqual(new Set(['fill-quiet/35']))
+    expect(new Set([...fills.slice(0, REACH.low - 1), ...fills.slice(REACH.high)])).toEqual(new Set(['fill-quiet/35']))
   })
 
   it('draws each bar as tall as its count, none where no game holds the length', () => {
-    const heights = still().findAll('rect').map(bar => Number(bar.attributes('height')))
+    const heights = still()
+      .findAll('rect')
+      .map((bar) => Number(bar.attributes('height')))
     expect(heights).toEqual(REACH.counts)
   })
 
@@ -67,8 +69,7 @@ describe('Reach as drawn', () => {
   it('opens on the median, reading out its count', () => {
     const wrapper = still()
     expect(now(wrapper)).toBe(REACH.median)
-    expect(read(wrapper))
-      .toBe(`${REACH.counts[REACH.median - 1]}games hold a longest run of ${REACH.median} positions`)
+    expect(read(wrapper)).toBe(`${REACH.counts[REACH.median - 1]}games hold a longest run of ${REACH.median} positions`)
   })
 
   it.each([
@@ -76,7 +77,7 @@ describe('Reach as drawn', () => {
     `Longest ${REACH.longest}`,
     `Middle half, ${REACH.low} to ${REACH.high}`,
     `counting the ${counted(REACH.games)} sampled games`
-  ])('names %s', words => {
+  ])('names %s', (words) => {
     expect(still().text()).toContain(words)
   })
 })
@@ -84,43 +85,51 @@ describe('Reach as drawn', () => {
 describe('Reach as marked', () => {
   it('stretches the bars over the whole plot, one unit to a length and to a game', () => {
     expect(still().find('svg').attributes()).toMatchObject({
-      preserveAspectRatio : 'none',
-      viewBox             : `0 0 ${REACH.longest} ${REACH.tallest}`
+      preserveAspectRatio: 'none',
+      viewBox: `0 0 ${REACH.longest} ${REACH.tallest}`
     })
   })
 
   it('stands every bar on the axis', () => {
-    const feet = still().findAll('rect')
-      .map(bar => Number(bar.attributes('y')) + Number(bar.attributes('height')))
+    const feet = still()
+      .findAll('rect')
+      .map((bar) => Number(bar.attributes('y')) + Number(bar.attributes('height')))
     expect(new Set(feet)).toEqual(new Set([REACH.tallest]))
   })
 
   it('runs a hairline from the top down to the bar of the median and of the longest', () => {
-    const lines = still().findAll('[role=slider] > i').map(line => (line.element as HTMLElement).style)
-    expect(lines.map(({ height, left }) => [left, height])).toEqual([REACH.median, REACH.longest].map(at => [
-      `${(at - 0.5) / REACH.longest * 100}%`,
-      `${(1 - REACH.counts[at - 1]! / REACH.tallest) * 100}%`
-    ]))
+    const lines = still()
+      .findAll('[role=slider] > i')
+      .map((line) => (line.element as HTMLElement).style)
+    expect(lines.map(({ height, left }) => [left, height])).toEqual(
+      [REACH.median, REACH.longest].map((at) => [
+        `${((at - 0.5) / REACH.longest) * 100}%`,
+        `${(1 - REACH.counts[at - 1]! / REACH.tallest) * 100}%`
+      ])
+    )
   })
 
   it('names the median over its bar and every tenth length short of the longest under the bars', () => {
     const wrapper = still()
-    const median  = wrapper.findAll('span').find(span => span.text() === `Median ${REACH.median}`)!
-    const tens    = Math.floor((REACH.longest - 1) / 10)
-    const ticks   = [...wrapper.find('[role=slider]').element.nextElementSibling!.children]
-    expect((median.element as HTMLElement).style.left).toBe(`${(REACH.median - 0.5) / REACH.longest * 100}%`)
+    const median = wrapper.findAll('span').find((span) => span.text() === `Median ${REACH.median}`)!
+    const tens = Math.floor((REACH.longest - 1) / 10)
+    const ticks = [...wrapper.find('[role=slider]').element.nextElementSibling!.children]
+    expect((median.element as HTMLElement).style.left).toBe(`${((REACH.median - 0.5) / REACH.longest) * 100}%`)
     expect(median.classes()).toContain('-translate-x-1/2')
-    expect(ticks.map(tick => [tick.textContent, tick.className, (tick as HTMLElement).style.left])).toEqual([
+    expect(ticks.map((tick) => [tick.textContent, tick.className, (tick as HTMLElement).style.left])).toEqual([
       ['1', 'absolute left-0', ''],
-      ...Array.from({ length: tens }, (_, at) =>
-        [`${(at + 1) * 10}`, 'absolute -translate-x-1/2', `${((at + 1) * 10 - 0.5) / REACH.longest * 100}%`])
+      ...Array.from({ length: tens }, (_, at) => [
+        `${(at + 1) * 10}`,
+        'absolute -translate-x-1/2',
+        `${(((at + 1) * 10 - 0.5) / REACH.longest) * 100}%`
+      ])
     ])
   })
 })
 
 describe('Reach as read aloud', () => {
   const once = REACH.counts.indexOf(1) + 1
-  const many = REACH.counts.findIndex(count => count > 1) + 1
+  const many = REACH.counts.findIndex((count) => count > 1) + 1
 
   it.each([
     [once, `1 game with a longest run of ${once}`],
@@ -195,10 +204,10 @@ describe('Reach as stepped', () => {
 
   it('steps as a slider across every length from the tab order', () => {
     expect(still().find('[role=slider]').attributes()).toMatchObject({
-      'aria-label'    : 'Length of the longest run',
-      'aria-valuemax' : String(REACH.longest),
-      'aria-valuemin' : '1',
-      'tabindex'      : '0'
+      'aria-label': 'Length of the longest run',
+      'aria-valuemax': String(REACH.longest),
+      'aria-valuemin': '1',
+      tabindex: '0'
     })
   })
 

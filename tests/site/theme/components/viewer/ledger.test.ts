@@ -1,35 +1,31 @@
 // @vitest-environment happy-dom
-import { mount }                                           from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { Painted }   from '../../../../../docs/.vitepress/lib/viewer/drive.ts'
-import { EXAMPLES }       from '../../../../../docs/.vitepress/lib/viewer/examples.ts'
-import { Loaded }         from '../../../../../docs/.vitepress/lib/viewer/loaded.ts'
+import type { Painted } from '../../../../../docs/.vitepress/lib/viewer/drive.ts'
+import { EXAMPLES } from '../../../../../docs/.vitepress/lib/viewer/examples.ts'
+import { Loaded } from '../../../../../docs/.vitepress/lib/viewer/loaded.ts'
 import { rowAt, sheetOf } from '../../../../../docs/.vitepress/lib/viewer/sheet.ts'
-import { Ledger }         from '../../../../../docs/.vitepress/theme/components/viewer/ledger.ts'
+import { Ledger } from '../../../../../docs/.vitepress/theme/components/viewer/ledger.ts'
 import { observeResizes } from '../../../common/observer.ts'
 
-const loaded         = new Loaded(EXAMPLES.match)
+const loaded = new Loaded(EXAMPLES.match)
 const { last, meet } = loaded.shared!
 
 /**
  * Reads the moves marked as the step the cursor stands on.
  */
 function current(wrapper: ReturnType<typeof mount<typeof Ledger>>): string[] {
-  return wrapper.findAll('[aria-current="step"] > span:first-child').map(san => san.text())
+  return wrapper.findAll('[aria-current="step"] > span:first-child').map((san) => san.text())
 }
 
 /**
  * Mounts the sheets for a match into the document, measured as a browser lays
  * them out.
  */
-function mounted(match = loaded): {
-  painted : Painted
-  resize  : (width?: number) => void
-  wrapper : ReturnType<typeof mount<typeof Ledger>>
-} {
+function mounted(match = loaded): { painted: Painted; resize: (width?: number) => void; wrapper: ReturnType<typeof mount<typeof Ledger>> } {
   const { resize } = observeResizes()
-  const wrapper    = mount(Ledger, { attachTo: document.body, props: { loaded: match } })
+  const wrapper = mount(Ledger, { attachTo: document.body, props: { loaded: match } })
   return { painted: wrapper.vm as unknown as Painted, resize, wrapper }
 }
 
@@ -37,8 +33,7 @@ function mounted(match = loaded): {
  * Reads the moves outlined as a pair, each as its game and its move.
  */
 function twinned(wrapper: ReturnType<typeof mount<typeof Ledger>>): string[] {
-  return wrapper.findAll('[data-twin]')
-    .map(move => `${move.attributes('data-party')} ${move.find('span:first-child').text()}`)
+  return wrapper.findAll('[data-twin]').map((move) => `${move.attributes('data-party')} ${move.find('span:first-child').text()}`)
 }
 
 beforeEach(() => {
@@ -59,33 +54,39 @@ describe('Ledger as drawn', () => {
   it('binds a row for every two plies beneath the start, marking the moves reaching the cursor it opens on', () => {
     const { wrapper } = mounted()
     expect(wrapper.findAll('[role="row"]')).toHaveLength(sheetOf(loaded).rows.length + 1)
-    expect(current(wrapper))
-      .toEqual([EXAMPLES.match.submitted.moves[meet - 1], EXAMPLES.match.stored!.moves[meet - 1]])
+    expect(current(wrapper)).toEqual([EXAMPLES.match.submitted.moves[meet - 1], EXAMPLES.match.stored!.moves[meet - 1]])
     expect(wrapper.find('[data-at]').element).toBe(wrapper.findAll('[role="row"]')[rowAt(meet, 0) + 1]!.element)
   })
 
   it('lights the row the cursor stands on in 9% of the run’s color over the page', () => {
-    expect(mounted().wrapper.find('[data-at]').classes())
-      .toContain('data-at:bg-[color-mix(in_srgb,var(--sc-run)_9%,var(--sc-page))]')
+    expect(mounted().wrapper.find('[data-at]').classes()).toContain('data-at:bg-[color-mix(in_srgb,var(--sc-run)_9%,var(--sc-page))]')
   })
 
   it('draws the lit row’s number and each start word in their own roles', () => {
     const { wrapper } = mounted()
     expect(wrapper.find('[data-at] [role="rowheader"]').classes()).toContain('in-data-at:text-(--sc-lit-number)')
-    expect(wrapper.find('[role="row"]').findAll('[role="gridcell"][data-game]').map(half => half.classes()))
-      .toEqual([expect.arrayContaining(['[&_[data-start]>span]:text-(--sc-viewer-word)']), expect.arrayContaining(['[&_[data-start]>span]:text-(--sc-viewer-word)'])])
+    expect(
+      wrapper
+        .find('[role="row"]')
+        .findAll('[role="gridcell"][data-game]')
+        .map((half) => half.classes())
+    ).toEqual([
+      expect.arrayContaining(['[&_[data-start]>span]:text-(--sc-viewer-word)']),
+      expect.arrayContaining(['[&_[data-start]>span]:text-(--sc-viewer-word)'])
+    ])
   })
 
   it('opens on a row setting the start mark in each game’s half', () => {
     const start = mounted().wrapper.find('[role="row"]')
-    expect(start.findAll('[role="gridcell"][data-game]')
-      .map(half => [half.attributes('data-game'), half.text()]))
-      .toEqual([['submitted', 'Start'], ['stored', 'Start']])
+    expect(start.findAll('[role="gridcell"][data-game]').map((half) => [half.attributes('data-game'), half.text()])).toEqual([
+      ['submitted', 'Start'],
+      ['stored', 'Start']
+    ])
   })
 
   it('leaves the stored half of the start row empty where no stored game matched', () => {
     const start = mounted(new Loaded(EXAMPLES.alone)).wrapper.find('[role="row"]')
-    expect(start.findAll('[role="gridcell"][data-game]').map(half => half.text())).toEqual(['Start', ''])
+    expect(start.findAll('[role="gridcell"][data-game]').map((half) => half.text())).toEqual(['Start', ''])
   })
 
   it('moves the cursor to a move pressed', async () => {
@@ -98,8 +99,7 @@ describe('Ledger as drawn', () => {
     const { painted, wrapper } = mounted()
     painted.paint(meet + 3, false)
     expect(current(wrapper)).toHaveLength(2)
-    expect(wrapper.find('[aria-current] > span:first-child').text())
-      .toBe(EXAMPLES.match.submitted.moves[meet - 1])
+    expect(wrapper.find('[aria-current] > span:first-child').text()).toBe(EXAMPLES.match.submitted.moves[meet - 1])
   })
 })
 
@@ -109,38 +109,36 @@ describe('Ledger painting the cursor', () => {
     painted.load()
     painted.paint(meet + 3, false)
     const was = wrapper.findAll('button[data-party="submitted"]')[meet - 1]!.element as HTMLElement
-    expect(current(wrapper))
-      .toEqual([EXAMPLES.match.submitted.moves[meet + 2], EXAMPLES.match.stored!.moves[meet + 2]])
+    expect(current(wrapper)).toEqual([EXAMPLES.match.submitted.moves[meet + 2], EXAMPLES.match.stored!.moves[meet + 2]])
     expect([was.hasAttribute('aria-current'), was.tabIndex]).toEqual([false, -1])
-    expect(wrapper.findAll('[data-at]').map(row => row.element))
-      .toEqual([wrapper.findAll('[role="row"]')[rowAt(meet + 3, 0) + 1]!.element])
+    expect(wrapper.findAll('[data-at]').map((row) => row.element)).toEqual([
+      wrapper.findAll('[role="row"]')[rowAt(meet + 3, 0) + 1]!.element
+    ])
   })
 
   it('draws the start row alone and lights it for a game that plays no move', () => {
-    const { submitted }        = EXAMPLES.alone
-    const { painted, wrapper } = mounted(new Loaded({
-      ...EXAMPLES.alone,
-      submitted: { ...submitted, moves: [], placements: [submitted.placements[0]!] }
-    }))
+    const { submitted } = EXAMPLES.alone
+    const { painted, wrapper } = mounted(
+      new Loaded({ ...EXAMPLES.alone, submitted: { ...submitted, moves: [], placements: [submitted.placements[0]!] } })
+    )
     painted.load()
     painted.paint(0, false)
-    expect([wrapper.findAll('[role="row"]'), wrapper.findAll('[data-at]')].map(found => found.length))
-      .toEqual([1, 1])
+    expect([wrapper.findAll('[role="row"]'), wrapper.findAll('[data-at]')].map((found) => found.length)).toEqual([1, 1])
   })
 
   it('lights the start row at the starting position', () => {
     const { painted, wrapper } = mounted()
     painted.load()
     painted.paint(0, false)
-    expect(wrapper.findAll('[data-at]').map(row => row.element)).toEqual([wrapper.find('[role="row"]').element])
+    expect(wrapper.findAll('[data-at]').map((row) => row.element)).toEqual([wrapper.find('[role="row"]').element])
   })
 
   it('leaves the submitted game’s first move the one tab stop at the starting position', () => {
     const { painted, wrapper } = mounted()
     painted.load()
     painted.paint(0, false)
-    const moves = wrapper.findAll('button[data-party]').map(move => (move.element as HTMLElement).tabIndex)
-    expect([current(wrapper), moves.indexOf(0), moves.filter(index => index === 0)]).toEqual([[], 0, [0]])
+    const moves = wrapper.findAll('button[data-party]').map((move) => (move.element as HTMLElement).tabIndex)
+    expect([current(wrapper), moves.indexOf(0), moves.filter((index) => index === 0)]).toEqual([[], 0, [0]])
   })
 })
 
@@ -160,7 +158,7 @@ describe('Ledger’s pairs', () => {
 
   it('outlines the pair under the pointer or focus, and the cursor’s again once it leaves', async () => {
     const { painted, wrapper } = mounted()
-    const moves                = wrapper.findAll('button[data-party="submitted"]')
+    const moves = wrapper.findAll('button[data-party="submitted"]')
     painted.load()
     painted.paint(meet, false)
     await moves[0]!.trigger('pointerover')
@@ -189,8 +187,7 @@ describe('Ledger’s threads', () => {
     painted.load()
     const svg = wrapper.find('svg:has(> [data-bar])')
     expect(svg.attributes('viewBox')).toBe('0 0 400 24')
-    expect(wrapper.findAll('path[data-game]').map(thread => thread.attributes('d')?.startsWith('M')))
-      .toEqual([true, true])
+    expect(wrapper.findAll('path[data-game]').map((thread) => thread.attributes('d')?.startsWith('M'))).toEqual([true, true])
     expect(wrapper.find('[data-bar]').attributes('opacity')).toBe('1')
   })
 
@@ -205,7 +202,7 @@ describe('Ledger’s threads', () => {
     const { painted, wrapper } = mounted()
     painted.load()
     painted.paint(last + 40, true)
-    const rings = wrapper.findAll('[data-rings] > g').map(ring => (ring.element as HTMLElement).style)
+    const rings = wrapper.findAll('[data-rings] > g').map((ring) => (ring.element as HTMLElement).style)
     expect(rings.map(({ opacity }) => opacity)).toEqual(['', '0'])
     expect(rings[0]!.transform).toMatch(/^translate\(/u)
     expect(wrapper.find('[data-rings]').attributes('data-gliding')).toBe('')
@@ -221,11 +218,7 @@ describe('Ledger’s threads', () => {
 
 describe('Ledger’s scroll', () => {
   it.each([
-    [
-      'scrolls the cursor’s row a third of the way down its box once measured',
-      60,
-      24 * Math.round(((rowAt(60, 0) + 1) * 24 - 80) / 24)
-    ],
+    ['scrolls the cursor’s row a third of the way down its box once measured', 60, 24 * Math.round(((rowAt(60, 0) + 1) * 24 - 80) / 24)],
     ['holds the last rows at the foot of its box', loaded.last, 1200 - 240]
   ])('%s', (_, cursor, top) => {
     const { painted, resize } = mounted()
@@ -246,7 +239,7 @@ describe('Ledger’s scroll', () => {
   })
 
   it('scrolls nothing while its box is hidden, then scrolls to the row last asked for once shown', () => {
-    const height              = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(0)
+    const height = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(0)
     const { painted, resize } = mounted()
     painted.load()
     resize()
@@ -259,7 +252,7 @@ describe('Ledger’s scroll', () => {
 
   it('stops measuring its box once it leaves the page', () => {
     const observer = observeResizes()
-    const wrapper  = mount(Ledger, { attachTo: document.body, props: { loaded } })
+    const wrapper = mount(Ledger, { attachTo: document.body, props: { loaded } })
     wrapper.unmount()
     expect(observer.observed()).toBe(0)
   })

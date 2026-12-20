@@ -1,6 +1,6 @@
-import { flushPromises }          from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import type { DetachedWindowAPI } from 'happy-dom'
-import { onTestFinished }         from 'vitest'
+import { onTestFinished } from 'vitest'
 
 import { MOTION_KEY } from '../../../docs/.vitepress/lib/motion/control.ts'
 
@@ -29,7 +29,7 @@ export async function pauseMotion(): Promise<void> {
  */
 export function reduceMotion(): () => void {
   const { device } = (window as unknown as { happyDOM: DetachedWindowAPI }).happyDOM.settings
-  const lift       = (): void => {
+  const lift = (): void => {
     device.prefersReducedMotion = 'no-preference'
   }
   device.prefersReducedMotion = 'reduce'

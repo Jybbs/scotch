@@ -1,28 +1,20 @@
 import { describe, expect, it } from 'vitest'
 
 import { EXAMPLES, type Side } from '../../../../docs/.vitepress/lib/viewer/examples.ts'
-import * as guesses            from '../../../../docs/.vitepress/lib/viewer/guesses.ts'
+import * as guesses from '../../../../docs/.vitepress/lib/viewer/guesses.ts'
 
-const stored    = EXAMPLES.match.stored!
+const stored = EXAMPLES.match.stored!
 const submitted = EXAMPLES.match.submitted
 
 /**
  * A side whose one move promotes White's pawn on c7 to a knight.
  */
-const underpromoted: Side = {
-  ...stored,
-  moves      : ['c8=N'],
-  placements : ['k7/2P5/8/8/8/8/8/K7', 'k1N5/8/8/8/8/8/8/K7']
-}
+const underpromoted: Side = { ...stored, moves: ['c8=N'], placements: ['k7/2P5/8/8/8/8/8/K7', 'k1N5/8/8/8/8/8/8/K7'] }
 
 /**
  * A side whose one move castles White's king short.
  */
-const castled: Side = {
-  ...stored,
-  moves      : ['O-O'],
-  placements : ['r3k2r/8/8/8/8/8/8/R3K2R', 'r3k2r/8/8/8/8/8/8/R4RK1']
-}
+const castled: Side = { ...stored, moves: ['O-O'], placements: ['r3k2r/8/8/8/8/8/8/R3K2R', 'r3k2r/8/8/8/8/8/8/R4RK1'] }
 
 describe('readSan', () => {
   it.each([
@@ -43,9 +35,7 @@ describe('readSan', () => {
     expect(guesses.readSan(text)).toEqual(read)
   })
 
-  it.each([
-    '', 'Nf9', 'nf3', 'e2-e4', 'e4!!!', 'Kx', 'O-0', 'O-O-O-O', 'hello'
-  ])('reads no move in %j', text => {
+  it.each(['', 'Nf9', 'nf3', 'e2-e4', 'e4!!!', 'Kx', 'O-0', 'O-O-O-O', 'hello'])('reads no move in %j', (text) => {
     expect(guesses.readSan(text)).toBeUndefined()
   })
 })

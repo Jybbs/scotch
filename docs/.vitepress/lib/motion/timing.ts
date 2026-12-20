@@ -5,25 +5,12 @@ import { type CubicBezierPoints, clamp } from '@vueuse/core'
  * control values `cubic-bezier()` takes, the glide easing a move to its end and
  * the sway carrying a fade out and back in.
  */
-export const CURVES: Readonly<Record<'glide' | 'sway', CubicBezierPoints>> = {
-  glide : [0.32, 0.72, 0, 1],
-  sway  : [0.45, 0, 0.55, 1]
-}
+export const CURVES: Readonly<Record<'glide' | 'sway', CubicBezierPoints>> = { glide: [0.32, 0.72, 0, 1], sway: [0.45, 0, 0.55, 1] }
 /**
  * The length of each kind of motion in milliseconds, which a transition reads
  * through its custom property and an animation a script runs reads from here.
  */
-export const DURATIONS = {
-  enter  : 300,
-  fade   : 200,
-  glide  : 420,
-  lag    : 60,
-  lift   : 720,
-  move   : 180,
-  part   : 900,
-  pour   : 1200,
-  settle : 480
-} as const
+export const DURATIONS = { enter: 300, fade: 200, glide: 420, lag: 60, lift: 720, move: 180, part: 900, pour: 1200, settle: 480 } as const
 
 /**
  * Solves a cubic Bézier curve for the progress it reaches at a share of its
@@ -38,7 +25,7 @@ export function bezier([x1, y1, x2, y2]: CubicBezierPoints): (share: number) => 
   const by = 3 * (y2 - y1) - cy
   const ay = 1 - cy - by
 
-  return share => {
+  return (share) => {
     let t = clamp(share, 0, 1)
     for (let step = 0; step < 8; step++) {
       const slope = (3 * ax * t + 2 * bx) * t + cx
@@ -80,7 +67,7 @@ export function smoother(share: number): number {
  * of its way, by bisection, since the smootherstep rises over the whole of it.
  */
 export function unsmoother(reached: number): number {
-  let low  = 0
+  let low = 0
   let high = 1
   for (let step = 0; step < 24; step++) {
     const middle = (low + high) / 2

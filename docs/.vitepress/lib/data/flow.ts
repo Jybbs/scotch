@@ -1,5 +1,5 @@
 import { tenth } from './numbers.ts'
-import * as tie  from './tie.ts'
+import * as tie from './tie.ts'
 
 /**
  * One bar of the band carrying both ratings, a bin's games as tall as their
@@ -7,10 +7,10 @@ import * as tie  from './tie.ts'
  * reads, from `column` across `width` pixels.
  */
 interface Bar {
-  column : number
-  height : number
-  width  : number
-  y      : number
+  column: number
+  height: number
+  width: number
+  y: number
 }
 
 /**
@@ -19,11 +19,11 @@ interface Bar {
  * game carrying both, and the labeled means beneath the bars.
  */
 export interface Band {
-  bars  : readonly Bar[]
-  foot  : number
-  left  : number
-  pins  : readonly Point[]
-  ticks : readonly (readonly [number, number])[]
+  bars: readonly Bar[]
+  foot: number
+  left: number
+  pins: readonly Point[]
+  ticks: readonly (readonly [number, number])[]
 }
 
 /**
@@ -35,17 +35,17 @@ export interface Band {
  * two tests, and the top of the source.
  */
 export interface FlowLayout {
-  both    : number
-  gap     : number
-  height  : number
-  lanes   : readonly Lane[]
-  middles : readonly number[]
-  narrow  : boolean
-  plot    : number
-  stub    : number
-  tall    : number
-  tests   : readonly [number, number]
-  top     : number
+  both: number
+  gap: number
+  height: number
+  lanes: readonly Lane[]
+  middles: readonly number[]
+  narrow: boolean
+  plot: number
+  stub: number
+  tall: number
+  tests: readonly [number, number]
+  top: number
 }
 
 /**
@@ -57,14 +57,14 @@ export interface FlowLayout {
  * above the source.
  */
 interface FlowOptions {
-  ease   : number
-  gaps   : readonly [number, number]
-  narrow : number
-  side   : number
-  stub   : number
-  tall   : number
-  tests  : readonly [number, number]
-  top    : number
+  ease: number
+  gaps: readonly [number, number]
+  narrow: number
+  side: number
+  stub: number
+  tall: number
+  tests: readonly [number, number]
+  top: number
 }
 
 /**
@@ -81,16 +81,7 @@ type Point = readonly [number, number]
 /**
  * The values the figure of the tie order is drawn to.
  */
-const FLOW: FlowOptions = {
-  ease   : 26,
-  gaps   : [24, 74],
-  narrow : 480,
-  side   : 238,
-  stub   : 12,
-  tall   : 196,
-  tests  : [0.3, 0.6],
-  top    : 34
-}
+const FLOW: FlowOptions = { ease: 26, gaps: [24, 74], narrow: 480, side: 238, stub: 12, tall: 196, tests: [0.3, 0.6], top: 34 }
 /**
  * The means the band labels beneath its bars.
  */
@@ -101,13 +92,15 @@ const TICKS = [2300, 2500, 2700]
  * path, each step a curve easing across the middle between two points.
  */
 function curve(points: readonly (readonly number[])[], at: 1 | 2): string {
-  return points.map((point, index) => {
-    if (!index) return `M${tenth(point[0]!)},${tenth(point[at]!)}`
-    const before = points[index - 1]!
-    const middle = tenth((before[0]! + point[0]!) / 2)
-    const to     = tenth(point[at]!)
-    return `C${middle},${tenth(before[at]!)} ${middle},${to} ${tenth(point[0]!)},${to}`
-  }).join('')
+  return points
+    .map((point, index) => {
+      if (!index) return `M${tenth(point[0]!)},${tenth(point[at]!)}`
+      const before = points[index - 1]!
+      const middle = tenth((before[0]! + point[0]!) / 2)
+      const to = tenth(point[at]!)
+      return `C${middle},${tenth(before[at]!)} ${middle},${to} ${tenth(point[0]!)},${to}`
+    })
+    .join('')
 }
 
 /**
@@ -117,7 +110,7 @@ function curve(points: readonly (readonly number[])[], at: 1 | 2): string {
  */
 function depthOf(band: Band, game: tie.TiedGame, layout: FlowLayout): number {
   const same = tie.ratingKinds[2 - game.rated]!.games
-  const at   = same.indexOf(game)
+  const at = same.indexOf(game)
   return game.rated === 2 ? (band.pins[at]![1] - layout.top) / layout.both : (at + 0.5) / same.length
 }
 
@@ -127,23 +120,23 @@ function depthOf(band: Band, game: tie.TiedGame, layout: FlowLayout): number {
  * pinned above the bars at its mean, the pins alternating in height.
  */
 export function bandOf(layout: FlowLayout): Band {
-  const left  = layout.tests[0] + 8
+  const left = layout.tests[0] + 8
   const width = (layout.plot - layout.stub - 4 - left) / tie.meanBins.length
-  const foot  = layout.top + layout.both - 16
-  const room  = foot - layout.top - 62
-  const most  = Math.max(...tie.meanBins.map(bin => bin.games))
+  const foot = layout.top + layout.both - 16
+  const room = foot - layout.top - 62
+  const most = Math.max(...tie.meanBins.map((bin) => bin.games))
   const first = tie.meanBins[0]!.high!
-  const step  = tie.meanBins[1]!.high! - first
-  const at    = (mean: number): number => left + ((mean - first) / step + 1) * width
+  const step = tie.meanBins[1]!.high! - first
+  const at = (mean: number): number => left + ((mean - first) / step + 1) * width
   return {
     bars: tie.meanBins.map((bin, index) => {
-      const tall = Math.max(1.5, bin.games / most * room)
+      const tall = Math.max(1.5, (bin.games / most) * room)
       return { column: left + index * width, height: tall, width: width, y: foot - tall }
     }),
-    foot  : foot,
-    left  : left,
-    pins  : tie.ratingKinds[0]!.games.map((game, index) => [at(game.key!), layout.top + 26 + index % 2 * 20]),
-    ticks : TICKS.map(mean => [at(mean), mean])
+    foot: foot,
+    left: left,
+    pins: tie.ratingKinds[0]!.games.map((game, index) => [at(game.key!), layout.top + 26 + (index % 2) * 20]),
+    ticks: TICKS.map((mean) => [at(mean), mean])
   }
 }
 
@@ -155,36 +148,44 @@ export function bandOf(layout: FlowLayout): Band {
  */
 export function flowLayout(width: number, options: FlowOptions = FLOW): FlowLayout {
   const { ease, stub, tall, top } = options
-  const narrow                    = width < options.narrow
-  const plot                      = width - (narrow ? 0 : options.side)
-  const gap                       = options.gaps[Number(!narrow)]!
-  const [both, one]               = tie.ratingKinds.map(kind => kind.share * tall) as [number, number]
-  const [x1, x2]                  = options.tests.map(test => plot * test) as [number, number]
-  const [upper, lower, foot]      = [top + both, top + both + one, top + tall]
+  const narrow = width < options.narrow
+  const plot = width - (narrow ? 0 : options.side)
+  const gap = options.gaps[Number(!narrow)]!
+  const [both, one] = tie.ratingKinds.map((kind) => kind.share * tall) as [number, number]
+  const [x1, x2] = options.tests.map((test) => plot * test) as [number, number]
+  const [upper, lower, foot] = [top + both, top + both + one, top + tall]
   const lanes: Lane[] = [
-    [[stub, top, upper], [plot - stub, top, upper]],
     [
-      [stub, upper, lower], [x1 - ease, upper, lower], [x1 + ease, upper + gap, lower + gap],
+      [stub, top, upper],
+      [plot - stub, top, upper]
+    ],
+    [
+      [stub, upper, lower],
+      [x1 - ease, upper, lower],
+      [x1 + ease, upper + gap, lower + gap],
       [plot - stub, upper + gap, lower + gap]
     ],
     [
-      [stub, lower, foot], [x1 - ease, lower, foot], [x1 + ease, lower + gap, foot + gap],
-      [x2 - ease, lower + gap, foot + gap], [x2 + ease, lower + 2 * gap, foot + 2 * gap],
+      [stub, lower, foot],
+      [x1 - ease, lower, foot],
+      [x1 + ease, lower + gap, foot + gap],
+      [x2 - ease, lower + gap, foot + gap],
+      [x2 + ease, lower + 2 * gap, foot + 2 * gap],
       [plot - stub, lower + 2 * gap, foot + 2 * gap]
     ]
   ]
   return {
-    both    : both,
-    gap     : gap,
-    height  : top + tall + 2 * gap + 8,
-    lanes   : lanes,
-    middles : lanes.map(lane => (lane.at(-1)![1] + lane.at(-1)![2]) / 2),
-    narrow  : narrow,
-    plot    : plot,
-    stub    : stub,
-    tall    : tall,
-    tests   : [x1, x2],
-    top     : top
+    both: both,
+    gap: gap,
+    height: top + tall + 2 * gap + 8,
+    lanes: lanes,
+    middles: lanes.map((lane) => (lane.at(-1)![1] + lane.at(-1)![2]) / 2),
+    narrow: narrow,
+    plot: plot,
+    stub: stub,
+    tall: tall,
+    tests: [x1, x2],
+    top: top
   }
 }
 
@@ -192,8 +193,8 @@ export function flowLayout(width: number, options: FlowOptions = FLOW): FlowLayo
  * Writes a tied game's path through its lane as an SVG path, beside the points
  * it starts and ends on.
  */
-export function pathOf(band: Band, game: tie.TiedGame, layout: FlowLayout): { d: string, ends: Point[] } {
-  const depth  = depthOf(band, game, layout)
+export function pathOf(band: Band, game: tie.TiedGame, layout: FlowLayout): { d: string; ends: Point[] } {
+  const depth = depthOf(band, game, layout)
   const points = layout.lanes[2 - game.rated]!.map(([x, top, foot]): Point => [x, top + depth * (foot - top)])
   return { d: curve(points, 1), ends: [points[0]!, points.at(-1)!] }
 }

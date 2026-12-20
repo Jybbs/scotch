@@ -1,4 +1,4 @@
-import demo     from '../../../public/matches/demo.json' with { type: 'json' }
+import demo from '../../../public/matches/demo.json' with { type: 'json' }
 import exported from '../rendered/exported.json' with { type: 'json' }
 
 import { counted } from './numbers.ts'
@@ -13,9 +13,9 @@ export type Field = (typeof FIELDS)[number]
  * dim where it stands for items the listing leaves out.
  */
 interface Line {
-  depth : number
-  text  : string
-  dim?  : boolean
+  depth: number
+  text: string
+  dim?: boolean
 }
 
 /**
@@ -24,8 +24,8 @@ interface Line {
  * own with no gloss.
  */
 export interface Row {
-  lines : readonly Line[]
-  note? : { meaning: string, type: string }
+  lines: readonly Line[]
+  note?: { meaning: string; type: string }
 }
 
 /**
@@ -43,8 +43,8 @@ const SHOWN = { items: 4, placements: 1, tags: 3 } as const
  * Reads the type and the meaning of the field `name` of the table `table`
  * `docs:render` writes from the record declaring it.
  */
-function noteOf(name: string, table: keyof typeof exported): { meaning: string, type: string } {
-  const { meaning, type } = exported[table].find(row => row.name === name)!
+function noteOf(name: string, table: keyof typeof exported): { meaning: string; type: string } {
+  const { meaning, type } = exported[table].find((row) => row.name === name)!
   return { meaning, type }
 }
 
@@ -57,16 +57,17 @@ function linesOf(item: unknown, key: string, last: boolean, shown = SHOWN): Line
   const comma = last ? '' : ','
   if (Array.isArray(item)) {
     const count = key === 'placements' ? shown.placements : shown.items
-    const first = item.slice(0, count).map(each => JSON.stringify(each)).join(', ')
+    const first = item
+      .slice(0, count)
+      .map((each) => JSON.stringify(each))
+      .join(', ')
     return [{ depth: 1, text: `"${key}": [${first}, … ${counted(item.length - count)} more]${comma}` }]
   }
   if (item !== null && typeof item === 'object') {
     const tags = Object.entries(item)
     return [
       { depth: 1, text: `"${key}": {` },
-      ...tags
-        .slice(0, shown.tags)
-        .map(([tag, said]) => ({ depth: 2, text: `"${tag}": ${JSON.stringify(said)},` })),
+      ...tags.slice(0, shown.tags).map(([tag, said]) => ({ depth: 2, text: `"${tag}": ${JSON.stringify(said)},` })),
       { depth: 2, dim: true, text: `… ${tags.length - shown.tags} more` },
       { depth: 1, text: `}${comma}` }
     ]
@@ -81,7 +82,7 @@ function linesOf(item: unknown, key: string, last: boolean, shown = SHOWN): Line
  */
 export function rowsOf(field: Field, match: object = demo): Row[] {
   const value: unknown = match[field as keyof typeof match]
-  const note           = noteOf(field, 'export')
+  const note = noteOf(field, 'export')
   if (value === null || typeof value !== 'object') {
     return [{ lines: [{ depth: 0, text: `"${field}": ${JSON.stringify(value)}` }], note }]
   }
@@ -89,8 +90,8 @@ export function rowsOf(field: Field, match: object = demo): Row[] {
   return [
     { lines: [{ depth: 0, text: `"${field}": {` }], note },
     ...entries.map(([key, item], at) => ({
-      lines : linesOf(item, key, at === entries.length - 1),
-      note  : noteOf(key, field === 'span' ? 'span' : 'side')
+      lines: linesOf(item, key, at === entries.length - 1),
+      note: noteOf(key, field === 'span' ? 'span' : 'side')
     })),
     { lines: [{ depth: 0, text: '}' }] }
   ]

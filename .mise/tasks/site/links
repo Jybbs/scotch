@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "links"
-#MISE depends     = ["site:install", "site:press"]
+#MISE depends     = ["site:press"]
 #MISE description = "Check every link, asset, and heading fragment in the site `site:press` built, the README, and the contributor guide with no network, passing any further arguments to lychee"
 #MISE dir         = "docs"
 #MISE sources     = [
@@ -9,12 +9,17 @@
 #MISE   "../.mise/config.toml",
 #MISE   "../.mise/tasks/site/links",
 #MISE   "../LICENSE.md",
+#MISE   "../pyproject.toml",
 #MISE   ".vitepress/dist/**",
 #MISE   "assets/**"
 #MISE ]
 
 dist="$PWD/.vitepress/dist"
-home=$(node --eval "import { projectFacts } from './.vitepress/lib/site/manifest.ts'; console.log(projectFacts(import.meta.url).homepage)" --input-type=module)
+home=$(python -c '
+import tomllib
+with open("../pyproject.toml", "rb") as source:
+    print(tomllib.load(source)["project"]["urls"]["Homepage"])
+')
 
 lychee \
   --fallback-extensions html \

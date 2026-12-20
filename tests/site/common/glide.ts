@@ -1,9 +1,9 @@
 import type { VueWrapper } from '@vue/test-utils'
-import type { vi }         from 'vitest'
-import { nextTick }        from 'vue'
+import type { vi } from 'vitest'
+import { nextTick } from 'vue'
 
-import { moveX }     from '../../../docs/.vitepress/lib/data/lengths.ts'
-import { tenth }     from '../../../docs/.vitepress/lib/data/numbers.ts'
+import { moveX } from '../../../docs/.vitepress/lib/data/lengths.ts'
+import { tenth } from '../../../docs/.vitepress/lib/data/numbers.ts'
 import { DURATIONS } from '../../../docs/.vitepress/lib/motion/timing.ts'
 
 /**

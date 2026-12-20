@@ -1,18 +1,19 @@
 import { type ShallowRef, type VNode, defineComponent, h, nextTick, shallowRef } from 'vue'
 
-import { dimmed }   from '../../../lib/data/corner.ts'
+import { dimmed } from '../../../lib/data/corner.ts'
 import * as numbers from '../../../lib/data/numbers.ts'
 import * as omitted from '../../../lib/data/omitted.ts'
-import { Corner }   from './corner.ts'
-import * as parts   from './parts.ts'
-import { Plate }    from './plate.ts'
+import { Corner } from './corner.ts'
+import * as parts from './parts.ts'
+import { Plate } from './plate.ts'
 
 /**
  * The chart of bars, holding the color each kind of segment takes, the games
  * left out as variants hatched over their tone.
  */
 const LEDGER = [
-  parts.CHART, 'grid gap-3.5 [--sc-data-kept:var(--sc-data-link)]',
+  parts.CHART,
+  'grid gap-3.5 [--sc-data-kept:var(--sc-data-link)]',
   '[--sc-data-below:color-mix(in_oklab,var(--sc-data-ink)_60%,var(--sc-data-page))]',
   '[--sc-data-repeat:color-mix(in_oklab,var(--sc-data-ink)_26%,var(--sc-data-page))]',
   '[--sc-data-unread:color-mix(in_oklab,var(--sc-data-ink)_78%,var(--sc-data-page))]',
@@ -49,29 +50,28 @@ const SPAN = 'block overflow-hidden whitespace-nowrap @max-[13.6em]:invisible'
  * wide as its count, against the section reading the most games.
  */
 function bar(
-  ledger : omitted.Tally,
-  lit    : string | null,
-  most   : number,
-  picked : omitted.Segment,
-  press  : (cell: omitted.Segment, step: number) => void
+  ledger: omitted.Tally,
+  lit: string | null,
+  most: number,
+  picked: omitted.Segment,
+  press: (cell: omitted.Segment, step: number) => void
 ): VNode {
-  const read  = omitted.readOf(ledger)
-  const width = `${Math.max(9, read / most * 100).toFixed(2)}%`
+  const read = omitted.readOf(ledger)
+  const width = `${Math.max(9, (read / most) * 100).toFixed(2)}%`
   return h('div', [
-    h('header', {
-      class: 'mb-1 flex justify-between gap-3 font-code text-[0.65rem]/[16px] font-medium tracking-[0.08em] '
-           + 'uppercase'
-    }, [
+    h('header', { class: 'mb-1 flex justify-between gap-3 font-code text-[0.65rem]/[16px] font-medium tracking-[0.08em] uppercase' }, [
       h('span', ledger.name),
-      h('small', { class: 'text-[0.6rem] text-(--sc-data-quiet) tabular-nums' },
-        `${numbers.counted(read)} read · ${numbers.counted(ledger.files)} files`)
+      h(
+        'small',
+        { class: 'text-[0.6rem] text-(--sc-data-quiet) tabular-nums' },
+        `${numbers.counted(read)} read · ${numbers.counted(ledger.files)} files`
+      )
     ]),
-    h('div', {
-      class : 'flex h-[26px] gap-0.5 transition-[width] duration-settle ease-glide',
-      style : { width }
-    }, omitted.segments
-      .filter(({ section }) => section === ledger.section)
-      .map(cell => segment(cell, ledger, lit, picked, press)))
+    h(
+      'div',
+      { class: 'flex h-[26px] gap-0.5 transition-[width] duration-settle ease-glide', style: { width } },
+      omitted.segments.filter(({ section }) => section === ledger.section).map((cell) => segment(cell, ledger, lit, picked, press))
+    )
   ])
 }
 
@@ -82,14 +82,16 @@ function bar(
 function drawer({ kind, section }: omitted.Segment): VNode {
   const files = omitted.holding(kind, section)
   return h('details', { class: 'group/drawer' }, [
-    h('summary', {
-      class: 'cursor-pointer font-body text-[0.78rem]/[24px] font-semibold text-(--sc-data-link) '
-           + 'group-open/drawer:mb-1.5!'
-    }, `Show the ${numbers.counted(files.length)} files behind this count`),
-    h('ol', { class: parts.FILES }, files.map(([name, count]) => h('li', [
-      h('span', name),
-      h('b', numbers.counted(count))
-    ])))
+    h(
+      'summary',
+      { class: 'cursor-pointer font-body text-[0.78rem]/[24px] font-semibold text-(--sc-data-link) group-open/drawer:mb-1.5!' },
+      `Show the ${numbers.counted(files.length)} files behind this count`
+    ),
+    h(
+      'ol',
+      { class: parts.FILES },
+      files.map(([name, count]) => h('li', [h('span', name), h('b', numbers.counted(count))]))
+    )
   ])
 }
 
@@ -98,8 +100,8 @@ function drawer({ kind, section }: omitted.Segment): VNode {
  * focusing it where a key moved there.
  */
 function pressing(
-  chart  : ShallowRef<HTMLElement | null>,
-  picked : ShallowRef<omitted.Segment>
+  chart: ShallowRef<HTMLElement | null>,
+  picked: ShallowRef<omitted.Segment>
 ): (cell: omitted.Segment, step: number) => void {
   return (cell, step) => {
     const next = omitted.segmentPast(cell, step)
@@ -116,38 +118,48 @@ function pressing(
  * sentence above and an arrow key pressing the segment beside it.
  */
 function segment(
-  cell   : omitted.Segment,
-  ledger : omitted.Tally,
-  lit    : string | null,
-  picked : omitted.Segment,
-  press  : (cell: omitted.Segment, step: number) => void
+  cell: omitted.Segment,
+  ledger: omitted.Tally,
+  lit: string | null,
+  picked: omitted.Segment,
+  press: (cell: omitted.Segment, step: number) => void
 ): VNode {
   const { label, word } = omitted.KINDS.find(({ key }) => key === cell.kind)!
-  const count           = ledger[cell.kind]
-  return h('button', {
-    'aria-label'   : `${ledger.section}, ${label}, ${numbers.counted(count)} games`,
-    'aria-pressed' : String(cell.kind === picked.kind && cell.section === picked.section),
-    'class'        : SEGMENT,
-    'data-k'       : cell.kind,
-    'data-off'     : dimmed(cell.kind, lit),
-    'onClick'      : () => { press(cell, 0) },
-    'style'        : { flexGrow: count },
-    'type'         : 'button',
+  const count = ledger[cell.kind]
+  return h(
+    'button',
+    {
+      'aria-label': `${ledger.section}, ${label}, ${numbers.counted(count)} games`,
+      'aria-pressed': String(cell.kind === picked.kind && cell.section === picked.section),
+      class: SEGMENT,
+      'data-k': cell.kind,
+      'data-off': dimmed(cell.kind, lit),
+      onClick: () => {
+        press(cell, 0)
+      },
+      style: { flexGrow: count },
+      type: 'button',
 
-    onKeydown: (event: KeyboardEvent) => {
-      const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
-      if (step === undefined) return
-      event.preventDefault()
-      press(cell, step)
-    }
-  }, h('span', {
-    class: [
-      SPAN, cell.kind === 'variant'
-        ? 'mx-auto my-[5px] w-fit rounded-xs bg-(--sc-data-repeat) px-[6px] leading-[16px] '
-        + 'text-(--sc-data-ink)'
-        : 'px-2'
-    ]
-  }, `${word} ${numbers.counted(count)}`))
+      onKeydown: (event: KeyboardEvent) => {
+        const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
+        if (step === undefined) return
+        event.preventDefault()
+        press(cell, step)
+      }
+    },
+    h(
+      'span',
+      {
+        class: [
+          SPAN,
+          cell.kind === 'variant'
+            ? 'mx-auto my-[5px] w-fit rounded-xs bg-(--sc-data-repeat) px-[6px] leading-[16px] text-(--sc-data-ink)'
+            : 'px-2'
+        ]
+      },
+      `${word} ${numbers.counted(count)}`
+    )
+  )
 }
 
 /**
@@ -157,31 +169,37 @@ function segment(
  * drawer beneath.
  */
 export const GameLedger = defineComponent({
-  name  : 'ScotchGameLedger',
-  setup : () => {
-    const chart  = shallowRef<HTMLElement | null>(null)
-    const lit    = shallowRef<string | null>(null)
+  name: 'ScotchGameLedger',
+  setup: () => {
+    const chart = shallowRef<HTMLElement | null>(null)
+    const lit = shallowRef<string | null>(null)
     const picked = shallowRef<omitted.Segment>({ kind: 'below', section: 'Openings' })
-    const most   = Math.max(...omitted.OMISSIONS.sections.map(omitted.readOf))
-    const press  = pressing(chart, picked)
+    const most = Math.max(...omitted.OMISSIONS.sections.map(omitted.readOf))
+    const press = pressing(chart, picked)
 
     return (): VNode => {
       const ledger = omitted.OMISSIONS.sections.find(({ section }) => section === picked.value.section)!
-      return h(Plate, {
-        big  : numbers.counted(ledger[picked.value.kind]),
-        line : `${omitted.KINDS.find(({ key }) => key === picked.value.kind)!.label} · ${ledger.name}`,
-        say  : omitted.ledgerSentence(picked.value.kind, ledger)
-      }, () => [
-        h('div', { 'class': LEDGER, 'data-chart': '', 'ref': chart }, [
-          h(Corner, {
-            'items'        : omitted.ledgerMarks,
-            'lit'          : lit.value,
-            'onUpdate:lit' : (key: string | null) => { lit.value = key }
-          }),
-          ...omitted.OMISSIONS.sections.map(section => bar(section, lit.value, most, picked.value, press))
-        ]),
-        drawer(picked.value)
-      ])
+      return h(
+        Plate,
+        {
+          big: numbers.counted(ledger[picked.value.kind]),
+          line: `${omitted.KINDS.find(({ key }) => key === picked.value.kind)!.label} · ${ledger.name}`,
+          say: omitted.ledgerSentence(picked.value.kind, ledger)
+        },
+        () => [
+          h('div', { class: LEDGER, 'data-chart': '', ref: chart }, [
+            h(Corner, {
+              items: omitted.ledgerMarks,
+              lit: lit.value,
+              'onUpdate:lit': (key: string | null) => {
+                lit.value = key
+              }
+            }),
+            ...omitted.OMISSIONS.sections.map((section) => bar(section, lit.value, most, picked.value, press))
+          ]),
+          drawer(picked.value)
+        ]
+      )
     }
   }
 })

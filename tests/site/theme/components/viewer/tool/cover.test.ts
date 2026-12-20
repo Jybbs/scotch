@@ -1,19 +1,17 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, flushPromises } from '@vue/test-utils'
-import { describe, expect, vi }           from 'vitest'
-import { shallowRef }                     from 'vue'
+import { describe, expect, vi } from 'vitest'
+import { shallowRef } from 'vue'
 
-import { EXAMPLES }          from '../../../../../../docs/.vitepress/lib/viewer/examples.ts'
-import { pressed }           from '../../../../common/keys.ts'
-import * as matches          from '../../../../common/matches.ts'
+import { EXAMPLES } from '../../../../../../docs/.vitepress/lib/viewer/examples.ts'
+import { pressed } from '../../../../common/keys.ts'
+import * as matches from '../../../../common/matches.ts'
 import { said, test, typed } from '../../../../common/tool.ts'
 
-vi.mock('vitepress', () => ({
-  useData: () => ({ frontmatter: shallowRef({ stats: [{ label: 'Games', value: '435,321' }] }) })
-}))
+vi.mock('vitepress', () => ({ useData: () => ({ frontmatter: shallowRef({ stats: [{ label: 'Games', value: '435,321' }] }) }) }))
 
 const parting = matches.loaded.parting!
-const stored  = EXAMPLES.match.stored!
+const stored = EXAMPLES.match.stored!
 
 /**
  * Reads, at the last position the two games share, whether the live region
@@ -22,8 +20,7 @@ const stored  = EXAMPLES.match.stored!
  */
 function parted(wrapper: VueWrapper): unknown[] {
   const named = wrapper.get('[aria-label="The match and your game"] p + p [data-game="stored"]')
-  const drawn = (party: string): number =>
-    wrapper.findAll(`svg g[data-game="${party}"][data-on]`).length
+  const drawn = (party: string): number => wrapper.findAll(`svg g[data-game="${party}"][data-on]`).length
   return [
     said(wrapper)[1]!.includes(`the stored game played ${parting} next`),
     drawn('stored'),
@@ -35,17 +32,18 @@ function parted(wrapper: VueWrapper): unknown[] {
 }
 
 describe('Tool covering the stored game', () => {
-  test('covers the stored moves past the cursor on C, the entry kept in place, then shows them', async ({
-    tool
-  }) => {
+  test('covers the stored moves past the cursor on C, the entry kept in place, then shows them', async ({ tool }) => {
     const { root, wrapper } = tool()
-    const covered           = (): number => wrapper.findAll('button[data-party][data-covered]').length
-    const entry             = wrapper.find('form').element as HTMLFormElement
+    const covered = (): number => wrapper.findAll('button[data-party][data-covered]').length
+    const entry = wrapper.find('form').element as HTMLFormElement
     expect([covered(), entry.inert]).toEqual([0, true])
     expect(await pressed(root, 'c')).toBe(true)
     await flushPromises()
-    expect([covered(), entry.inert, wrapper.find('[data-control="cover"]').attributes('aria-pressed')])
-      .toEqual([stored.moves.length - matches.meet, false, 'true'])
+    expect([covered(), entry.inert, wrapper.find('[data-control="cover"]').attributes('aria-pressed')]).toEqual([
+      stored.moves.length - matches.meet,
+      false,
+      'true'
+    ])
     expect(wrapper.find('button[data-party][data-covered]').attributes('aria-label')).toBe('A covered move')
     expect(wrapper.find('[aria-label="The match and your game"] p + p [data-covered]').exists()).toBe(true)
     await pressed(root, 'C')
@@ -79,9 +77,7 @@ describe('Tool covering the stored game', () => {
 })
 
 describe('Tool covering where the two games part', () => {
-  test('leaves the stored game’s next move out of the status, the boards, and the band', async ({
-    clock, tool
-  }) => {
+  test('leaves the stored game’s next move out of the status, the boards, and the band', async ({ clock, tool }) => {
     history.replaceState(null, '', `#sample=match&ply=${matches.last}&cover=1`)
     const { wrapper } = tool()
     await flushPromises()
@@ -105,15 +101,12 @@ describe('Tool covering where the two games part', () => {
     await typed(wrapper, 'Bb4')
     await wrapper.findAll('[aria-label="Examples"] button')[0]!.trigger('click')
     await flushPromises()
-    expect([said(wrapper)[2], wrapper.find('[data-control="cover"]').attributes('aria-pressed')])
-      .toEqual(['0 of 0 offered match', 'true'])
+    expect([said(wrapper)[2], wrapper.find('[data-control="cover"]').attributes('aria-pressed')]).toEqual(['0 of 0 offered match', 'true'])
   })
 })
 
 describe('Tool taking a move while covered', () => {
-  test('shows the stored move once a typed one is offered, naming the match and counting it', async ({
-    tool
-  }) => {
+  test('shows the stored move once a typed one is offered, naming the match and counting it', async ({ tool }) => {
     const { root, wrapper } = tool()
     await pressed(root, 'c')
     await typed(wrapper, 'Bb4')

@@ -1,5 +1,5 @@
-import { FIRST_CELL }          from '../data/decades.ts'
-import { summed }              from '../data/numbers.ts'
+import { FIRST_CELL } from '../data/decades.ts'
+import { summed } from '../data/numbers.ts'
 import { type Archive, STORE } from '../data/store.ts'
 
 /**
@@ -9,13 +9,13 @@ import { type Archive, STORE } from '../data/store.ts'
  * names it, as its row beside the board names it, and as a sentence names it.
  */
 export interface Decade {
-  decade : number
-  files  : number
-  games  : number
-  name   : string
-  short  : string
-  top    : readonly { games: number, name: string }[]
-  when   : string
+  decade: number
+  files: number
+  games: number
+  name: string
+  short: string
+  top: readonly { games: number; name: string }[]
+  when: string
 }
 
 /**
@@ -24,10 +24,10 @@ export interface Decade {
  * counted from a1 along each rank, and the decade it holds.
  */
 export interface Fill {
-  decade : number
-  from   : number
-  share  : number
-  square : number
+  decade: number
+  from: number
+  share: number
+  square: number
 }
 
 /**
@@ -44,23 +44,25 @@ export const SQUARES = 64
  *   files : The files the store holds.
  */
 export function decadesOf(files: readonly Archive[] = STORE.files): Decade[] {
-  const counts   = files.flatMap(file => Object.entries(file.decades).map(([decade, games]) => ({
-    address : file.address,
-    decade  : Math.max(FIRST_CELL - 10, Number(decade)),
-    games   : games!,
-    name    : file.name
-  })))
-  const gathered = Map.groupBy(counts, each => each.decade)
+  const counts = files.flatMap((file) =>
+    Object.entries(file.decades).map(([decade, games]) => ({
+      address: file.address,
+      decade: Math.max(FIRST_CELL - 10, Number(decade)),
+      games: games!,
+      name: file.name
+    }))
+  )
+  const gathered = Map.groupBy(counts, (each) => each.decade)
   return [...gathered]
     .toSorted(([a], [b]) => a - b)
     .map(([decade, held]) => ({
-      decade : decade,
-      files  : new Set(held.map(each => each.address)).size,
-      games  : summed(held.map(each => each.games)),
-      name   : decade < FIRST_CELL ? `Before ${FIRST_CELL}` : `The ${decade}s`,
-      short  : decade < FIRST_CELL ? `< ${FIRST_CELL}` : `${decade}s`,
-      top    : held.toSorted((a, b) => b.games - a.games).slice(0, 3),
-      when   : decade < FIRST_CELL ? `before ${FIRST_CELL}` : `in the ${decade}s`
+      decade: decade,
+      files: new Set(held.map((each) => each.address)).size,
+      games: summed(held.map((each) => each.games)),
+      name: decade < FIRST_CELL ? `Before ${FIRST_CELL}` : `The ${decade}s`,
+      short: decade < FIRST_CELL ? `< ${FIRST_CELL}` : `${decade}s`,
+      top: held.toSorted((a, b) => b.games - a.games).slice(0, 3),
+      when: decade < FIRST_CELL ? `before ${FIRST_CELL}` : `in the ${decade}s`
     }))
 }
 
@@ -70,17 +72,17 @@ export function decadesOf(files: readonly Archive[] = STORE.files): Decade[] {
  * were played in, so a decade spilling past one square goes on in the next.
  */
 export function fillsOf(decades: readonly Decade[]): Fill[] {
-  const per   = summed(decades.map(each => each.games)) / SQUARES
+  const per = summed(decades.map((each) => each.games)) / SQUARES
   const fills = [] as Fill[]
-  let cursor  = 0
+  let cursor = 0
   for (const [index, { games }] of decades.entries()) {
     let left = games
     while (left > per * 1e-9) {
       const square = Math.min(SQUARES - 1, Math.floor(cursor / per))
-      const share  = Math.min((square + 1) * per - cursor, left)
+      const share = Math.min((square + 1) * per - cursor, left)
       fills.push({ decade: index, from: (cursor - square * per) / per, share: share / per, square })
       cursor += share
-      left   -= share
+      left -= share
     }
   }
   return fills

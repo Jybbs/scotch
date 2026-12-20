@@ -1,19 +1,19 @@
 // @vitest-environment happy-dom
-import { mount }                    from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
-import * as parting       from '../../../../../docs/.vitepress/lib/data/parting.ts'
+import * as parting from '../../../../../docs/.vitepress/lib/data/parting.ts'
 import { SharedPartings } from '../../../../../docs/.vitepress/theme/components/data/partings.ts'
-import { pressed }        from '../../../common/keys.ts'
-import { unsized }        from '../../../common/size.ts'
+import { pressed } from '../../../common/keys.ts'
+import { unsized } from '../../../common/size.ts'
 
-vi.mock('@vueuse/core', async original => ({
-  ...await original<typeof import('@vueuse/core')>(),
+vi.mock('@vueuse/core', async (original) => ({
+  ...(await original<typeof import('@vueuse/core')>()),
   useElementSize: (await import('../../../common/size.ts')).useElementSize
 }))
 
 const decades = parting.SHARED.decades
-const layout  = parting.partingsLayout(600)
+const layout = parting.partingsLayout(600)
 
 describe('SharedPartings', () => {
   it('draws nothing until the chart has a width', () => {
@@ -29,19 +29,16 @@ describe('SharedPartings', () => {
   })
 
   it('picks the decade and the move under the pointer', async () => {
-    const drawn  = mount(SharedPartings)
+    const drawn = mount(SharedPartings)
     const slider = drawn.find('[role="slider"]')
-    slider.element.dispatchEvent(new PointerEvent('pointermove', {
-      clientX : parting.columnOn(layout, 20),
-      clientY : layout.row / 2
-    }))
+    slider.element.dispatchEvent(new PointerEvent('pointermove', { clientX: parting.columnOn(layout, 20), clientY: layout.row / 2 }))
     await drawn.vm.$nextTick()
     expect(slider.attributes('aria-valuenow')).toBe('20')
     expect(drawn.find('text[data-on]').text()).toBe(decades[0]!.name)
   })
 
   it('steps between the decades and along the moves on the arrow keys, answering no other key', async () => {
-    const drawn  = mount(SharedPartings)
+    const drawn = mount(SharedPartings)
     const slider = drawn.find('[role="slider"]')
     expect(await pressed(slider.element, 'ArrowUp')).toBe(true)
     expect(await pressed(slider.element, 'ArrowLeft')).toBe(true)

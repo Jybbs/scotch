@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Cell }         from '../../../../docs/.vitepress/lib/front/mosaic.ts'
+import type { Cell } from '../../../../docs/.vitepress/lib/front/mosaic.ts'
 import { POUR_TUNING, Pour } from '../../../../docs/.vitepress/lib/front/pour.ts'
 
-const CELLS  = [{ at: 0.2, drift: 0 }, { at: 0.6, drift: 1 }] as Cell[]
+const CELLS = [
+  { at: 0.2, drift: 0 },
+  { at: 0.6, drift: 1 }
+] as Cell[]
 const TUNING = { ...POUR_TUNING, lift: 100, pour: 200, wait: 50 }
 
 describe('Pour', () => {
@@ -43,7 +46,7 @@ describe('Pour', () => {
   it('sets every piece straight where the scroll sets it while the drawings hold still', () => {
     const pour = new Pour(CELLS, TUNING)
     expect(pour.advance(0, false, 0, 1)).toBe(false)
-    expect([pour.placed(0, 100), pour.placed(1, 100)].map(placed => placed?.away)).toEqual([0, 0])
+    expect([pour.placed(0, 100), pour.placed(1, 100)].map((placed) => placed?.away)).toEqual([0, 0])
   })
 
   it("turns a piece by its drift's distance from the middle, easing on the site's glide", () => {

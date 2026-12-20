@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { enableAutoUnmount, mount }                    from '@vue/test-utils'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { PICKED, anchored } from '../../../../docs/.vitepress/lib/markdown/notes.ts'
-import { Notes }            from '../../../../docs/.vitepress/theme/components/notes.ts'
+import { Notes } from '../../../../docs/.vitepress/theme/components/notes.ts'
 
 const PAGE = `
 <p>A claim.<sup class="footnote-ref"><a class="sc-cite" href="#footnote-a" id="footnote-ref-a">1</a></sup> Other text.</p>

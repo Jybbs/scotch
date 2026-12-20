@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
 import * as numbers from '../../../../docs/.vitepress/lib/data/numbers.ts'
-import * as tags    from '../../../../docs/.vitepress/lib/data/tags.ts'
+import * as tags from '../../../../docs/.vitepress/lib/data/tags.ts'
 
-const ROUND  = tags.TAGS.names.indexOf('Round')
-const EIGHTY = tags.COLUMNS.findIndex(column => column.name === '1980s')
-const EVERY  = tags.COLUMNS.length - 1
+const ROUND = tags.TAGS.names.indexOf('Round')
+const EIGHTY = tags.COLUMNS.findIndex((column) => column.name === '1980s')
+const EVERY = tags.COLUMNS.length - 1
 
 /**
  * Finds the Round gap the data holds for the decade `decade`.
  */
 function roundGapOf(decade: string) {
-  return tags.TAGS.gaps.filter(each => each.decade === decade).find(each => each.tag === 'Round')!
+  return tags.TAGS.gaps.filter((each) => each.decade === decade).find((each) => each.tag === 'Round')!
 }
 
 describe('the grid of tags', () => {
@@ -20,18 +20,18 @@ describe('the grid of tags', () => {
     expect(gap.missing).toBe(tags.COLUMNS[EIGHTY]!.games - tags.COLUMNS[EIGHTY]!.tags.Round!)
     const held = roundGapOf('1980s')
     expect(gap.files).toEqual(held.files)
-    expect(gap.files.map(file => file.count)).toEqual(gap.files.map(file => file.count).toSorted((a, b) => b - a))
+    expect(gap.files.map((file) => file.count)).toEqual(gap.files.map((file) => file.count).toSorted((a, b) => b - a))
     expect(tags.gapOf({ column: EVERY, tag: ROUND })).toEqual({
-      decade  : 'Every game',
-      files   : [],
-      missing : tags.TAGS.every.games - tags.TAGS.every.tags.Round!,
-      tag     : 'Round'
+      decade: 'Every game',
+      files: [],
+      missing: tags.TAGS.every.games - tags.TAGS.every.tags.Round!,
+      tag: 'Round'
     })
   })
 
   it('draws a tag missing from at least half a percent of a column’s games as a gap', () => {
     const cells = tags.COLUMNS.flatMap((_, column) => tags.TAGS.names.map((__, tag) => ({ column, tag })))
-    expect(cells.every(cell => tags.isGap(cell) === tags.missingShare(cell) >= 0.005)).toBe(true)
+    expect(cells.every((cell) => tags.isGap(cell) === tags.missingShare(cell) >= 0.005)).toBe(true)
     expect(tags.isGap({ column: EIGHTY, tag: ROUND })).toBe(true)
     expect(tags.isGap({ column: EVERY, tag: tags.TAGS.names.indexOf('White') })).toBe(false)
   })
@@ -48,14 +48,15 @@ describe('the grid of tags', () => {
 
   it('writes the sentence the grid reads, naming the file holding the most of a gap', () => {
     const column = tags.COLUMNS[EIGHTY]!
-    const held   = roundGapOf(column.name)
+    const held = roundGapOf(column.name)
     expect(tags.carriedSentence({ column: EIGHTY, tag: ROUND })).toBe(
-      `Of the ${numbers.counted(column.games)} games of the ${column.name}, `
-      + `${numbers.counted(column.games - column.tags.Round!)} carry no Round tag with a value, the most of `
-      + `them in ${held.files[0]!.path}.`
+      `Of the ${numbers.counted(column.games)} games of the ${column.name}, ` +
+        `${numbers.counted(column.games - column.tags.Round!)} carry no Round tag with a value, the most of ` +
+        `them in ${held.files[0]!.path}.`
     )
-    expect(tags.carriedSentence({ column: EVERY, tag: ROUND }))
-      .toMatch(/^Of the [\d,]+ stored games, [\d,]+ carry no Round tag with a value\.$/u)
+    expect(tags.carriedSentence({ column: EVERY, tag: ROUND })).toMatch(
+      /^Of the [\d,]+ stored games, [\d,]+ carry no Round tag with a value\.$/u
+    )
   })
 })
 
@@ -81,9 +82,9 @@ describe('the bands of dates and ratings', () => {
   it('writes the sentence the bands read', () => {
     const { dates, ratings } = tags.datedParts(tags.TAGS.every)
     expect(tags.datedSentence(tags.TAGS.every)).toBe(
-      `Of the ${numbers.counted(tags.TAGS.every.games)} stored games, ${numbers.percent(dates[0]!)} carry a `
-      + `date naming the day and ${numbers.percent(ratings[0]!)} carry both ratings, while `
-      + `${numbers.percent(ratings[2]!)} carry neither.`
+      `Of the ${numbers.counted(tags.TAGS.every.games)} stored games, ${numbers.percent(dates[0]!)} carry a ` +
+        `date naming the day and ${numbers.percent(ratings[0]!)} carry both ratings, while ` +
+        `${numbers.percent(ratings[2]!)} carry neither.`
     )
   })
 })

@@ -1,11 +1,11 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import { routeOf } from './routes.ts'
 
 interface SectionPage {
-  link  : string
-  title : string
+  link: string
+  title: string
 }
 
 /**
@@ -20,13 +20,14 @@ interface SectionPage {
  */
 export function sectionPages(pagesDir: string, slug: string, order: readonly string[] = []): SectionPage[] {
   const folder = path.join(pagesDir, slug)
-  const rank   = (file: string) => {
+  const rank = (file: string) => {
     const stem = path.basename(file, '.md')
     return stem === 'index' ? -1 : order.includes(stem) ? order.indexOf(stem) : order.length
   }
 
-  return fs.globSync('*.md', { cwd: folder })
-    .map(file => ({ file, link: routeOf(`${slug}/${file}`), title: titleOf(path.join(folder, file)) }))
+  return fs
+    .globSync('*.md', { cwd: folder })
+    .map((file) => ({ file, link: routeOf(`${slug}/${file}`), title: titleOf(path.join(folder, file)) }))
     .toSorted((a, b) => rank(a.file) - rank(b.file) || a.title.localeCompare(b.title))
     .map(({ link, title }) => ({ link, title }))
 }

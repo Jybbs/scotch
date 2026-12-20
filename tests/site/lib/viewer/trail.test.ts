@@ -9,8 +9,9 @@ const { SQUARE } = trails
  * is laid through.
  */
 function nearestTo(trail: trails.Trail, point: trails.Point): number {
-  return Math.min(...Array.from({ length: trail.xy.length / 2 }, (_, at) =>
-    Math.hypot(trail.xy[2 * at]! - point.x, trail.xy[2 * at + 1]! - point.y)))
+  return Math.min(
+    ...Array.from({ length: trail.xy.length / 2 }, (_, at) => Math.hypot(trail.xy[2 * at]! - point.x, trail.xy[2 * at + 1]! - point.y))
+  )
 }
 
 describe('cornerOf', () => {
@@ -77,7 +78,7 @@ describe('trailOf', () => {
     ['two ranks then one file', 1, 18, { x: trails.cornerOf(1).x, y: trails.cornerOf(18).y }],
     ['two files then one rank', 1, 11, { x: trails.cornerOf(11).x, y: trails.cornerOf(1).y }]
   ])('lays a knight’s L as %s, cutting its corner on a curve', (_, from, to, corner) => {
-    const knight  = trails.trailOf(from, true, to)
+    const knight = trails.trailOf(from, true, to)
     const nearest = nearestTo(knight, corner)
     expect([knight.start, knight.end]).toEqual([trails.cornerOf(from), trails.cornerOf(to)])
     expect(knight.total).toBeGreaterThan(Math.hypot(SQUARE, 2 * SQUARE))

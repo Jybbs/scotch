@@ -1,5 +1,5 @@
 import { defaultDocument, useEventListener } from '@vueuse/core'
-import { defineComponent, onMounted }        from 'vue'
+import { defineComponent, onMounted } from 'vue'
 
 import { anchored, citationOf, pick, targetOf } from '../../lib/markdown/notes.ts'
 
@@ -10,8 +10,8 @@ import { anchored, citationOf, pick, targetOf } from '../../lib/markdown/notes.t
  * way back returns it to the citation, so the next press continues from there.
  */
 export const Notes = defineComponent({
-  name  : 'SiteNotes',
-  setup : () => {
+  name: 'SiteNotes',
+  setup: () => {
     const page = defaultDocument!
     useEventListener('click', (event: MouseEvent) => {
       const link = event.target instanceof Element ? event.target.closest('a') : null
@@ -23,7 +23,7 @@ export const Notes = defineComponent({
     })
     onMounted(() => {
       const opened = anchored(decodeURIComponent(location.hash.slice(1)), page)
-      const mark   = opened ? citationOf(opened, page) : null
+      const mark = opened ? citationOf(opened, page) : null
       if (mark) pick(mark, page)
     })
     return (): null => null

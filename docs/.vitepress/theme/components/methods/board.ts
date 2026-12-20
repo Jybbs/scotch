@@ -1,10 +1,10 @@
 import { type PropType, type VNode, defineComponent, h } from 'vue'
 
-import { readingOrder }  from '../../../lib/methods/board.ts'
-import { PIECE }         from '../../../lib/methods/piece-layer.ts'
-import * as squares      from '../../../lib/methods/squares.ts'
+import { readingOrder } from '../../../lib/methods/board.ts'
+import { PIECE } from '../../../lib/methods/piece-layer.ts'
+import * as squares from '../../../lib/methods/squares.ts'
 import type { Standing } from '../../../lib/methods/standing.ts'
-import { useMotion }     from '../../../lib/motion/control.ts'
+import { useMotion } from '../../../lib/motion/control.ts'
 
 /**
  * The glide each piece of a gliding board takes to its new square, and the
@@ -46,13 +46,13 @@ export type Wash = squares.Mark | 'from' | 'to'
  */
 export function drawPiece(id: string, placed: squares.Placed): VNode {
   return h('span', {
-    'class'      : PIECE,
-    'data-ghost' : placed.ghost ? '' : undefined,
-    'data-id'    : id,
-    'data-piece' : placed.piece,
-    'innerHTML'  : squares.pieceMarkup(placed.piece),
-    'key'        : id,
-    'style'      : { opacity: String(placed.opacity), transform: squares.squareAt(placed.square) }
+    class: PIECE,
+    'data-ghost': placed.ghost ? '' : undefined,
+    'data-id': id,
+    'data-piece': placed.piece,
+    innerHTML: squares.pieceMarkup(placed.piece),
+    key: id,
+    style: { opacity: String(placed.opacity), transform: squares.squareAt(placed.square) }
   })
 }
 
@@ -61,11 +61,11 @@ export function drawPiece(id: string, placed: squares.Placed): VNode {
  * first, each square a mark names washed in that mark's color.
  */
 export function drawSquares(marks: readonly (Wash | undefined)[] = []): VNode {
-  return h('div', { class: GRID }, readingOrder.map(square => h('i', {
-    'class'      : SQUARE,
-    'data-mark'  : marks[square],
-    'data-shade' : squares.shadeOf(square)
-  })))
+  return h(
+    'div',
+    { class: GRID },
+    readingOrder.map((square) => h('i', { class: SQUARE, 'data-mark': marks[square], 'data-shade': squares.shadeOf(square) }))
+  )
 }
 
 /**
@@ -78,22 +78,25 @@ export const GlidingBoard = defineComponent({
   name: 'ScotchGlidingBoard',
 
   props: {
-    label    : { required: true, type: String },
-    marks    : { default: () => [], type: Array as PropType<readonly (Wash | undefined)[]> },
-    standing : { required: true, type: Array as PropType<readonly Standing[]> }
+    label: { required: true, type: String },
+    marks: { default: () => [], type: Array as PropType<readonly (Wash | undefined)[]> },
+    standing: { required: true, type: Array as PropType<readonly Standing[]> }
   },
 
-  setup: props => {
+  setup: (props) => {
     const { moving } = useMotion()
-    return (): VNode => h('div', {
-      'aria-label' : props.label,
-      'class'      : 'relative aspect-square w-full overflow-hidden rounded-[3px] select-none',
-      'role'       : 'img'
-    }, [
-      drawSquares(props.marks),
-      h('div', { class: [LAYER, moving.value ? GLIDE : ''] }, props.standing.map(
-        ({ gone, id, piece, square }) => drawPiece(id, { ghost: false, opacity: gone ? 0 : 1, piece, square })
-      ))
-    ])
+    return (): VNode =>
+      h(
+        'div',
+        { 'aria-label': props.label, class: 'relative aspect-square w-full overflow-hidden rounded-[3px] select-none', role: 'img' },
+        [
+          drawSquares(props.marks),
+          h(
+            'div',
+            { class: [LAYER, moving.value ? GLIDE : ''] },
+            props.standing.map(({ gone, id, piece, square }) => drawPiece(id, { ghost: false, opacity: gone ? 0 : 1, piece, square }))
+          )
+        ]
+      )
   }
 })

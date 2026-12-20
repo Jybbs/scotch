@@ -6,11 +6,11 @@ import { type Component, defineAsyncComponent } from 'vue'
  * every other page.
  */
 export const REFERENCE_WIDGETS: Record<string, Component> = {
-  construction : defineAsyncComponent(async () => (await import('./construction.ts')).Construction),
-  faces        : defineAsyncComponent(async () => (await import('./faces.ts')).Faces),
-  marks        : defineAsyncComponent(async () => (await import('./marks.ts')).Marks),
-  palette      : defineAsyncComponent(async () => (await import('./palette.ts')).Palette),
-  pieces       : defineAsyncComponent(async () => (await import('./pieces.ts')).Pieces),
-  roles        : defineAsyncComponent(async () => (await import('./roles.ts')).Roles),
-  series       : defineAsyncComponent(async () => (await import('./series.ts')).Series)
+  construction: defineAsyncComponent(async () => (await import('./construction.ts')).Construction),
+  faces: defineAsyncComponent(async () => (await import('./faces.ts')).Faces),
+  marks: defineAsyncComponent(async () => (await import('./marks.ts')).Marks),
+  palette: defineAsyncComponent(async () => (await import('./palette.ts')).Palette),
+  pieces: defineAsyncComponent(async () => (await import('./pieces.ts')).Pieces),
+  roles: defineAsyncComponent(async () => (await import('./roles.ts')).Roles),
+  series: defineAsyncComponent(async () => (await import('./series.ts')).Series)
 }

@@ -27,14 +27,14 @@ export const SAMPLE_LISTED: Listed[] = [
  * Builds one listed file.
  */
 function file(
-  path    : string,
-  section : string,
-  title   : string,
-  games   : number,
-  decades : Record<string, number>,
-  year    : number | null,
-  group   : string | null = null,
-  moves   : string | null = null
+  path: string,
+  section: string,
+  title: string,
+  games: number,
+  decades: Record<string, number>,
+  year: number | null,
+  group: string | null = null,
+  moves: string | null = null
 ): Listed {
   return { decades, file: path, games, group, moves, section, title, year }
 }

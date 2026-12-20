@@ -155,6 +155,7 @@ class Spelling(StrEnum):
     ASSIGNMENT  = auto()
     INPUT       = auto()
     MEMBER      = auto()
+    PACKAGE     = auto()
     REF         = auto()
     REQUIREMENT = auto()
 
@@ -172,6 +173,7 @@ class Spelling(StrEnum):
         - An input a workflow step passes, such as `wranglerVersion:
           4.149.0`
         - A member of a JSON object, such as `"vitest": "5.0.5"`
+        - The release tag and package version in a Pkl package URL
         - The commit an action's `uses` names, such as
           `actions/checkout@` and forty hexadecimal digits
         - A requirement pinned with `==`, such as `hatchling==1.32.4`
@@ -187,8 +189,9 @@ class Spelling(StrEnum):
             case Spelling.INPUT:
                 return rf"(?m)^\s*{key}:\s*['\"]?(?P<version>[\w.+-]+)"
             case Spelling.MEMBER: return rf'"{key}"\s*:\s*"(?P<version>[^"]+)"'
-            case Spelling.REF:
-                return rf"(?<![\w./-]){key}@(?P<version>[0-9a-f]{{40}})"
+            case Spelling.PACKAGE:
+                return rf"(?:/{key}/releases/download/v|/{key}@)(?P<version>[\d.]+)"
+            case Spelling.REF: return rf"(?<![\w./-]){key}@(?P<version>[0-9a-f]{{40}})"
             case Spelling.REQUIREMENT:
                 return rf"(?<![\w.-]){key}==(?P<version>[\w.+!]+)"
             case _: assert_never(self)

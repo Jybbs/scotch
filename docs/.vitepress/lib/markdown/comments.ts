@@ -11,10 +11,9 @@ import type { MarkdownRenderer } from 'vitepress'
  *   md: The renderer VitePress builds for the site.
  */
 export function dropComments(md: MarkdownRenderer): void {
-  md.core.ruler.push('scotch-comments', state => {
+  md.core.ruler.push('scotch-comments', (state) => {
     for (const token of state.tokens) {
-      token.children &&= token.children.filter(child =>
-        child.type !== 'html_inline' || !child.content.startsWith('<!--'))
+      token.children &&= token.children.filter((child) => child.type !== 'html_inline' || !child.content.startsWith('<!--'))
     }
   })
 }

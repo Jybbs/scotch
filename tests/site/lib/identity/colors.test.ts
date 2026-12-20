@@ -3,7 +3,13 @@ import { describe, expect, it } from 'vitest'
 import * as colors from '../../../../docs/.vitepress/lib/identity/colors.ts'
 
 describe('byteHex', () => {
-  it.each([[0, '00'], [0.5, '80'], [1, 'ff'], [-1, '00'], [2, 'ff']])('writes %d as %s', (share, digits) => {
+  it.each([
+    [0, '00'],
+    [0.5, '80'],
+    [1, 'ff'],
+    [-1, '00'],
+    [2, 'ff']
+  ])('writes %d as %s', (share, digits) => {
     expect(colors.byteHex(share)).toBe(digits)
   })
 })
@@ -25,7 +31,10 @@ describe('contrast', () => {
 })
 
 describe('luminance', () => {
-  it.each([['#000000', 0], ['#ffffff', 1]])('reads %s at %d', (hex, expected) => {
+  it.each([
+    ['#000000', 0],
+    ['#ffffff', 1]
+  ])('reads %s at %d', (hex, expected) => {
     expect(colors.luminance(hex)).toBeCloseTo(expected, 6)
   })
 })

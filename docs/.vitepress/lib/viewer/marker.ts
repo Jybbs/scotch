@@ -1,16 +1,16 @@
 import { COVERED, type Loaded, PARTIES, type Party } from './loaded.ts'
-import { RowScroller }                               from './scroller.ts'
-import { type Sheet, rowAt }                         from './sheet.ts'
-import { Threads }                                   from './threads.ts'
+import { RowScroller } from './scroller.ts'
+import { type Sheet, rowAt } from './sheet.ts'
+import { Threads } from './threads.ts'
 
 /**
  * The parts of the drawn sheets the marker reads and writes: the box the rows
  * scroll in, the list of rows, and the picture of the threads over the gutter.
  */
 export interface Drawn {
-  box  : HTMLElement
-  rows : HTMLElement
-  svg  : SVGSVGElement
+  box: HTMLElement
+  rows: HTMLElement
+  svg: SVGSVGElement
 }
 
 /**
@@ -37,27 +37,27 @@ function drawThreads(svg: SVGSVGElement, threads: Threads): void {
  * the threads out again whenever the box resizes.
  */
 export class SheetMarker {
-  readonly #abort    = new AbortController()
-  readonly #drawn    : Drawn
-  readonly #observer : ResizeObserver
-  readonly #scroller : RowScroller
-  #cells             : Record<Party, HTMLElement[]> = { stored: [], submitted: [] }
-  #current           : HTMLElement[] = []
-  #cursor            = 0
-  #held?             : HTMLElement
-  #hovered           = false
-  #lit?              : HTMLElement
-  #shown?            : { loaded: Loaded, sheet: Sheet }
-  #threads?          : Threads
-  #twinned           : HTMLElement[] = []
-  #twinOf            = new Map<HTMLElement, HTMLElement>()
+  readonly #abort = new AbortController()
+  readonly #drawn: Drawn
+  readonly #observer: ResizeObserver
+  readonly #scroller: RowScroller
+  #cells: Record<Party, HTMLElement[]> = { stored: [], submitted: [] }
+  #current: HTMLElement[] = []
+  #cursor = 0
+  #held?: HTMLElement
+  #hovered = false
+  #lit?: HTMLElement
+  #shown?: { loaded: Loaded; sheet: Sheet }
+  #threads?: Threads
+  #twinned: HTMLElement[] = []
+  #twinOf = new Map<HTMLElement, HTMLElement>()
 
   /**
    * Takes the drawn sheets, laying the threads out again whenever their box
    * resizes and outlining the pair under the pointer or focus.
    */
   constructor(drawn: Drawn) {
-    this.#drawn    = drawn
+    this.#drawn = drawn
     this.#scroller = new RowScroller(drawn.box)
     this.#observer = new ResizeObserver(() => {
       this.layout()
@@ -99,17 +99,14 @@ export class SheetMarker {
    */
   layout(): void {
     const { rows, svg } = this.#drawn
-    const first         = rows.querySelector<HTMLElement>('[role="row"]')
-    const gutter        = first?.querySelector<HTMLElement>('[data-gutter]')
+    const first = rows.querySelector<HTMLElement>('[role="row"]')
+    const gutter = first?.querySelector<HTMLElement>('[data-gutter]')
     if (!this.#shown || !first?.offsetHeight || !gutter) return
     const { loaded, sheet } = this.#shown
-    this.#threads           = new Threads({
-      first : sheet.first,
-      left  : gutter.offsetLeft,
-      row   : first.offsetHeight,
-      top   : sheet.start,
-      width : gutter.offsetWidth
-    }, loaded)
+    this.#threads = new Threads(
+      { first: sheet.first, left: gutter.offsetLeft, row: first.offsetHeight, top: sheet.start, width: gutter.offsetWidth },
+      loaded
+    )
     svg.setAttribute('viewBox', `0 0 ${rows.offsetWidth} ${rows.offsetHeight}`)
     Object.assign(svg.style, { height: `${rows.offsetHeight}px`, width: `${rows.offsetWidth}px` })
     drawThreads(svg, this.#threads)
@@ -122,21 +119,22 @@ export class SheetMarker {
    * threads out over them.
    */
   load(loaded: Loaded, sheet: Sheet): void {
-    const rows  = this.#drawn.rows
-    this.#cells = Object.fromEntries(PARTIES.map(party => [
-      party,
-      [...rows.querySelectorAll<HTMLElement>(`[data-party='${party}']`)]
-    ])) as Record<Party, HTMLElement[]>
+    const rows = this.#drawn.rows
+    this.#cells = Object.fromEntries(
+      PARTIES.map((party) => [party, [...rows.querySelectorAll<HTMLElement>(`[data-party='${party}']`)]])
+    ) as Record<Party, HTMLElement[]>
     this.#current = [...rows.querySelectorAll<HTMLElement>('[aria-current]')]
-    this.#lit     = rows.querySelector<HTMLElement>('[data-at]') ?? undefined
-    this.#shown   = { loaded, sheet }
+    this.#lit = rows.querySelector<HTMLElement>('[data-at]') ?? undefined
+    this.#shown = { loaded, sheet }
     this.#threads = undefined
     this.#twinned = [...rows.querySelectorAll<HTMLElement>('[data-twin]')]
-    this.#twinOf  = new Map(loaded.pairs.flatMap(({ stored, submitted }) => {
-      const twin = this.#cells.stored[loaded.plyOf('stored', stored) - 1]!
-      const pair = [this.#cells.submitted[submitted - 1]!, twin]
-      return [pair, pair.toReversed()] as [HTMLElement, HTMLElement][]
-    }))
+    this.#twinOf = new Map(
+      loaded.pairs.flatMap(({ stored, submitted }) => {
+        const twin = this.#cells.stored[loaded.plyOf('stored', stored) - 1]!
+        const pair = [this.#cells.submitted[submitted - 1]!, twin]
+        return [pair, pair.toReversed()] as [HTMLElement, HTMLElement][]
+      })
+    )
     this.#scroller.watch(rows)
     this.layout()
   }
@@ -153,11 +151,11 @@ export class SheetMarker {
   paint(cursor: number, glide: boolean): void {
     if (!this.#shown) return
     const { loaded, sheet } = this.#shown
-    const now               = PARTIES.flatMap(party => {
+    const now = PARTIES.flatMap((party) => {
       const at = loaded.sideOf(party) && this.#cells[party][loaded.plyOf(party, cursor) - 1]
       return at ? [at] : []
     })
-    for (const cell of this.#current.filter(stale => !now.includes(stale))) {
+    for (const cell of this.#current.filter((stale) => !now.includes(stale))) {
       cell.removeAttribute('aria-current')
       cell.tabIndex = -1
     }
@@ -167,13 +165,13 @@ export class SheetMarker {
     }
     if (now.length === 0 && this.#cells.submitted[0]) this.#cells.submitted[0].tabIndex = 0
     const index = rowAt(cursor, sheet.first) - sheet.start
-    const lit   = this.#drawn.rows.children[index] as HTMLElement | undefined
+    const lit = this.#drawn.rows.children[index] as HTMLElement | undefined
     if (this.#lit && lit !== this.#lit) delete this.#lit.dataset.at
     if (lit) lit.dataset.at = ''
     this.#current = now
-    this.#cursor  = cursor
-    this.#held    = this.#cells.submitted[loaded.plyOf('submitted', cursor) - 1]
-    this.#lit     = lit
+    this.#cursor = cursor
+    this.#held = this.#cells.submitted[loaded.plyOf('submitted', cursor) - 1]
+    this.#lit = lit
     this.#scroller.show(Math.max(0, index), glide)
     this.#ring(glide)
     if (!this.#hovered) this.#pair(this.#held)
@@ -186,7 +184,7 @@ export class SheetMarker {
    */
   #listen(): void {
     const options = { signal: this.#abort.signal }
-    const enter   = (event: Event): void => {
+    const enter = (event: Event): void => {
       const move = (event.target as Element).closest<HTMLElement>('button[data-party]')
       if (!move) return
       this.#hovered = true
@@ -208,9 +206,9 @@ export class SheetMarker {
    */
   #pair(move?: HTMLElement): void {
     const twin = move && this.#twinOf.get(move)
-    const now  = twin ? [move, twin] : []
-    for (const cell of this.#twinned.filter(was => !now.includes(was))) delete cell.dataset.twin
-    for (const cell of now.filter(fresh => !this.#twinned.includes(fresh))) cell.dataset.twin = ''
+    const now = twin ? [move, twin] : []
+    for (const cell of this.#twinned.filter((was) => !now.includes(was))) delete cell.dataset.twin
+    for (const cell of now.filter((fresh) => !this.#twinned.includes(fresh))) cell.dataset.twin = ''
     this.#twinned = now
   }
 
@@ -223,10 +221,10 @@ export class SheetMarker {
     const rings = this.#drawn.svg.querySelector<SVGGElement>('[data-rings]')!
     rings.toggleAttribute('data-gliding', glide)
     for (const party of PARTIES) {
-      const ring           = rings.querySelector<SVGGElement>(`[data-game='${party}']`)!
-      const { x, y }       = this.#threads.ringAt(party, this.#cursor)
+      const ring = rings.querySelector<SVGGElement>(`[data-game='${party}']`)!
+      const { x, y } = this.#threads.ringAt(party, this.#cursor)
       ring.style.transform = `translate(${x}px, ${y}px)`
-      ring.style.opacity   = this.#shown.loaded.has(party, this.#cursor) ? '' : '0'
+      ring.style.opacity = this.#shown.loaded.has(party, this.#cursor) ? '' : '0'
     }
   }
 }

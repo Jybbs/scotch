@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import * as pieces  from '../../../../docs/.vitepress/lib/reference/pieces.ts'
+import * as pieces from '../../../../docs/.vitepress/lib/reference/pieces.ts'
 import { DRAWINGS } from '../../../../docs/.vitepress/lib/site/pieces.ts'
 
 describe('TYPES', () => {
@@ -32,15 +32,25 @@ describe('squareName', () => {
 
 describe('squareNamed', () => {
   it('reads every square back from the name it is written as', () => {
-    expect(Array.from({ length: 64 }, (_, square) => pieces.squareNamed(pieces.squareName(square))))
-      .toEqual(Array.from({ length: 64 }, (_, square) => square))
+    expect(Array.from({ length: 64 }, (_, square) => pieces.squareNamed(pieces.squareName(square)))).toEqual(
+      Array.from({ length: 64 }, (_, square) => square)
+    )
   })
 })
 
 describe('reach', () => {
   it.each([
-    ['Q', 27, 27], ['R', 27, 14], ['B', 27, 13], ['N', 27, 8], ['K', 27, 8],
-    ['P', 11, 2], ['P', 27, 1], ['p', 51, 2], ['p', 35, 1], ['N', 0, 2], ['K', 0, 3]
+    ['Q', 27, 27],
+    ['R', 27, 14],
+    ['B', 27, 13],
+    ['N', 27, 8],
+    ['K', 27, 8],
+    ['P', 11, 2],
+    ['P', 27, 1],
+    ['p', 51, 2],
+    ['p', 35, 1],
+    ['N', 0, 2],
+    ['K', 0, 3]
   ] as const)('reaches from %s on square %i to %i squares', (piece, square, count) => {
     expect(pieces.reach(piece, square).length).toBe(count)
   })

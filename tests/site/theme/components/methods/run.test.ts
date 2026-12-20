@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-import { mount }                from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { nextTick }             from 'vue'
+import { nextTick } from 'vue'
 
-import { exampleOf }                 from '../../../../../docs/.vitepress/lib/methods/example.ts'
-import { PACE }                      from '../../../../../docs/.vitepress/lib/methods/stepping.ts'
-import { Run }                       from '../../../../../docs/.vitepress/theme/components/methods/run.ts'
-import { test }                      from '../../../common/clock.ts'
+import { exampleOf } from '../../../../../docs/.vitepress/lib/methods/example.ts'
+import { PACE } from '../../../../../docs/.vitepress/lib/methods/stepping.ts'
+import { Run } from '../../../../../docs/.vitepress/theme/components/methods/run.ts'
+import { test } from '../../../common/clock.ts'
 import { pauseMotion, reduceMotion } from '../../../common/motion.ts'
 
 /**
@@ -28,8 +28,14 @@ describe('Run as drawn', () => {
     expect(wrapper.text()).toContain('Positions shared in a row')
   })
 
-  it('opens on the middle of the example\'s longest run where the drawings hold still', () => {
-    const wrapper = still({ ...exampleOf(), runs: [{ length: 1, offset: 0, start: 0 }, { length: 4, offset: 0, start: 3 }] })
+  it("opens on the middle of the example's longest run where the drawings hold still", () => {
+    const wrapper = still({
+      ...exampleOf(),
+      runs: [
+        { length: 1, offset: 0, start: 0 },
+        { length: 4, offset: 0, start: 3 }
+      ]
+    })
     expect(status(wrapper)).toBe('Ply 5 · one position, 3 in a row')
     expect(wrapper.text()).toContain('Run of 4 · plies 3 to 6')
   })
@@ -55,10 +61,10 @@ describe('Run as drawn', () => {
     expect(still().text()).toContain('Of 11, the longest run the two games share')
   })
 
-  it('writes each game\'s move at the ply in view', async () => {
+  it("writes each game's move at the ply in view", async () => {
     const wrapper = still()
     await wrapper.findAll('svg rect')[7]!.trigger('click')
-    const moves = wrapper.findAll('.tabular-nums').map(node => node.text())
+    const moves = wrapper.findAll('.tabular-nums').map((node) => node.text())
     expect(moves).toContain('4. e4')
     expect(moves).toContain('4. d4')
   })
@@ -107,10 +113,10 @@ describe('Run as stepped', () => {
 })
 
 describe('Run at a picked ply', () => {
-  it('washes each square the stored game differs on, on the line\'s board', async () => {
+  it("washes each square the stored game differs on, on the line's board", async () => {
     const wrapper = still()
     await wrapper.findAll('svg rect')[6]!.trigger('click')
-    const marked = wrapper.findAll('i[data-mark]').map(square => square.attributes('data-mark'))
+    const marked = wrapper.findAll('i[data-mark]').map((square) => square.attributes('data-mark'))
     expect(marked.toSorted()).toEqual(['stored', 'stored', 'submitted', 'submitted'])
     expect((wrapper.find("[data-id='11']").element as HTMLElement).style.transform).toBe('translate(300%, 400%)')
   })
@@ -121,10 +127,12 @@ describe('Run at a picked ply', () => {
     expect(wrapper.text()).toContain('Position shared, the first in a row')
   })
 
-  it.each([[0, 1], [18, 2]])('quiets the button stepping past ply %i', async (ply, button) => {
+  it.each([
+    [0, 1],
+    [18, 2]
+  ])('quiets the button stepping past ply %i', async (ply, button) => {
     const wrapper = still()
     await wrapper.findAll('svg rect')[ply]!.trigger('click')
-    expect(wrapper.findAll('button').map(one => one.attributes('disabled') !== undefined))
-      .toEqual([false, button === 1, button === 2])
+    expect(wrapper.findAll('button').map((one) => one.attributes('disabled') !== undefined)).toEqual([false, button === 1, button === 2])
   })
 })

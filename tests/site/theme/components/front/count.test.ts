@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { mount }                from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
 import { Count } from '../../../../../docs/.vitepress/theme/components/front/count.ts'
@@ -9,18 +9,20 @@ import { Count } from '../../../../../docs/.vitepress/theme/components/front/cou
  * reels read as itself.
  */
 function rolled(count: ReturnType<typeof mount>): string[] {
-  return count.findAll("[aria-hidden='true'] > span").map(place =>
-    place.find('[data-reel]').exists()
-      ? (place.find('[data-reel]').element as HTMLElement).style.getPropertyValue('--sc-front-digit')
-      : place.text())
+  return count
+    .findAll("[aria-hidden='true'] > span")
+    .map((place) =>
+      place.find('[data-reel]').exists()
+        ? (place.find('[data-reel]').element as HTMLElement).style.getPropertyValue('--sc-front-digit')
+        : place.text()
+    )
 }
 
 describe('Count', () => {
   it('sets a reel of the ten digits for each digit place, rolled to its digit', () => {
     const count = mount(Count, { props: { figure: '98,542,793' } })
     expect(rolled(count)).toEqual([...'98,542,793'])
-    expect(count.findAll('[data-reel]').map(reel => reel.text()))
-      .toEqual(Array.from({ length: 8 }, () => '0123456789'))
+    expect(count.findAll('[data-reel]').map((reel) => reel.text())).toEqual(Array.from({ length: 8 }, () => '0123456789'))
   })
 
   it('reads the figure to a screen reader from a hidden copy rather than the reels', () => {

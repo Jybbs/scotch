@@ -1,7 +1,7 @@
 import { describe, expect } from 'vitest'
 
 import { sectionPages, titleOf } from '../../../../docs/.vitepress/lib/site/pages.ts'
-import { test }                  from '../../common/repo.ts'
+import { test } from '../../common/repo.ts'
 
 describe('titleOf', () => {
   test('reads the first heading a page opens on', ({ repo }) => {

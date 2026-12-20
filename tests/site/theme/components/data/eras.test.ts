@@ -1,29 +1,29 @@
 // @vitest-environment happy-dom
 import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect, it, vi }                from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { CHART, moveX } from '../../../../../docs/.vitepress/lib/data/lengths.ts'
-import { useMove }      from '../../../../../docs/.vitepress/lib/data/move.ts'
-import * as ridges      from '../../../../../docs/.vitepress/lib/data/ridges.ts'
-import { Eras }         from '../../../../../docs/.vitepress/theme/components/data/eras.ts'
-import { test }         from '../../../common/clock.ts'
-import * as glide       from '../../../common/glide.ts'
-import { prevented }    from '../../../common/keys.ts'
+import { useMove } from '../../../../../docs/.vitepress/lib/data/move.ts'
+import * as ridges from '../../../../../docs/.vitepress/lib/data/ridges.ts'
+import { Eras } from '../../../../../docs/.vitepress/theme/components/data/eras.ts'
+import { test } from '../../../common/clock.ts'
+import * as glide from '../../../common/glide.ts'
+import { prevented } from '../../../common/keys.ts'
 import { reduceMotion } from '../../../common/motion.ts'
-import { unsized }      from '../../../common/size.ts'
+import { unsized } from '../../../common/size.ts'
 
-vi.mock('@vueuse/core', async original => ({
-  ...await original<typeof import('@vueuse/core')>(),
+vi.mock('@vueuse/core', async (original) => ({
+  ...(await original<typeof import('@vueuse/core')>()),
   useElementSize: (await import('../../../common/size.ts')).useElementSize
 }))
 
-const all    = ridges.ridgesOf()
+const all = ridges.ridgesOf()
 const layout = ridges.ridgesLayout(all.length, 600)
 
 /**
  * Mounts the chart on the move the charts open on and finds its list of ridges.
  */
-function mounted(): { eras: VueWrapper, list: DOMWrapper<Element> } {
+function mounted(): { eras: VueWrapper; list: DOMWrapper<Element> } {
   useMove().value = CHART.opening
   const eras = mount(Eras)
   return { eras, list: eras.find('[role="listbox"]') }
@@ -33,7 +33,7 @@ function mounted(): { eras: VueWrapper, list: DOMWrapper<Element> } {
  * Reads the name of the picked ridge and the move the readings name.
  */
 function picked(eras: VueWrapper): string[] {
-  return eras.findAll('dd').map(value => value.text())
+  return eras.findAll('dd').map((value) => value.text())
 }
 
 describe('Eras, as it opens', () => {
@@ -51,15 +51,15 @@ describe('Eras', () => {
     const active = list.attributes('aria-activedescendant')
     expect(eras.find('[aria-selected="true"]').attributes('id')).toBe(active)
     const reading = ridges.ridgeReading(all.at(-1)!, CHART.opening)
-    expect(picked(eras)).toEqual(reading.map(value => value.slice(1).join(' ')))
+    expect(picked(eras)).toEqual(reading.map((value) => value.slice(1).join(' ')))
   })
 
   it('names each ridge by its decade and the move half its games end by, beside its name in capitals', () => {
     const { eras } = mounted()
-    expect(eras.findAll('[role="option"]').map(ridge => ridge.attributes('aria-label')))
-      .toEqual(all.map(ridge => `${ridge.name}, half ending by move ${ridge.quartiles[1]}`))
-    expect(eras.findAll('[role=option] text').map(name => name.text()))
-      .toEqual(all.map(ridge => ridge.label))
+    expect(eras.findAll('[role="option"]').map((ridge) => ridge.attributes('aria-label'))).toEqual(
+      all.map((ridge) => `${ridge.name}, half ending by move ${ridge.quartiles[1]}`)
+    )
+    expect(eras.findAll('[role=option] text').map((name) => name.text())).toEqual(all.map((ridge) => ridge.label))
   })
 
   it.each([
@@ -106,7 +106,7 @@ describe('Eras, under a pointer', () => {
 describe('Eras, unsized and from the keyboard', () => {
   it('draws nothing until the chart has a width, holding the room the chart takes', () => {
     unsized()
-    const eras   = mount(Eras)
+    const eras = mount(Eras)
     const height = ridges.ridgesLayout(all.length, 0).height
     expect(eras.find('svg').exists()).toBe(false)
     expect(eras.find('[role=listbox]').attributes('style')).toBe(`min-height: ${height}px;`)

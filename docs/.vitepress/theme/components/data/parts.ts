@@ -1,8 +1,7 @@
 /**
  * The label of a chart's axes, in the code face.
  */
-export const AXIS = 'fill-(--sc-data-quiet) font-code text-[0.65rem] font-medium tracking-[0.06em] '
-                  + 'tabular-nums'
+export const AXIS = 'fill-(--sc-data-quiet) font-code text-[0.65rem] font-medium tracking-[0.06em] tabular-nums'
 /**
  * A list with no margin, start padding, or marker, and no margin on its rows,
  * each marked important past the doc column's list rules.
@@ -11,14 +10,12 @@ export const BARE = 'm-0! list-none! p-0! *:m-0!'
 /**
  * A figure in the display face set at the size the plate's head sets it.
  */
-export const BIG = 'min-w-[3.2em] font-display text-[2rem]/[32px] font-normal whitespace-nowrap lining-nums '
-                 + 'tabular-nums'
+export const BIG = 'min-w-[3.2em] font-display text-[2rem]/[32px] font-normal whitespace-nowrap lining-nums tabular-nums'
 /**
  * The chart a plate holds, ringed in the link's color while it holds the
  * focus.
  */
-export const CHART = 'relative min-w-0 outline-offset-4 focus-visible:outline-2 '
-                   + 'focus-visible:outline-(--sc-data-link)'
+export const CHART = 'relative min-w-0 outline-offset-4 focus-visible:outline-2 focus-visible:outline-(--sc-data-link)'
 /**
  * The colors every Data widget draws in, each read from the identity and
  * open to a widget or a page setting its own.
@@ -37,8 +34,7 @@ export const FADE = 'transition-opacity duration-settle ease-glide'
 /**
  * The figure and its sentence heading a plate, stacked on a narrow screen.
  */
-export const HEAD = 'grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 '
-                  + 'max-sm:grid-cols-[minmax(0,1fr)] max-sm:gap-y-1'
+export const HEAD = 'grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 max-sm:grid-cols-[minmax(0,1fr)] max-sm:gap-y-1'
 /**
  * The sentence a plate's figure reads as.
  */

@@ -13,7 +13,6 @@ describe('statsOf', () => {
   })
 
   it('leaves the commit out where the build knows none', () => {
-    expect(statsOf(undefined, { games: 1, positions: 2 }, '0.2.0').map(({ label }) => label))
-      .toEqual(['Version', 'Games', 'Positions'])
+    expect(statsOf(undefined, { games: 1, positions: 2 }, '0.2.0').map(({ label }) => label)).toEqual(['Version', 'Games', 'Positions'])
   })
 })

@@ -68,8 +68,8 @@ describe('dotOf', () => {
     expect(ranks.dotOf(here, count)).toBe(dot)
   })
 
-  it.each([5, 8, 30, 155, 13_610])('marks each dot of a rank of %i games by the game it opens on', count => {
+  it.each([5, 8, 30, 155, 13_610])('marks each dot of a rank of %i games by the game it opens on', (count) => {
     const dots = ranks.dotsOf(count)
-    expect(dots.map(opens => ranks.dotOf(opens, count))).toEqual(dots.map((_, dot) => dot))
+    expect(dots.map((opens) => ranks.dotOf(opens, count))).toEqual(dots.map((_, dot) => dot))
   })
 })

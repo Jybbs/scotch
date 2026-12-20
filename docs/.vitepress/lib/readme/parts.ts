@@ -1,17 +1,17 @@
-import { CURVES, DURATIONS, bezier }       from '../motion/timing.ts'
+import { CURVES, DURATIONS, bezier } from '../motion/timing.ts'
 import { TRACK_HEIGHT, type TrackColors } from '../viewer/track.ts'
-import type { Outliner }                   from './outline.ts'
-import type { Frame, Scene }               from './scene.ts'
+import type { Outliner } from './outline.ts'
+import type { Frame, Scene } from './scene.ts'
 
 /**
  * What a part of a frame draws from: the scene, the frame, the colors of its
  * scheme, and the outliner setting its text.
  */
 export interface Shot {
-  colors   : TrackColors
-  frame    : Frame
-  outliner : Outliner
-  scene    : Scene
+  colors: TrackColors
+  frame: Frame
+  outliner: Outliner
+  scene: Scene
 }
 
 /**
@@ -21,26 +21,17 @@ export interface Shot {
  * track's swatches take on its left, and the preview's width, the README
  * column's at its widest.
  */
-export const LAYOUT = {
-  board   : 286,
-  caption : 24,
-  columns : 16,
-  gutter  : 14,
-  line    : 22,
-  ring    : 3,
-  swatch  : 19,
-  width   : 838
-} as const
+export const LAYOUT = { board: 286, caption: 24, columns: 16, gutter: 14, line: 22, ring: 3, swatch: 19, width: 838 } as const
 const glide = bezier(CURVES.glide)
 /**
  * Where each part of a frame starts down it: the boards and the sheets under
  * their rings, the sides' captions, the track, and the status line.
  */
 export const TOPS = {
-  board  : LAYOUT.ring,
-  side   : LAYOUT.board + LAYOUT.gutter,
-  status : 2 * LAYOUT.ring + LAYOUT.board + 62 + TRACK_HEIGHT,
-  track  : 2 * LAYOUT.ring + LAYOUT.board + 50
+  board: LAYOUT.ring,
+  side: LAYOUT.board + LAYOUT.gutter,
+  status: 2 * LAYOUT.ring + LAYOUT.board + 62 + TRACK_HEIGHT,
+  track: 2 * LAYOUT.ring + LAYOUT.board + 50
 } as const
 /**
  * The frame's height, from the top of the boards' rings to the foot of the
@@ -63,12 +54,9 @@ export function at(x: number, y: number, body: string, opacity = 1): string {
  * of the ply it leaves into the drawing of the ply it reaches over the site's
  * fade, and draws the ply alone while the frame holds.
  */
-export async function crossfade(
-  frame : Frame,
-  draw  : (ply: number) => Promise<string> | string
-): Promise<string> {
+export async function crossfade(frame: Frame, draw: (ply: number) => Promise<string> | string): Promise<string> {
   if (frame.from === frame.to) return draw(frame.to)
-  const fade            = Math.min(1, frame.t / DURATIONS.fade)
+  const fade = Math.min(1, frame.t / DURATIONS.fade)
   const [before, after] = await Promise.all([draw(frame.from), draw(frame.to)])
   return at(0, 0, before, 1 - fade) + at(0, 0, after, fade)
 }

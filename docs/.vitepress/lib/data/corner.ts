@@ -4,10 +4,10 @@
  * beside the glyph it shows in the swatch's place where it shows one.
  */
 export interface CornerMark {
-  key    : string | null
-  label  : string
-  tone   : string
-  glyph? : string
+  key: string | null
+  label: string
+  tone: string
+  glyph?: string
 }
 
 /**

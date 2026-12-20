@@ -1,10 +1,11 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lint"
 #MISE depends     = ["site:install"]
-#MISE description = "Lint the site's TypeScript with Oxlint, as annotations under GitHub Actions, passing any further arguments to Oxlint"
+#MISE description = "Check TypeScript formatting with Oxfmt through hk and lint with Oxlint, passing any further arguments to Oxlint"
 #MISE dir         = "docs"
 #MISE sources     = [
 #MISE   "../.mise/config.toml",
+#MISE   "../hk.pkl",
 #MISE   "../tests/site/**",
 #MISE   ".vitepress/**",
 #MISE   "bun.lock",
@@ -14,10 +15,12 @@
 #MISE   "!.vitepress/lib/games/crate/**"
 #MISE ]
 
+hk --cd "$MISE_PROJECT_ROOT" check --all --step oxfmt
+
 format=default
 [[ -z "${GITHUB_ACTIONS:-}" ]] || format=github
 
-node_modules/.bin/oxlint \
+bun --no-orphans run ./node_modules/.bin/oxlint \
   --config .vitepress/config/.oxlintrc.json \
   --format "$format" \
   "$@" \

@@ -1,6 +1,6 @@
-import examples                    from '../rendered/examples.json' with { type: 'json' }
+import examples from '../rendered/examples.json' with { type: 'json' }
 import { type Example, exampleOf } from '../methods/example.ts'
-import { numbered }                from '../viewer/games.ts'
+import { numbered } from '../viewer/games.ts'
 
 /**
  * The front page's example as its widgets read it: the line and the stored game
@@ -8,9 +8,9 @@ import { numbered }                from '../viewer/games.ts'
  * Zobrist key of each position each reaches as 16 hex digits.
  */
 export interface Front {
-  example : Example
-  keys    : Readonly<Record<Game, readonly string[]>>
-  moves   : Readonly<Record<Game, readonly string[]>>
+  example: Example
+  keys: Readonly<Record<Game, readonly string[]>>
+  moves: Readonly<Record<Game, readonly string[]>>
 }
 
 /**
@@ -38,13 +38,8 @@ export function hexOf(key: string): string {
  * Reads the front page's example out of the JSON `scotch render docs` writes.
  */
 export function frontOf(raw: Raw = examples.front): Front {
-  const each = <T>(read: (side: Raw[Game]) => T): Record<Game, T> =>
-    ({ stored: read(raw.stored), submitted: read(raw.submitted) })
-  return {
-    example : exampleOf(raw),
-    keys    : each(side => side.keys.map(hexOf)),
-    moves   : each(side => side.played.map(([san]) => san!))
-  }
+  const each = <T>(read: (side: Raw[Game]) => T): Record<Game, T> => ({ stored: read(raw.stored), submitted: read(raw.submitted) })
+  return { example: exampleOf(raw), keys: each((side) => side.keys.map(hexOf)), moves: each((side) => side.played.map(([san]) => san!)) }
 }
 
 /**

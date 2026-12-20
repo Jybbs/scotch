@@ -2,14 +2,23 @@ import { describe, expect, it } from 'vitest'
 
 import { MOSAIC_TUNING, insideOf, mosaicOf, ringsOf } from '../../../../docs/.vitepress/lib/front/mosaic.ts'
 
-const SQUARE   = '<svg viewBox="0 0 50 50"><path d="M0 0H50V50H0Z"/></svg>'
+const SQUARE = '<svg viewBox="0 0 50 50"><path d="M0 0H50V50H0Z"/></svg>'
 const TRIANGLE = '<svg viewBox="0 0 50 50"><path d="M0 0L50 50H0Z"/></svg>'
 
 describe('ringsOf', () => {
   it('reads each closed ring of a path in absolute commands', () => {
     expect(ringsOf('M0 0H10V10L0 10Z M20 20H30V30Z')).toEqual([
-      [[0, 0], [10, 0], [10, 10], [0, 10]],
-      [[20, 20], [30, 20], [30, 30]]
+      [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+        [0, 10]
+      ],
+      [
+        [20, 20],
+        [30, 20],
+        [30, 30]
+      ]
     ])
   })
 
@@ -24,10 +33,13 @@ describe('ringsOf', () => {
 describe('insideOf', () => {
   const inside = insideOf(ringsOf('M0 0H10V10H0Z M2 2V8H8V2Z'))
 
-  it.each([[1, 1, true], [5, 5, false], [11, 5, false]] as const)(
-    'reads the point at %i, %i as inside the mark: %s', (x, y, held) => {
-      expect(inside(x, y)).toBe(held)
-    })
+  it.each([
+    [1, 1, true],
+    [5, 5, false],
+    [11, 5, false]
+  ] as const)('reads the point at %i, %i as inside the mark: %s', (x, y, held) => {
+    expect(inside(x, y)).toBe(held)
+  })
 
   it('reads a second point on a row it has already read', () => {
     expect([inside(1, 5), inside(9, 5), inside(5, 5)]).toEqual([true, true, false])
@@ -58,7 +70,7 @@ describe('mosaicOf', () => {
   })
 
   it("cuts a cell the outline crosses, its white piece in the mark's lower left part", () => {
-    const cut = mosaicOf(TRIANGLE).cells.find(cell => cell.left + cell.top === 0)!
+    const cut = mosaicOf(TRIANGLE).cells.find((cell) => cell.left + cell.top === 0)!
     expect(cut.cut).toBe(true)
     expect(cut.within![0]).toBeLessThan(cut.outside![0])
     expect(cut.within![1]).toBeGreaterThan(cut.outside![1])
@@ -73,14 +85,14 @@ describe('mosaicOf', () => {
   })
 
   it('leaves out a cell the outline only grazes', () => {
-    expect(mosaicOf(TRIANGLE).cells.map(cell => [cell.left, cell.top])).not.toContainEqual([25, 0])
+    expect(mosaicOf(TRIANGLE).cells.map((cell) => [cell.left, cell.top])).not.toContainEqual([25, 0])
   })
 
   it('pours from the foot of the mark to its top, spread across the scroll', () => {
     const { cells } = mosaicOf(SQUARE, { ...MOSAIC_TUNING, jitter: 0 })
-    const order     = cells.toSorted((a, b) => a.at - b.at).map(cell => cell.y)
+    const order = cells.toSorted((a, b) => a.at - b.at).map((cell) => cell.y)
     expect(order[0]).toBeGreaterThan(order.at(-1)!)
-    expect(Math.min(...cells.map(cell => cell.at))).toBe(MOSAIC_TUNING.first)
+    expect(Math.min(...cells.map((cell) => cell.at))).toBe(MOSAIC_TUNING.first)
   })
 
   it('lays the mark out the same way on every call', () => {

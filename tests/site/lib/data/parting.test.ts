@@ -3,20 +3,13 @@ import { describe, expect, it } from 'vitest'
 import * as numbers from '../../../../docs/.vitepress/lib/data/numbers.ts'
 import * as parting from '../../../../docs/.vitepress/lib/data/parting.ts'
 
-const SMALL: parting.Parting = {
-  alone   : [0, 2, 4, 2],
-  games   : 10,
-  half    : 2,
-  name    : '1990s',
-  playing : [10, 10, 8, 0],
-  sharing : [10, 8, 4, 0]
-}
+const SMALL: parting.Parting = { alone: [0, 2, 4, 2], games: 10, half: 2, name: '1990s', playing: [10, 10, 8, 0], sharing: [10, 8, 4, 0] }
 
 const every = parting.SHARED.every
 
 describe('the shares of a parting', () => {
   it('reads the share still sharing among the games still playing, and none once none play', () => {
-    expect([0, 1, 2, 3].map(move => parting.sharingAt(SMALL, move))).toEqual([1, 0.8, 0.5, 0])
+    expect([0, 1, 2, 3].map((move) => parting.sharingAt(SMALL, move))).toEqual([1, 0.8, 0.5, 0])
   })
 
   it('reads the share of every game first standing alone at a move', () => {
@@ -39,7 +32,7 @@ describe('the shares of a parting', () => {
 
   it('matches the move half of every stored game stands alone by to the one the index wrote', () => {
     expect(parting.aloneBy(every, 0.5)).toBe(every.half)
-    expect(parting.SHARED.decades.every(decade => parting.aloneBy(decade, 0.5) === decade.half)).toBe(true)
+    expect(parting.SHARED.decades.every((decade) => parting.aloneBy(decade, 0.5) === decade.half)).toBe(true)
   })
 })
 
@@ -61,13 +54,13 @@ describe('the parting charts', () => {
 
   it('writes the sentence each chart reads', () => {
     expect(parting.partingSentence(10)).toBe(
-      `At move 10, ${numbers.percent(parting.sharingAt(every, 10))} of the stored games still playing stand `
-      + 'in a position another stored game reaches, and '
-      + `${numbers.percent(parting.aloneAt(every, 10), 1)} of every stored game first stands alone there.`
+      `At move 10, ${numbers.percent(parting.sharingAt(every, 10))} of the stored games still playing stand ` +
+        'in a position another stored game reaches, and ' +
+        `${numbers.percent(parting.aloneAt(every, 10), 1)} of every stored game first stands alone there.`
     )
     expect(parting.partingsSentence(1, SMALL)).toBe(
-      'Half the games of the 1990s stand alone by move 2, the middle half parting between moves 2 and 3, '
-      + 'and at move 1, 80% of them still share a position.'
+      'Half the games of the 1990s stand alone by move 2, the middle half parting between moves 2 and 3, ' +
+        'and at move 1, 80% of them still share a position.'
     )
   })
 })
@@ -84,7 +77,7 @@ describe('the grid of the decades', () => {
   it('finds the cell under a point, a point under the grid keeping its decade', () => {
     const grid = parting.partingsLayout(600, 4)
     const cell = { decade: 1, move: 5 }
-    const x    = parting.columnOn(grid, 7)
+    const x = parting.columnOn(grid, 7)
     expect(parting.cellNear(cell, grid, x, 2.5 * grid.row, 4)).toEqual({ decade: 2, move: 7 })
     expect(parting.cellNear(cell, grid, 0, grid.grid + 4, 4)).toEqual({ decade: 1, move: 0 })
     expect(parting.cellNear(cell, grid, 5000, -10, 4)).toEqual({ decade: 0, move: parting.LAST_MOVE })

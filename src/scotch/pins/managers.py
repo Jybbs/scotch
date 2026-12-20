@@ -8,10 +8,11 @@ yielding a `Lift` for each pin that lags it.
 from abc             import ABC, abstractmethod
 from collections.abc import Collection, Iterable, Iterator
 from datetime        import UTC, datetime, timedelta
+from hashlib         import file_digest
 from json            import dumps, loads
 from pathlib         import Path
 from pydantic        import AwareDatetime, BaseModel, ConfigDict, Field, JsonValue, TypeAdapter
-from re              import findall, finditer
+from re              import findall, finditer, fullmatch
 from shutil          import copy2, copytree
 from tempfile        import TemporaryDirectory
 from typing          import Any
@@ -537,6 +538,74 @@ class CargoPins(Pins):
             )
 
 
+class ChromePins(Pins):
+    """
+    The Linux headless shell and its SHA-256 digest in the provision action.
+    """
+
+    def lifts(self) -> Iterator[Lift]:
+        """
+        Lifts both pins together when Chrome for Testing has a newer stable
+        release, hashing the same archive the runner downloads.
+        """
+        path = Path(".github/actions/provision/action.yml")
+        text = (self.tree.root / path).read_text(encoding="utf-8")
+        pins = findall(Spelling.INPUT.pattern("CHROME_REVISION"), text)
+
+        if not pins:
+            return
+
+        current, = pins
+        newest   = self.tree.read(
+            "curl",
+            "--fail",
+            "--silent",
+            "https://googlechromelabs.github.io/chrome-for-testing/"
+            "LATEST_RELEASE_STABLE"
+        ).stdout.strip()
+
+        if not fullmatch(r"[0-9]+(?:\.[0-9]+){3}", newest):
+            raise ValueError(f"Invalid Chrome for Testing release: {newest}")
+
+        if tuple(map(int, newest.split("."))) <= tuple(map(int, current.split("."))):
+            return
+
+        with TemporaryDirectory(prefix="scotch-lift-") as scratch:
+            archive = Path(scratch) / "chrome.zip"
+            self.tree.read(
+                "curl",
+                "--fail",
+                "--location",
+                "--silent",
+                "--output",
+                archive,
+                f"https://storage.googleapis.com/chrome-for-testing-public/{newest}/"
+                "linux64/chrome-headless-shell-linux64.zip"
+            )
+
+            with archive.open("rb") as source:
+                digest = file_digest(source, "sha256").hexdigest()
+
+        yield Lift(
+            current = current,
+            edits   = tuple(
+                Edit(
+                    name     = key,
+                    path     = path,
+                    spelling = Spelling.INPUT,
+                    version  = value
+                )
+                for key, value in (
+                    ("CHROME_REVISION", newest),
+                    ("CHROME_SHA256", digest)
+                )
+            ),
+            name   = "chrome",
+            newest = newest,
+            path   = path
+        )
+
+
 class MisePins(Pins):
     """
     The tools `.mise/config.toml` pins, whose newest releases inside the
@@ -700,11 +769,20 @@ class MisePins(Pins):
         in each task script's own `requires-python`, and in
         `[tool.prose].target-version`, the `uv` version in
         `[tool.uv].required-version`, and the `wasm-bindgen` version the
-        crate requires.
+        crate requires, and both package URLs in `hk.pkl`.
         """
         manifest = self.tree.relative(self.tree.checkout.pyproject.path)
 
         match tool:
+            case "hk":
+                return (
+                    Edit(
+                        name     = tool,
+                        path     = Path("hk.pkl"),
+                        spelling = Spelling.PACKAGE,
+                        version  = version
+                    ),
+                )
             case "python":
                 return (
                     Edit(
@@ -789,11 +867,12 @@ class UvPins(Pins):
             if (pin := pinned(requirement))
         ]
 
-    def audit(self, *targets: Path) -> frozenset[Advisory]:
+    def audit(self, *targets: Path, upgraded: bool = False) -> frozenset[Advisory]:
         """
         Runs `uv audit` over the project at each of `targets` that is a
         directory and over the task script at each that is a file, which
-        exits 1 where it reports any advisory.
+        exits 1 where it reports any advisory. For the upgraded scratch
+        project, use the same cutoff that produced its lock.
 
         Raises:
             subprocess.CalledProcessError: Where an audit exits with any
@@ -808,11 +887,12 @@ class UvPins(Pins):
                 self.tree.audit(
                     "uv",
                     "audit",
-                    "--frozen",
+                    "--locked",
                     "--output-format",
                     "json",
                     "--preview-features",
                     "audit-command,json-output",
+                    *("--exclude-newer", instant(self.now)) if upgraded else (),
                     *("--project", target) if target.is_dir() else ("--script", target)
                 )
             ).vulnerabilities
@@ -850,7 +930,7 @@ class UvPins(Pins):
             cleared = self.audit(
                 self.tree.root,
                 *(script.path for script in checkout.scripts)
-            ) - self.audit(upgraded, required)
+            ) - self.audit(upgraded, upgraded=True) - self.audit(required)
 
             for package in locked.packages:
                 if (

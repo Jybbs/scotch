@@ -2,16 +2,16 @@ import { useIntersectionObserver, useTimeoutFn } from '@vueuse/core'
 import { type ComputedRef, type ShallowRef, shallowRef, watch } from 'vue'
 
 import { useMotion } from '../motion/control.ts'
-import { beatsOf }   from './session.ts'
+import { beatsOf } from './session.ts'
 
 /**
  * One frame of the terminal: the command it is on, how many of its characters
  * are typed, and how many of its lines have printed.
  */
 export interface Frame {
-  printed : number
-  step    : number
-  typed   : number
+  printed: number
+  step: number
+  typed: number
 }
 
 /**
@@ -20,18 +20,18 @@ export interface Frame {
  * pressed, each line printed, and each beat of typing.
  */
 export interface Pace {
-  enter  : number
-  line   : number
-  prompt : number
-  type   : number
+  enter: number
+  line: number
+  prompt: number
+  type: number
 }
 
 /**
  * One command the terminal types and the lines it prints.
  */
 export interface Typed {
-  command : string
-  out     : readonly unknown[]
+  command: string
+  out: readonly unknown[]
 }
 
 /**
@@ -40,12 +40,12 @@ export interface Typed {
  * drawings move, and the call replaying it.
  */
 export interface Typing {
-  at      : ShallowRef<number>
-  frames  : readonly Frame[]
-  moving  : ComputedRef<boolean>
-  play    : () => void
-  playing : ShallowRef<boolean>
-  root    : ShallowRef<HTMLElement | null>
+  at: ShallowRef<number>
+  frames: readonly Frame[]
+  moving: ComputedRef<boolean>
+  play: () => void
+  playing: ShallowRef<boolean>
+  root: ShallowRef<HTMLElement | null>
 }
 
 /**
@@ -59,9 +59,9 @@ export const PACE: Pace = { enter: 480, line: 220, prompt: 640, type: 110 }
  */
 export function framesOf(commands: readonly Typed[]): Frame[] {
   const beats = beatsOf(commands)
-  return beats.flatMap(({ done, step, typed }) => done
-    ? commands[step]!.out.map((_, line) => ({ printed: line + 1, step, typed }))
-    : [{ printed: 0, step, typed }])
+  return beats.flatMap(({ done, step, typed }) =>
+    done ? commands[step]!.out.map((_, line) => ({ printed: line + 1, step, typed })) : [{ printed: 0, step, typed }]
+  )
 }
 
 /**
@@ -79,16 +79,20 @@ export function holdOf(commands: readonly Typed[], frame: Frame, pace: Pace = PA
  * hold still, the terminal resting on its last frame until it plays.
  */
 export function useTyping(commands: readonly Typed[], pace: Pace = PACE): Typing {
-  const frames     = framesOf(commands)
-  const last       = frames.length - 1
-  const root       = shallowRef<HTMLElement | null>(null)
-  const at         = shallowRef(last)
-  const playing    = shallowRef(false)
+  const frames = framesOf(commands)
+  const last = frames.length - 1
+  const root = shallowRef<HTMLElement | null>(null)
+  const at = shallowRef(last)
+  const playing = shallowRef(false)
   const { moving } = useMotion()
-  const timer      = useTimeoutFn(() => {
-    at.value += 1
-    tick()
-  }, () => holdOf(commands, frames[at.value]!, pace), { immediate: false })
+  const timer = useTimeoutFn(
+    () => {
+      at.value += 1
+      tick()
+    },
+    () => holdOf(commands, frames[at.value]!, pace),
+    { immediate: false }
+  )
 
   const stop = (): void => {
     timer.stop()
@@ -101,17 +105,21 @@ export function useTyping(commands: readonly Typed[], pace: Pace = PACE): Typing
   const play = (): void => {
     stop()
     if (!moving.value) return
-    at.value      = 0
+    at.value = 0
     playing.value = true
     tick()
   }
-  const { stop: unwatch } = useIntersectionObserver(root, ([entry]) => {
-    if (!entry?.isIntersecting) return
-    unwatch()
-    play()
-  }, { threshold: 0.4 })
+  const { stop: unwatch } = useIntersectionObserver(
+    root,
+    ([entry]) => {
+      if (!entry?.isIntersecting) return
+      unwatch()
+      play()
+    },
+    { threshold: 0.4 }
+  )
 
-  watch(moving, now => {
+  watch(moving, (now) => {
     if (now) return
     stop()
     at.value = last

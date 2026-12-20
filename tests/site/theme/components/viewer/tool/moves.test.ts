@@ -1,18 +1,16 @@
 // @vitest-environment happy-dom
-import { flushPromises }        from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
-import { shallowRef }           from 'vue'
+import { shallowRef } from 'vue'
 
-import { EXAMPLES }     from '../../../../../../docs/.vitepress/lib/viewer/examples.ts'
-import { Matcher }      from '../../../../../../docs/.vitepress/lib/viewer/matcher.ts'
-import { pressed }      from '../../../../common/keys.ts'
-import * as matches     from '../../../../common/matches.ts'
+import { EXAMPLES } from '../../../../../../docs/.vitepress/lib/viewer/examples.ts'
+import { Matcher } from '../../../../../../docs/.vitepress/lib/viewer/matcher.ts'
+import { pressed } from '../../../../common/keys.ts'
+import * as matches from '../../../../common/matches.ts'
 import { reduceMotion } from '../../../../common/motion.ts'
-import { test }         from '../../../../common/tool.ts'
+import { test } from '../../../../common/tool.ts'
 
-vi.mock('vitepress', () => ({
-  useData: () => ({ frontmatter: shallowRef({ stats: [{ label: 'Games', value: '435,321' }] }) })
-}))
+vi.mock('vitepress', () => ({ useData: () => ({ frontmatter: shallowRef({ stats: [{ label: 'Games', value: '435,321' }] }) }) }))
 
 const stored = EXAMPLES.match.stored!
 
@@ -20,12 +18,10 @@ describe('Tool as a reader moves through it', () => {
   test('moves the cursor to a move pressed in the sheets and to a control pressed', async ({ tool }) => {
     const { wrapper } = tool()
     await wrapper.findAll('button[data-party][data-party="submitted"]')[19]!.trigger('click')
-    expect(wrapper.find('p:has(> button[title])').text())
-      .toBe(`Same position · ${20 - matches.meet + 1} of ${matches.shared}`)
+    expect(wrapper.find('p:has(> button[title])').text()).toBe(`Same position · ${20 - matches.meet + 1} of ${matches.shared}`)
     await wrapper.find('[data-control="end"]').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[role="slider"]').attributes('aria-valuenow'))
-      .toBe(String(EXAMPLES.match.submitted.moves.length))
+    expect(wrapper.find('[role="slider"]').attributes('aria-valuenow')).toBe(String(EXAMPLES.match.submitted.moves.length))
   })
 
   test('turns the boards from the flip, boards and track drawn from Black’s side', async ({ tool }) => {
@@ -39,7 +35,7 @@ describe('Tool as a reader moves through it', () => {
 
   test('marks the root as matched or not with each example loaded', async ({ tool }) => {
     const { root, wrapper } = tool()
-    const [match, alone]    = wrapper.findAll('[aria-label="Examples"] button')
+    const [match, alone] = wrapper.findAll('[aria-label="Examples"] button')
     await alone!.trigger('click')
     await flushPromises()
     expect(root.dataset.matched).toBe('no')
@@ -57,18 +53,18 @@ describe('Tool as a reader moves through it', () => {
 })
 
 describe('Tool showing the squares the boards differ on', () => {
-  test('washes the squares once the games part while their count holds the pointer', async ({
-    clock, tool
-  }) => {
+  test('washes the squares once the games part while their count holds the pointer', async ({ clock, tool }) => {
     const { wrapper } = tool()
-    const count       = wrapper.find('p > button[title]').element as HTMLButtonElement
-    const washed      = (): number => wrapper.findAll('rect[data-differ]').length
+    const count = wrapper.find('p > button[title]').element as HTMLButtonElement
+    const washed = (): number => wrapper.findAll('rect[data-differ]').length
     expect(count.hidden).toBe(true)
     await wrapper.find('[data-control="part"]').trigger('click')
     await wrapper.find('[data-control="next"]').trigger('click')
     await flushPromises()
-    expect([wrapper.find('p:has(> button[title])').text(), count.hidden])
-      .toEqual([`Parted at ply ${matches.meet + matches.shared} · 4 squares differ`, false])
+    expect([wrapper.find('p:has(> button[title])').text(), count.hidden]).toEqual([
+      `Parted at ply ${matches.meet + matches.shared} · 4 squares differ`,
+      false
+    ])
     count.dispatchEvent(new PointerEvent('pointerenter'))
     await flushPromises()
     clock.advanceTimersByTime(10)
@@ -81,7 +77,7 @@ describe('Tool showing the squares the boards differ on', () => {
 
   test('moves the wash with each step while the count holds focus', async ({ clock, tool }) => {
     const { root, wrapper } = tool()
-    const washed            = (): number => wrapper.findAll('[data-game="submitted"] [data-differ]').length
+    const washed = (): number => wrapper.findAll('[data-game="submitted"] [data-differ]').length
     await wrapper.findAll('button[data-party][data-party="submitted"]')[stored.moves.length]!.trigger('click')
     await flushPromises()
     clock.advanceTimersByTime(5000)
@@ -99,30 +95,31 @@ describe('Tool showing the squares the boards differ on', () => {
 })
 
 describe('Tool matching a pasted game', () => {
-  test('loads the match the game makes and steps to another of the tied games from the tally', async ({
-    tool
-  }) => {
-    const tied        = [{ ...EXAMPLES.match, ties: 1 }, { ...matches.oneApart(), ties: 1 }]
-    const submitted   = vi.spyOn(Matcher.prototype, 'submit')
-      .mockResolvedValue({ matches: matches.answered(...tied) })
+  test('loads the match the game makes and steps to another of the tied games from the tally', async ({ tool }) => {
+    const tied = [
+      { ...EXAMPLES.match, ties: 1 },
+      { ...matches.oneApart(), ties: 1 }
+    ]
+    const submitted = vi.spyOn(Matcher.prototype, 'submit').mockResolvedValue({ matches: matches.answered(...tied) })
     const { wrapper } = tool()
-    const field       = wrapper.find('textarea[placeholder]')
+    const field = wrapper.find('textarea[placeholder]')
     await field.setValue('1. Nf3 *')
     await field.trigger('keydown', { key: 'Enter' })
     await flushPromises()
     expect(submitted).toHaveBeenCalledWith('the pasted game', '1. Nf3 *')
-    expect([wrapper.find('[aria-label="The two games"] > span').text(), wrapper.find('b').text()])
-      .toEqual(['the pasted game', String(matches.shared)])
+    expect([wrapper.find('[aria-label="The two games"] > span').text(), wrapper.find('b').text()]).toEqual([
+      'the pasted game',
+      String(matches.shared)
+    ])
     await wrapper.find('button[aria-pressed][title]:not([data-control])').trigger('click')
     await flushPromises()
-    expect([wrapper.find('[aria-label="The two games"] > span').text(), wrapper.find('b').text()])
-      .toEqual(['the pasted game', '2'])
+    expect([wrapper.find('[aria-label="The two games"] > span').text(), wrapper.find('b').text()]).toEqual(['the pasted game', '2'])
   })
 
   test('names the problem a pasted game carries under the intake', async ({ tool }) => {
     vi.spyOn(Matcher.prototype, 'submit').mockResolvedValue({ problem: 'Found no game in the pasted game' })
     const { wrapper } = tool()
-    const field       = wrapper.find('textarea[placeholder]')
+    const field = wrapper.find('textarea[placeholder]')
     await field.setValue('nothing')
     await field.trigger('keydown', { key: 'Enter' })
     await flushPromises()

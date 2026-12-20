@@ -5,6 +5,7 @@
 #MISE   "lock:check",
 #MISE   "py:check",
 #MISE   "py:coverage",
+#MISE   "py:wheel",
 #MISE   "repo:audit",
 #MISE   "repo:lint",
 #MISE   "rs:check",

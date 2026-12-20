@@ -1,9 +1,9 @@
-import { hexOf }        from '../front/example.ts'
-import examples         from '../rendered/examples.json' with { type: 'json' }
-import hashing          from '../rendered/hashing.json' with { type: 'json' }
-import type { Piece }   from '../site/pieces.ts'
-import { drawnOf }      from './drawn.ts'
-import { exampleOf }    from './example.ts'
+import { hexOf } from '../front/example.ts'
+import examples from '../rendered/examples.json' with { type: 'json' }
+import hashing from '../rendered/hashing.json' with { type: 'json' }
+import type { Piece } from '../site/pieces.ts'
+import { drawnOf } from './drawn.ts'
+import { exampleOf } from './example.ts'
 import type { Standing } from './standing.ts'
 
 /**
@@ -12,11 +12,11 @@ import type { Standing } from './standing.ts'
  * one, and its sixteen hexadecimal digits.
  */
 interface Term {
-  index  : number
-  name   : string
-  piece  : Piece | null
-  square : number | null
-  value  : string
+  index: number
+  name: string
+  piece: Piece | null
+  square: number | null
+  value: string
 }
 
 /**
@@ -24,8 +24,8 @@ interface Term {
  * it.
  */
 export interface Turned {
-  joins : boolean
-  term  : Term
+  joins: boolean
+  term: Term
 }
 
 /**
@@ -43,14 +43,14 @@ export type Passant = (typeof hashing.passant)[number]
  * the stored game's moves, key, and players there.
  */
 export interface Keyed {
-  keys    : readonly string[]
-  last    : number
-  moves   : readonly string[]
-  numbers : number
-  passant : readonly Passant[]
-  pieces  : readonly Standing[][]
-  stored  : { key: string, moves: string, name: string }
-  turns   : readonly (readonly Turned[])[]
+  keys: readonly string[]
+  last: number
+  moves: readonly string[]
+  numbers: number
+  passant: readonly Passant[]
+  pieces: readonly Standing[][]
+  stored: { key: string; moves: string; name: string }
+  turns: readonly (readonly Turned[])[]
 }
 
 /**
@@ -60,20 +60,24 @@ export interface Keyed {
  */
 export function keyedOf(raw = examples.methods, read = hashing): Keyed {
   const drawn = drawnOf(exampleOf(raw))
-  const last  = drawn.pair.longest.start
+  const last = drawn.pair.longest.start
   return {
-    keys    : raw.submitted.keys.slice(0, last + 1).map(key => hexOf(key)),
-    last    : last,
-    moves   : drawn.moves.submitted.slice(0, last + 1),
-    numbers : read.line[0]!.joins.length,
-    passant : read.passant,
-    pieces  : drawn.pieces.submitted.slice(0, last + 1),
-    turns   : read.line.slice(0, last + 1).map(({ joins, leaves }) =>
-      [leaves, joins].flatMap((terms, at) => terms.map(term => ({ joins: at === 1, term: term as Term })))),
-    stored  : {
-      key   : hexOf(raw.stored.keys[last]!),
-      moves : drawn.moves.stored.slice(1, last + 1).join(' ').replaceAll(/ \d+\.{3}/gu, ' '),
-      name  : drawn.players
+    keys: raw.submitted.keys.slice(0, last + 1).map((key) => hexOf(key)),
+    last: last,
+    moves: drawn.moves.submitted.slice(0, last + 1),
+    numbers: read.line[0]!.joins.length,
+    passant: read.passant,
+    pieces: drawn.pieces.submitted.slice(0, last + 1),
+    turns: read.line
+      .slice(0, last + 1)
+      .map(({ joins, leaves }) => [leaves, joins].flatMap((terms, at) => terms.map((term) => ({ joins: at === 1, term: term as Term })))),
+    stored: {
+      key: hexOf(raw.stored.keys[last]!),
+      moves: drawn.moves.stored
+        .slice(1, last + 1)
+        .join(' ')
+        .replaceAll(/ \d+\.{3}/gu, ' '),
+      name: drawn.players
     }
   }
 }
@@ -82,9 +86,9 @@ export function keyedOf(raw = examples.methods, read = hashing): Keyed {
  * Reads the square a move leaves and the square it enters, as the numbers it
  * turns name them.
  */
-export function travelOf(turned: readonly Turned[]): { from?: number, to?: number } {
+export function travelOf(turned: readonly Turned[]): { from?: number; to?: number } {
   const squareOf = (joins: boolean): number | undefined =>
-    turned.find(it => it.joins === joins && it.term.square !== null)?.term.square ?? undefined
+    turned.find((it) => it.joins === joins && it.term.square !== null)?.term.square ?? undefined
   return { from: squareOf(false), to: squareOf(true) }
 }
 

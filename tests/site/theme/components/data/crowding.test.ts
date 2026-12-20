@@ -1,19 +1,19 @@
 // @vitest-environment happy-dom
-import { mount }                    from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
-import * as crowding    from '../../../../../docs/.vitepress/lib/data/crowding.ts'
+import * as crowding from '../../../../../docs/.vitepress/lib/data/crowding.ts'
 import { CrowdedLines } from '../../../../../docs/.vitepress/theme/components/data/crowding.ts'
-import { pressed }      from '../../../common/keys.ts'
-import { unsized }      from '../../../common/size.ts'
+import { pressed } from '../../../common/keys.ts'
+import { unsized } from '../../../common/size.ts'
 
-vi.mock('@vueuse/core', async original => ({
-  ...await original<typeof import('@vueuse/core')>(),
+vi.mock('@vueuse/core', async (original) => ({
+  ...(await original<typeof import('@vueuse/core')>()),
   useElementSize: (await import('../../../common/size.ts')).useElementSize
 }))
 
 const blocks = crowding.blocksOf(crowding.crowdingLayout(600).rows)
-const named  = (sans: string): crowding.Block => blocks.find(each => each.line.sans.join(' ') === sans)!
+const named = (sans: string): crowding.Block => blocks.find((each) => each.line.sans.join(' ') === sans)!
 
 describe('CrowdedLines', () => {
   it('draws nothing until the chart has a width', () => {
@@ -31,8 +31,8 @@ describe('CrowdedLines', () => {
   })
 
   it('picks the block under the pointer and keeps the pick over a blank', async () => {
-    const drawn  = mount(CrowdedLines)
-    const svg    = drawn.find('svg[role=slider]')
+    const drawn = mount(CrowdedLines)
+    const svg = drawn.find('svg[role=slider]')
     const layout = crowding.crowdingLayout(600)
     svg.element.dispatchEvent(new PointerEvent('pointermove', { clientX: 599, clientY: 2.5 * layout.row }))
     svg.element.dispatchEvent(new PointerEvent('pointermove', { clientX: 1, clientY: 1.5 * layout.row }))
@@ -42,7 +42,7 @@ describe('CrowdedLines', () => {
 
   it('steps through the tree on the arrow keys and answers no other key', async () => {
     const drawn = mount(CrowdedLines)
-    const svg   = drawn.find('svg[role=slider]')
+    const svg = drawn.find('svg[role=slider]')
     expect(await pressed(svg.element, 'ArrowUp')).toBe(true)
     expect(await pressed(svg.element, 'ArrowUp')).toBe(true)
     expect(drawn.find('p').text()).toBe(crowding.crowdingSentence(blocks[0]!))

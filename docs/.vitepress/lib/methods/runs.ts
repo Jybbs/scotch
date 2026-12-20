@@ -3,9 +3,9 @@
  * game's ply less the submitted game's along it, and the positions it holds.
  */
 export interface Run {
-  length : number
-  offset : number
-  start  : number
+  length: number
+  offset: number
+  start: number
 }
 
 /**
@@ -24,14 +24,14 @@ const longestIn = (runs: readonly Run[]): Run | undefined => runs.toSorted((a, b
  * longest run, the one the match counts.
  */
 export class Pair {
-  readonly columns : number
-  readonly longest : Run
-  readonly plies   : readonly [number, number]
-  readonly runs    : readonly Run[]
+  readonly columns: number
+  readonly longest: Run
+  readonly plies: readonly [number, number]
+  readonly runs: readonly Run[]
 
   constructor(plies: readonly [number, number], runs: readonly Run[]) {
-    this.plies   = plies
-    this.runs    = runs
+    this.plies = plies
+    this.runs = runs
     this.columns = Math.max(...plies) + 1
     this.longest = longestIn(runs)!
   }
@@ -41,7 +41,7 @@ export class Pair {
    * do.
    */
   runAt(ply: number): Run | undefined {
-    return longestIn(this.runs.filter(run => ply >= run.start && ply < run.start + run.length))
+    return longestIn(this.runs.filter((run) => ply >= run.start && ply < run.start + run.length))
   }
 
   /**
@@ -69,7 +69,7 @@ export class Pair {
    */
   lineOf(lane: number): string {
     return Array.from({ length: this.plies[lane]! + 1 }, (_, ply) => {
-      const x   = ply * TRACK.step
+      const x = ply * TRACK.step
       const row = this.heightAt(lane, ply)
       if (ply === 0) return `M ${x} ${row}`
       const back = (ply - 0.5) * TRACK.step

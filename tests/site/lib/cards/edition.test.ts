@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { editionOf }    from '../../../../docs/.vitepress/lib/cards/edition.ts'
-import examples         from '../../../../docs/.vitepress/lib/rendered/examples.json' with { type: 'json' }
+import { editionOf } from '../../../../docs/.vitepress/lib/cards/edition.ts'
+import examples from '../../../../docs/.vitepress/lib/rendered/examples.json' with { type: 'json' }
 import { projectFacts } from '../../../../docs/.vitepress/lib/site/manifest.ts'
 
 describe('editionOf', () => {

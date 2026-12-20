@@ -1,7 +1,7 @@
 import type { MarkdownRenderer } from 'vitepress'
 
 import { PAGE, TERMS, type Term, addressOf } from '../reference/terms.ts'
-import type * as stream                      from './stream.ts'
+import type * as stream from './stream.ts'
 
 /**
  * The tokens opening a block whose words stay as they stand, since a term in a
@@ -9,11 +9,13 @@ import type * as stream                      from './stream.ts'
  */
 const BARRED = new Set(['heading_open', 'th_open'])
 
-function firstOf(text: string, terms: ReadonlySet<Term>): { at: number, term: Term, word: string } | undefined {
-  return [...terms].flatMap(term => {
-    const found = new RegExp(term.pattern, 'iu').exec(text)
-    return found ? [{ at: found.index, term: term, word: found[0] }] : []
-  }).toSorted((first, second) => first.at - second.at)[0]
+function firstOf(text: string, terms: ReadonlySet<Term>): { at: number; term: Term; word: string } | undefined {
+  return [...terms]
+    .flatMap((term) => {
+      const found = new RegExp(term.pattern, 'iu').exec(text)
+      return found ? [{ at: found.index, term: term, word: found[0] }] : []
+    })
+    .toSorted((first, second) => first.at - second.at)[0]
 }
 
 function words(state: stream.Core, text: string): stream.MarkdownToken[] {
@@ -41,7 +43,7 @@ function linked(state: stream.Core, text: string, terms: Set<Term>): stream.Mark
 
 function inlineOf(state: stream.Core, children: stream.MarkdownToken[], terms: Set<Term>): stream.MarkdownToken[] {
   let depth = 0
-  return children.flatMap(child => {
+  return children.flatMap((child) => {
     if (child.type === 'link_open') depth += 1
     if (child.type === 'link_close') depth -= 1
     return child.type === 'text' && depth === 0 ? linked(state, child.content, terms) : [child]
@@ -59,7 +61,7 @@ function inlineOf(state: stream.Core, children: stream.MarkdownToken[], terms: S
  *   terms : The terms a page's text is matched against.
  */
 export function linkTerms(md: MarkdownRenderer, terms: readonly Term[] = TERMS): void {
-  md.core.ruler.push('scotch-terms', state => {
+  md.core.ruler.push('scotch-terms', (state) => {
     if (state.env?.relativePath === PAGE) return
     const unmet = new Set(terms)
     state.tokens.forEach((token, index) => {

@@ -1,4 +1,4 @@
-import * as pieces                from '../site/pieces.ts'
+import * as pieces from '../site/pieces.ts'
 import type { Example, Position } from './example.ts'
 
 export type Mark = (typeof MARKS)[number]
@@ -8,10 +8,10 @@ export type Mark = (typeof MARKS)[number]
  * standing on a square the two games differ on drawn hollow as a ghost.
  */
 export interface Placed {
-  ghost   : boolean
-  opacity : number
-  piece   : pieces.Piece
-  square  : number
+  ghost: boolean
+  opacity: number
+  piece: pieces.Piece
+  square: number
 }
 
 /**
@@ -23,18 +23,15 @@ export const MARKS = ['submitted', 'stored', 'both'] as const
  * The name the key gives each mark, the submitted game being the line the page
  * built.
  */
-export const MARK_NAMES = {
-  both      : 'Both differ',
-  stored    : 'Stored alone',
-  submitted : 'Line alone'
-} as const satisfies Record<Mark, string>
+export const MARK_NAMES = { both: 'Both differ', stored: 'Stored alone', submitted: 'Line alone' } as const satisfies Record<Mark, string>
 /**
  * The reference to a black piece's drawing drawn under it, which paints every
  * stroke and fill of the drawing as a wide line in the light squares' color,
  * and hidden under a ghost.
  */
-export const HALO = '[--rf:color-mix(in_oklab,var(--color-light)_85%,transparent)] '
-                  + '[--rs:color-mix(in_oklab,var(--color-light)_85%,transparent)] [--rw:3.4] in-data-ghost:hidden'
+export const HALO =
+  '[--rf:color-mix(in_oklab,var(--color-light)_85%,transparent)] ' +
+  '[--rs:color-mix(in_oklab,var(--color-light)_85%,transparent)] [--rw:3.4] in-data-ghost:hidden'
 
 function occupancy(position: Position): Map<number, pieces.Piece> {
   return new Map(position.standing.map(({ piece, square }) => [square, piece]))
@@ -46,13 +43,12 @@ function occupancy(position: Position): Map<number, pieces.Piece> {
  */
 export function marksAt(example: Example, ply: number): (Mark | undefined)[] {
   const submitted = occupancy(example.submitted[ply]!)
-  const stored    = occupancy(example.stored[ply]!)
-  const markOf    = (square: number): Mark => {
+  const stored = occupancy(example.stored[ply]!)
+  const markOf = (square: number): Mark => {
     if (submitted.has(square) && stored.has(square)) return 'both'
     return submitted.has(square) ? 'submitted' : 'stored'
   }
-  return Array.from({ length: 64 }, (_, square) =>
-    submitted.get(square) === stored.get(square) ? undefined : markOf(square))
+  return Array.from({ length: 64 }, (_, square) => (submitted.get(square) === stored.get(square) ? undefined : markOf(square)))
 }
 
 /**

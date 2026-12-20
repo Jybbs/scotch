@@ -1,11 +1,11 @@
 import { renderAsync } from '@resvg/resvg-js'
 
-import { facesOf }   from '../cards/faces.ts'
-import * as gif      from './gif.ts'
-import { Outliner }  from './outline.ts'
+import { facesOf } from '../cards/faces.ts'
+import * as gif from './gif.ts'
+import { Outliner } from './outline.ts'
 import type * as preview from './preview.ts'
 import * as terminal from './terminal.ts'
-import * as typeset  from './typeset.ts'
+import * as typeset from './typeset.ts'
 
 /**
  * Converts an RGBA image to the RGB bytes the encoder takes.
@@ -34,17 +34,20 @@ function opaque(rgba: Uint8Array): Uint8Array {
  *   The GIF's bytes and the PNG's.
  */
 export async function encodeTerminal(
-  metaUrl : string,
-  scheme  : preview.Scheme,
-  tier    : terminal.Tier
-): Promise<{ gif: Buffer, still: Buffer }> {
+  metaUrl: string,
+  scheme: preview.Scheme,
+  tier: terminal.Tier
+): Promise<{ gif: Buffer; still: Buffer }> {
   const outliner = new Outliner(facesOf(metaUrl))
-  const session  = terminal.sessionOf(tier)
-  const steps    = terminal.stepsOf(session)
-  const images   = await Promise.all(steps.map(async ({ beat }) =>
-    renderAsync(await typeset.drawBeat(session, beat, scheme, outliner), { fitTo: { mode: 'width', value: 2 * session.width } })))
-  const pixels   = images.map(image => opaque(image.pixels))
-  const counts   = new Map<number, number>()
+  const session = terminal.sessionOf(tier)
+  const steps = terminal.stepsOf(session)
+  const images = await Promise.all(
+    steps.map(async ({ beat }) =>
+      renderAsync(await typeset.drawBeat(session, beat, scheme, outliner), { fitTo: { mode: 'width', value: 2 * session.width } })
+    )
+  )
+  const pixels = images.map((image) => opaque(image.pixels))
+  const counts = new Map<number, number>()
   for (const frame of pixels) {
     for (let at = 0; at < frame.length; at += 3) {
       const color = gif.packed(frame, at)
@@ -52,7 +55,7 @@ export async function encodeTerminal(
     }
   }
   const { ground, rule, text } = terminal.GROUNDS[scheme]
-  const fixed   = [ground, rule, text, ...terminal.colorsOf()].map(hex => Number.parseInt(hex.slice(1), 16))
+  const fixed = [ground, rule, text, ...terminal.colorsOf()].map((hex) => Number.parseInt(hex.slice(1), 16))
   const encoder = new gif.Encoder(10, images[0]!.height, gif.paletteOf(counts, fixed), images[0]!.width)
   for (const [at, frame] of pixels.entries()) encoder.add(frame, steps[at]!.hold)
   return { gif: encoder.bytes(), still: images.at(-1)!.asPng() }
