@@ -9,6 +9,8 @@ Pins the facts `.mise/config.toml` declares for mise itself:
   belongs
 - The command each lockfile check runs, and the status it exits with,
   against a stand-in for that command's program
+- The script search of the `script-locks` check, which passes on an empty
+  task folder and fails on a missing one
 """
 
 from collections.abc  import Callable

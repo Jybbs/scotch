@@ -67,6 +67,7 @@ Every task the repository declares sits below beside its alias and its descripti
 | `repo:labels` | `labels` | Create or update every label `.github/labels.toml` declares on GitHub, listing each live label it omits |
 | `repo:lint` |  | Check TOML syntax and formatting with Taplo through hk and audit workflows and actions with zizmor, online wherever a GitHub token is set |
 | `repo:rulesets` | `rulesets` | Apply the rulesets under `.github/rulesets/` and send every setting `.github/settings.toml` declares, listing each live ruleset no file names |
+| `repo:toml` |  | Format the TOML files named after the task, or report each difference where `--check --diff` is passed |
 
 ### `rs`
 

@@ -75,7 +75,7 @@ jobs:
           - name: ☂️ Coverage
             cache: 'true'
             task: py:coverage
-            tools: jq mr-boxington python ripgrep rust uv
+            tools: jq mr-boxington python ripgrep rust taplo uv
           - name: 📦 Wheel
             cache: 'true'
             task: py:wheel
