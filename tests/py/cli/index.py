@@ -6,10 +6,13 @@ it names where it exits nonzero.
 
 from collections.abc  import Callable
 from common.app       import invoke
-from common.sources   import FULL, fill, zipped
+from common.sources   import FULL, fill, serve, zipped
+from fcntl            import LOCK_EX, LOCK_NB, flock
+from os               import O_RDONLY, close, open as descriptor
 from pathlib          import Path
 from pytest           import CaptureFixture, MonkeyPatch, raises
 from re               import DOTALL, escape, sub
+from responses        import RequestsMock
 from subprocess       import run
 from syrupy.assertion import SnapshotAssertion
 from tomllib          import loads
@@ -17,6 +20,8 @@ from tomllib          import loads
 from scotch.cli.index       import Indexed, Tally, code
 from scotch.cli.settings    import root
 from scotch.cli.style       import plain
+from scotch.games.schemas   import Origin
+from scotch.index.schemas   import Note
 from scotch.index.tables    import PositionIndex
 from scotch.sources.schemas import Manifest, Source, Sources
 
@@ -32,29 +37,6 @@ def named(printed: str) -> str:
         printed,
         flags = DOTALL
     )
-
-
-def test_a_build_after_one_cut_off_clears_what_it_left_beside_the_index(
-    data    : Path,
-    fetched : Callable[..., tuple[Source, ...]]
-):
-    """
-    Asserts that a build after one stopped partway, which left the folder
-    it moved aside and the folder it was writing beside the index, removes
-    both, leaving none of their files in the new index.
-    """
-    fetched(("players/A.pgn", b"1. e4 *\n"))
-    invoke("index", "games")
-
-    for folder in ("index.old", "index.part"):
-        (data / folder).mkdir()
-        (data / folder / "stray").write_bytes(b"stray")
-
-    assert invoke("index", "games") == 0
-    assert (
-        sorted(path.name for path in data.iterdir()),
-        (data / "index" / "stray").exists()
-    ) == (["batches", "downloads", "index"], False)
 
 
 def test_a_build_cut_off_partway_leaves_the_earlier_index_readable(
@@ -134,6 +116,25 @@ def test_a_build_from_kept_batches_writes_the_files_a_build_from_nothing_does(
     assert len(kept) == 2
 
 
+def test_a_build_leaves_unrelated_files_beside_the_batches(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that pruning batches leaves unrelated files alone.
+    """
+    fetched(("players/B.pgn", b'[White "B"]\n\n1. e4 *\n'))
+    assert invoke("index", "games") == 0
+
+    strays = [data / "batches" / ".DS_Store", data / "batches" / code() / ".DS_Store"]
+
+    for stray in strays:
+        stray.write_text("x")
+
+    assert invoke("index", "games") == 0
+    assert all(stray.exists() for stray in strays)
+
+
 def test_a_build_over_an_earlier_index_replaces_it_leaving_nothing_beside_it(
     data    : Path,
     fetched : Callable[..., tuple[Source, ...]]
@@ -154,26 +155,6 @@ def test_a_build_over_an_earlier_index_replaces_it_leaving_nothing_beside_it(
     ) == (2, ["batches", "downloads", "index"])
 
 
-def test_a_build_removes_a_stray_file_beside_the_batches(
-    data    : Path,
-    fetched : Callable[..., tuple[Source, ...]]
-):
-    """
-    Asserts that a build removes a file that is not a batch folder from the
-    `batches` folder and from the folder of its code, rather than failing.
-    """
-    fetched(("players/B.pgn", b'[White "B"]\n\n1. e4 *\n'))
-    assert invoke("index", "games") == 0
-
-    strays = [data / "batches" / ".DS_Store", data / "batches" / code() / ".DS_Store"]
-
-    for stray in strays:
-        stray.write_text("x")
-
-    assert invoke("index", "games") == 0
-    assert not any(stray.exists() for stray in strays)
-
-
 def test_a_build_removes_each_batch_no_file_reads(
     data    : Path,
     fetched : Callable[..., tuple[Source, ...]]
@@ -187,8 +168,8 @@ def test_a_build_removes_each_batch_no_file_reads(
     assert invoke("index", "games") == 0
 
     folder = data / "batches" / code()
-    (folder / ("c" * 64 + "-0")).mkdir()
-    (data / "batches" / "other").mkdir()
+    (folder / ("a" * 64 + "-" + "c" * 64 + "-0")).mkdir()
+    (data / "batches" / ("d" * 64)).mkdir()
 
     assert invoke("index", "games") == 0
     assert (
@@ -197,6 +178,28 @@ def test_a_build_removes_each_batch_no_file_reads(
             path.name for path in (data / "batches").iterdir()
         )
     ) == (1, [code()])
+
+
+def test_a_build_retires_the_backup_and_leaves_other_staging_alone(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build retires the old generation without removing another
+    writer’s staging folder.
+    """
+    fetched(("players/A.pgn", b"1. e4 *\n"))
+    invoke("index", "games")
+
+    for folder in ("index.old", "index.part"):
+        (data / folder).mkdir()
+        (data / folder / "stray").write_bytes(b"stray")
+
+    assert invoke("index", "games") == 0
+    assert (
+        sorted(path.name for path in data.iterdir()),
+        (data / "index" / "stray").exists()
+    ) == (["batches", "downloads", "index", "index.part"], False)
 
 
 def test_a_declared_file_not_yet_fetched_is_left_out_of_the_build(
@@ -314,8 +317,12 @@ def test_an_index_build_prints_each_note_that_names_no_illegal_move():
         Indexed(
             directory = Path("index"),
             floors    = {"Players": 2500},
-            notes     = ["Left out game 4 of https://example.com/A.zip: variant"],
-            tallies   = {
+            notes     = [Note(
+                origin  = Origin(address="https://example.com/A.zip", place=4),
+                players = "A vs. B",
+                problem = "variant"
+            )],
+            tallies = {
                 "Players": Tally(
                     files   = 1,
                     indexed = 1,
@@ -327,7 +334,7 @@ def test_an_index_build_prints_each_note_that_names_no_illegal_move():
     )
 
     assert "other" in printed
-    assert "Left out game 4 of https://example.com/A.zip: variant" in printed
+    assert "Left out game 4 of https://example.com/A.zip, A vs. B: variant" in printed
 
 
 def test_an_index_build_reports_each_file_and_each_game_left_out(
@@ -363,6 +370,40 @@ def test_an_index_build_reports_each_file_and_each_game_left_out(
         "https://example.com/players/A.zip", "https://example.com/players/B.pgn"
     ]
     assert Manifest.read(data / "index") == Manifest.read(data / "downloads")
+
+
+def test_an_index_build_shares_the_download_lock_with_the_fetch_command(
+    data        : Path,
+    declared    : Callable[..., tuple[Source, ...]],
+    monkeypatch : MonkeyPatch,
+    web         : RequestsMock
+):
+    """
+    Tries to start another writer between the last file and its manifest.
+    The index must never cache new bytes under an earlier file's digest.
+    """
+    serve("https://example.com/players/A.pgn", b"1. e4 *\n", web=web)
+    declared("players/A.pgn")
+    write    = Manifest.write
+    recorded = []
+
+    def writing(current: Manifest, directory: Path):
+        """
+        Probes through a separate descriptor without waiting on this build.
+        """
+        handle = descriptor(data / "downloads", O_RDONLY)
+        try:
+            with raises(BlockingIOError):
+                flock(handle, LOCK_EX | LOCK_NB)
+        finally:
+            close(handle)
+        write(current, directory)
+        recorded.append(current)
+
+    monkeypatch.setattr(Manifest, "write", writing)
+    assert invoke("fetch", "games") == 0
+    assert invoke("index", "games") == 0
+    assert len(recorded) == 2 and recorded[0] == recorded[1]
 
 
 def test_an_index_build_with_nothing_fetched_exits_naming_the_folder(data: Path):

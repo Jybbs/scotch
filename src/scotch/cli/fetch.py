@@ -16,6 +16,7 @@ from scotch.cli.settings     import Settings
 from scotch.cli.style        import GUTTER, PALETTE, console, counted, figure, gutter
 from scotch.sources.fetchers import Fetcher
 from scotch.sources.schemas  import Download, Manifest, Source, Sources
+from scotch.sources.writers  import locked
 
 
 class Fetched:
@@ -129,7 +130,17 @@ def games():
     leaving no partial file behind.
     """
     settings = Settings()
-    fetcher  = Fetcher(
+    settings.downloads.mkdir(exist_ok=True, parents=True)
+    with locked(settings.downloads):
+        refresh(settings)
+
+
+def refresh(settings: Settings):
+    """
+    Keeps other fetches and index builds out until the manifest records the
+    bytes each worker wrote.
+    """
+    fetcher = Fetcher(
         directory = settings.downloads,
         retries   = settings.retries,
         timeout_s = settings.timeout_s

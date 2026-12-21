@@ -9,23 +9,14 @@ use shakmaty::{
     Bitboard, Board as Placement, Chess, Color, File, Piece, Position, Rank, Role, Setup, Square,
 };
 
-use crate::lines::is_space;
+use crate::{
+    lines::is_space,
+    unicode::{PRINTABLE, ZEROS},
+};
 
 /// The most digits Python's `int` reads from a string, the default of
 /// `sys.get_int_max_str_digits`.
 const DIGITS: usize = 4300;
-
-/// The first code point of each run of ten characters with the `Nd`
-/// property in Unicode 17, the version Python 3.15's `unicodedata` reads.
-const ZEROS: [u32; 77] = [
-    0x30, 0x660, 0x6f0, 0x7c0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66,
-    0xde6, 0xe50, 0xed0, 0xf20, 0x1040, 0x1090, 0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90,
-    0x1b50, 0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0, 0xa9f0, 0xaa50, 0xabf0, 0xff10,
-    0x104a0, 0x10d30, 0x10d40, 0x11066, 0x110f0, 0x11136, 0x111d0, 0x112f0, 0x11450, 0x114d0,
-    0x11650, 0x116c0, 0x116d0, 0x116da, 0x11730, 0x118e0, 0x11950, 0x11bf0, 0x11c50, 0x11d50,
-    0x11da0, 0x11de0, 0x11f50, 0x16130, 0x16a60, 0x16ac0, 0x16b50, 0x16d70, 0x1ccf0, 0x1d7ce,
-    0x1d7d8, 0x1d7e2, 0x1d7ec, 0x1d7f6, 0x1e140, 0x1e2f0, 0x1e4f0, 0x1e5f1, 0x1e950, 0x1fbf0,
-];
 
 /// The half-move clock and fullmove number of a position a board is set up
 /// from, each in the ASCII digits python-chess's `Board.fen` writes, beside
@@ -368,7 +359,10 @@ pub fn repr(text: &str) -> String {
                 written.push('\\');
                 written.push(c);
             }
-            c if c.is_control() || (is_space(c) && c != ' ') || is_format(c) => {
+            c if PRINTABLE
+                .partition_point(|&edge| edge <= u32::from(c))
+                .is_multiple_of(2) =>
+            {
                 let code = u32::from(c);
                 let _ = match code {
                     0..=0xff => write!(written, "\\x{code:02x}"),
@@ -382,30 +376,6 @@ pub fn repr(text: &str) -> String {
 
     written.push(quote);
     written
-}
-
-/// Reports whether `c` is a format character or a private-use character,
-/// both of which Python's `repr` escapes.
-fn is_format(c: char) -> bool {
-    matches!(
-        c,
-        '\u{ad}'
-            | '\u{600}'..='\u{605}'
-            | '\u{61c}'
-            | '\u{6dd}'
-            | '\u{70f}'
-            | '\u{180e}'
-            | '\u{200b}'..='\u{200f}'
-            | '\u{202a}'..='\u{202e}'
-            | '\u{2060}'..='\u{2064}'
-            | '\u{2066}'..='\u{206f}'
-            | '\u{e000}'..='\u{f8ff}'
-            | '\u{feff}'
-            | '\u{fff9}'..='\u{fffb}'
-            | '\u{e0001}'
-            | '\u{e0020}'..='\u{e007f}'
-            | '\u{f0000}'..='\u{10ffff}'
-    )
 }
 
 #[cfg(test)]

@@ -82,11 +82,15 @@ export class Matcher {
     if (game.errors.length > 0) {
       return { problem: [`Found problems in the game in ${name}:`, ...game.errors].join('\n') }
     }
+    this.published ??= Published.open(this.sources.origin, this.sources.fetch)
+    const published = this.published
     try {
-      const store = await (this.published ??= Published.open(this.sources.origin, this.sources.fetch))
+      const store = await published
       return { matches: await store.matches(game) }
     } catch (error) {
-      this.published = undefined
+      // A file can be retired after its head was read. Refresh the manifest
+      // on retry without discarding a newer submission's store.
+      if (this.published === published) this.published = undefined
       return { problem: `Cannot reach the store: ${messageOf(error)}` }
     }
   }

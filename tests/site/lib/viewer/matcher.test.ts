@@ -61,6 +61,20 @@ describe('Matcher losing what it reads from', () => {
     expect((await matcher.submit('viewer.pgn', viewer)).matches?.ties).toHaveLength(1)
   })
 
+  it('reads the manifest again when the store disappears after the head request', async () => {
+    const source  = bucket()
+    const fetch   = vi.fn<typeof globalThis.fetch>()
+      .mockImplementation(source.fetch)
+      .mockImplementationOnce(source.fetch)
+      .mockImplementationOnce(source.fetch)
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    const matcher = new Matcher({ fetch, module, origin: ORIGIN })
+    expect((await matcher.submit('viewer.pgn', viewer)).problem).toContain('404')
+    expect((await matcher.submit('viewer.pgn', viewer)).matches?.match(0).stored?.headers.White)
+      .toBe('Kasparov, Gary')
+    expect(source.requests.filter(request => request.endsWith('manifest.json'))).toHaveLength(2)
+  })
+
   it('reports a reader it cannot load, then loads it again on the next submission', async () => {
     const matcher = new Matcher({ fetch: bucket().fetch, module, origin: ORIGIN })
     vi.mocked(loadReader).mockRejectedValueOnce(new TypeError('Failed to fetch'))

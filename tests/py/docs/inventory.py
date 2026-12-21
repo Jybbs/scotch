@@ -29,6 +29,7 @@ from scotch.docs.tallies     import Tally
 from scotch.games            import readers
 from scotch.games.schemas    import Game, Origin
 from scotch.identity.schemas import Identity
+from scotch.index.schemas    import Note
 from scotch.index.tables     import PositionIndex
 from scotch.sources.schemas  import Download, Manifest, Sources
 
@@ -146,7 +147,12 @@ def test_an_index_adds_the_files_written_from_it(
       length of the demo's address, and the bytes the downloads and the
       index take
     """
-    monkeypatch.setattr(Census, "illegal", lambda _, downloads: "Left out game 1")
+    note = Note(
+        origin  = Origin(address="https://example.com/A.pgn", place=1),
+        players = "A vs. B",
+        problem = "illegal san: 'Ke3' in 4k3/8/8/8/8/8/8/4K3 w - - 0 1"
+    )
+    monkeypatch.setattr(Census, "illegal", lambda _, downloads: note)
     monkeypatch.setattr(Census, "store", tally)
     index = scanned(
         game.model_copy(
@@ -256,7 +262,7 @@ def test_an_index_adds_the_files_written_from_it(
     )
     assert tally.archives in text["guide/store.md"]
     assert text["methods/reading.md"] == (
-        "<!-- illegal -->\n```text\nLeft out game 1\n```\n<!-- /illegal -->\n\n"
+        f"<!-- illegal -->\n```text\n{note}\n```\n<!-- /illegal -->\n\n"
     )
     assert loads((root / "docs/public/matches/demo.json").read_text())["stored"][
         "headers"

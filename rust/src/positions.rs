@@ -21,7 +21,7 @@
 use std::{
     cmp::Reverse,
     collections::{BTreeSet, HashMap},
-    fs::{self, File},
+    fs::File,
     io::{self, ErrorKind},
     iter, mem,
     path::Path,
@@ -416,7 +416,7 @@ impl KeyPiece {
         let shared = Prefixes(section(&mut rest)?);
         let boundaries = section::<EliasFano>(&mut rest)?;
 
-        if boundaries.universe() - 1 != rest.len() as u64 {
+        if extent(&boundaries)? != (shared.len(), rest.len() as u64) {
             return Err(SucdsError::invalid_data("the key piece holds another size"));
         }
 
@@ -526,7 +526,7 @@ impl GamePiece {
     /// Reads the piece's sections out of `rest`, in the order `image` writes
     /// them.
     fn parsed(mut rest: Bytes) -> sucds::Result<Self> {
-        let numbers = section(&mut rest)?;
+        let numbers = section::<CompactVector>(&mut rest)?;
         let standings = section(&mut rest)?;
         let dates = section(&mut rest)?;
         let results = section(&mut rest)?;
@@ -537,7 +537,7 @@ impl GamePiece {
         let variants = section::<Vec<Tag>>(&mut rest)?;
         let text = |tag: Tag| tag.map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
 
-        if offsets.universe() - 1 != rest.len() as u64 {
+        if extent(&offsets)? != (numbers.len(), rest.len() as u64) {
             return Err(SucdsError::invalid_data(
                 "the game piece holds another size",
             ));
@@ -689,12 +689,26 @@ impl Positions {
     /// # Errors
     ///
     /// Returns `InvalidInput` where the index holds its head alone, and the
-    /// error writing or renaming the file raises.
+    /// error writing, renaming, or syncing the file or its directory raises.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn write(&self, path: &Path) -> io::Result<()> {
-        let temporary = path.with_extension("tmp");
+        use std::io::Write;
 
-        fs::write(&temporary, self.whole()?)?;
-        fs::rename(temporary, path)
+        let image = self.whole()?;
+        let directory = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let mut temporary = tempfile::NamedTempFile::new_in(directory)?;
+
+        temporary.write_all(image)?;
+        temporary.as_file().sync_all()?;
+        temporary.persist(path)?;
+        // The file sync covers the bytes. Persist the new directory entry too.
+        #[cfg(unix)]
+        File::open(directory)?.sync_all()?;
+
+        Ok(())
     }
 
     /// Reads the sections of the head out of the front of `rest`, in the
@@ -713,8 +727,17 @@ impl Positions {
         let shelves = section::<EliasFano>(rest)?;
         let head = image.len() - rest.len();
 
-        if !(pieces.len() - 1).is_power_of_two()
-            || shelves.len() - 1 != (games as usize).div_ceil(1 << SHELF_BITS)
+        let (keys, keyed_bytes) = extent(&pieces)?;
+        let (blocks, game_bytes) = extent(&shelves)?;
+
+        if !keys.is_power_of_two()
+            || blocks != (games as usize).div_ceil(1 << SHELF_BITS)
+            || !pieces.iter(0).tuple_windows().all(|(a, b)| a < b)
+            || !shelves.iter(0).tuple_windows().all(|(a, b)| a < b)
+            || keyed_bytes
+                .checked_add(game_bytes)
+                .and_then(|size| size.checked_add(head as u64))
+                .is_none()
         {
             return Err(SucdsError::invalid_data("the head holds other pieces"));
         }
@@ -725,12 +748,8 @@ impl Positions {
             count,
             distinct,
             games,
-            keyed: iter::repeat_with(OnceLock::new)
-                .take(pieces.len() - 1)
-                .collect(),
-            shelved: iter::repeat_with(OnceLock::new)
-                .take(shelves.len() - 1)
-                .collect(),
+            keyed: iter::repeat_with(OnceLock::new).take(keys).collect(),
+            shelved: iter::repeat_with(OnceLock::new).take(blocks).collect(),
             pieces,
             shelves,
             slots: None,
@@ -743,7 +762,7 @@ impl Positions {
     fn parsed(image: Bytes) -> sucds::Result<Self> {
         let mut rest = image;
         let mut positions = Self::headed(&mut rest)?;
-        let body = positions.pieces.universe() + positions.shelves.universe() - 2;
+        let body = extent(&positions.pieces)?.1 + extent(&positions.shelves)?.1;
 
         if body > rest.len() as u64 {
             return Err(SucdsError::invalid_data("the file holds another size"));
@@ -786,20 +805,24 @@ impl Positions {
     /// Returns `InvalidInput` where `sizes` lists another count of game
     /// pieces.
     pub fn rehead(&self, sizes: &[u64]) -> io::Result<Vec<u8>> {
-        if sizes.len() != self.shelved.len() {
+        if sizes.len() != self.shelved.len() || sizes.contains(&0) {
             return Err(io::Error::new(
                 ErrorKind::InvalidInput,
-                "the sizes list another count of game pieces",
+                "the sizes must name each game piece with a positive length",
             ));
         }
 
-        let shelves = iter::once(0)
-            .chain(sizes.iter().scan(0, |end, size| {
-                *end += size;
-
-                Some(*end)
-            }))
-            .collect_vec();
+        let mut shelves = vec![0u64];
+        let mut end = 0u64;
+        for &size in sizes {
+            end = end.checked_add(size).ok_or_else(|| {
+                io::Error::new(
+                    ErrorKind::InvalidInput,
+                    "the game pieces overflow the store",
+                )
+            })?;
+            shelves.push(end);
+        }
         let mut head = Vec::new();
 
         written(
@@ -862,7 +885,14 @@ impl Positions {
             }
             Part::Games(at) => {
                 let cell = self.shelved.get(at as usize).ok_or_else(unknown)?;
-                let _ = cell.set(GamePiece::parsed(bytes).map_err(invalid)?);
+                let piece = GamePiece::parsed(bytes).map_err(invalid)?;
+                if piece.numbers.len() != self.shelf_size(at) {
+                    return Err(io::Error::new(
+                        ErrorKind::InvalidData,
+                        "the game piece holds another count",
+                    ));
+                }
+                let _ = cell.set(piece);
             }
         }
 
@@ -886,14 +916,14 @@ impl Positions {
             Part::Keys(at) => (&self.pieces, self.head as u64, at),
             Part::Games(at) => (
                 &self.shelves,
-                self.head as u64 + self.pieces.universe() - 1,
+                (self.head as u64).checked_add(self.pieces.universe().checked_sub(1)?)?,
                 at,
             ),
         };
 
         Some((
-            base + offsets.select(at as usize)?,
-            base + offsets.select(at as usize + 1)?,
+            base.checked_add(offsets.select(at as usize)?)?,
+            base.checked_add(offsets.select((at as usize).checked_add(1)?)?)?,
         ))
     }
 
@@ -978,6 +1008,13 @@ impl Positions {
     ) -> T {
         self.games_holding(slot)
             .map_or_else(T::default, |(piece, at)| cell(pick(piece), at))
+    }
+
+    /// Counts the games whose tags must accompany game piece `at`.
+    pub(crate) fn shelf_size(&self, at: u32) -> usize {
+        self.games()
+            .saturating_sub((at as usize) << SHELF_BITS)
+            .min(1 << SHELF_BITS)
     }
 
     /// Counts the stored games.
@@ -1621,10 +1658,27 @@ fn column<T: Into<u64> + Copy>(values: impl Iterator<Item = T>) -> CompactVector
     CompactVector::from_slice(&values.collect_vec())
 }
 
+/// Checks the two sentinels before turning a sequence of offsets into a
+/// count and a byte length. An empty body still has one offset, zero.
+fn extent(offsets: &EliasFano) -> sucds::Result<(usize, u64)> {
+    let invalid = || SucdsError::invalid_data("missing offset or invalid universe");
+    let count = offsets.len().checked_sub(1).ok_or_else(invalid)?;
+    let size = offsets.universe().checked_sub(1).ok_or_else(invalid)?;
+
+    if offsets.select(0) != Some(0) || offsets.select(count) != Some(size) {
+        return Err(invalid());
+    }
+
+    Ok((count, size))
+}
+
 /// Holds `values`, which never decrease and open on 0.
 fn ascending(values: &[u64]) -> sucds::Result<EliasFano> {
     let last = values.last().copied().unwrap_or_default();
-    let mut builder = EliasFanoBuilder::new(last + 1, values.len())?;
+    let universe = last
+        .checked_add(1)
+        .ok_or_else(|| SucdsError::invalid_data("offsets overflow their universe"))?;
+    let mut builder = EliasFanoBuilder::new(universe, values.len())?;
 
     builder.extend(values.iter().copied())?;
 
@@ -1713,7 +1767,7 @@ fn narrow<T: TryFrom<u64> + Default>(value: u64) -> T {
 }
 #[cfg(test)]
 mod tests {
-    use std::{env, path::PathBuf, process};
+    use std::{env, fs, path::PathBuf, process};
 
     use super::*;
     use crate::codes::Writer;
@@ -1979,6 +2033,77 @@ mod tests {
         assert!(!path.with_extension("tmp").exists());
 
         fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn replacing_a_mapping_preserves_its_bytes_and_cleans_failed_writes() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("positions.bin");
+        let sibling = path.with_extension("tmp");
+        fs::write(&sibling, b"another writer").unwrap();
+        built(&[("e2e4", 0, 0, 0)]).write(&path).unwrap();
+        let old = Positions::read(&path).unwrap();
+        let next = built(&[("d2d4", 0, 0, 0)]);
+
+        next.write(&path).unwrap();
+        assert_eq!(old.moves(0), ["e2e4"]);
+        assert_eq!(Positions::read(&path).unwrap().moves(0), ["d2d4"]);
+        assert!(
+            next.write(&path.with_file_name("unwritten").join("missing"))
+                .is_err()
+        );
+        let blocked = directory.path().join("blocked");
+        fs::create_dir(&blocked).unwrap();
+        assert!(next.write(&blocked).is_err());
+        assert_eq!(fs::read(sibling).unwrap(), b"another writer");
+        assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 3);
+    }
+
+    #[test]
+    fn concurrent_writers_publish_one_complete_file() {
+        use std::{sync::Barrier, thread};
+
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("positions.bin");
+        let first = built(&[("e2e4", 0, 0, 0)]);
+        let second = built(&[("d2d4 d7d5", 0, 0, 0)]);
+        let ready = Barrier::new(2);
+
+        thread::scope(|scope| {
+            for positions in [&first, &second] {
+                let (ready, path) = (&ready, &path);
+                scope.spawn(move || {
+                    ready.wait();
+                    positions.write(path).unwrap();
+                });
+            }
+        });
+
+        let read = Positions::read(&path).unwrap();
+        assert!([first.whole().unwrap(), second.whole().unwrap()].contains(&read.whole().unwrap()));
+        assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn offsets_must_have_a_length_a_universe_and_positive_piece_sizes() {
+        let valid = ascending(&[0, 1, 2]).unwrap();
+        let empty = EliasFanoBuilder::new(1, 1).unwrap().build();
+        let zero = EliasFanoBuilder::new(0, 1).unwrap().build();
+        let repeated = ascending(&[0, 0, 1]).unwrap();
+
+        for bad in [&empty, &zero, &repeated] {
+            for (keys, games) in [(bad, &valid), (&valid, bad)] {
+                let mut head = Vec::new();
+                written(&mut head, [0, 0, 129], keys, games).unwrap();
+                assert_eq!(
+                    Positions::started(head).unwrap_err().kind(),
+                    ErrorKind::InvalidData
+                );
+            }
+        }
+        let positions = built(&[("e2e4", 0, 0, 0)]);
+        assert!(positions.rehead(&[0]).is_err());
+        assert!(positions.rehead(&[u64::MAX]).is_err());
     }
 
     #[test]

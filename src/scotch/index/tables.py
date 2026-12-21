@@ -8,14 +8,20 @@ games` merges into one index.
 
 from collections.abc    import Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
+from contextlib         import closing
 from dataclasses        import dataclass, field
 from functools          import partial
 from hashlib            import blake2b, sha256
+from importlib.metadata import version
+from io                 import DEFAULT_BUFFER_SIZE
+from itertools          import chain
 from json               import dumps, loads
 from pathlib            import Path
+from polars             import __version__ as polars_version
 from polars          import (
     DataFrame,
     LazyFrame,
+    Schema,
     String,
     UInt8,
     col,
@@ -27,8 +33,10 @@ from polars          import (
     struct
 )
 from polars.exceptions import ComputeError, SchemaError
-from shutil            import rmtree
+from re                import fullmatch
+from sqlite3           import Connection, connect
 from struct            import pack
+from tempfile          import TemporaryFile
 from typing            import Any, Self
 from zlib              import compress
 
@@ -40,6 +48,7 @@ from scotch.index.schemas   import (
     GAMES,
     LEFT,
     Match,
+    Note,
     REASONS,
     RESULTS,
     ROWS,
@@ -48,7 +57,7 @@ from scotch.index.schemas   import (
     Span
 )
 from scotch.sources.schemas import Source
-from scotch.sources.writers import replaced
+from scotch.sources.writers import locked, recovered, replaced, staged
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -115,32 +124,57 @@ class PositionIndex:
             replies = [Reply(outcomes=outcomes, san=san) for san, outcomes in replies]
         )
 
-    def block(self, at: int, *, tagged: Mapping[int, Mapping[str, Any]]) -> bytes:
+    def block(self, at: int, tagged: Connection) -> bytes:
         """
-        Compresses the game piece `at` as a block of raw DEFLATE holding
-        the piece's length as 4 bytes in little-endian order, the piece,
-        and the tags of each game it holds in the order of their slots as a
-        JSON array.
+        Pairs a game piece with the JSON headers of its slots in order.
         """
-        return compress(
-            b"".join(
-                (
-                    len(piece := self.positions.part(False, at)).to_bytes(
-                        4,
-                        "little"
-                    ),
-                    piece,
-                    dumps(
-                        [self.headers(
-                            tagged[number]
-                        ) for number in self.positions.numbers(at)],
-                        separators = (",", ":")
-                    ).encode()
-                )
-            ),
-            level = 9,
-            wbits = -15
+        piece   = self.positions.part(False, at)
+        headers = (
+            (
+                tagged.execute("SELECT tags FROM games WHERE game = ?", (number,))
+                      .fetchone()
+            )[0]
+            for number in self.positions.numbers(at)
         )
+        return b"".join(
+            (
+                len(piece).to_bytes(4, "little"),
+                piece, b"[",
+                b",".join(headers),
+                b"]"
+            )
+        )
+
+    def blocks(self) -> Iterator[bytes]:
+        """
+        Spools tags by game number on disk because the order of the slots
+        differs from the order of the rows. Only one batch of rows and a
+        bounded queue of blocks being deflated need to fit in memory.
+        """
+        with closing(connect("")) as tagged, ThreadPoolExecutor() as pool:
+            tagged.execute("CREATE TABLE games (game INTEGER PRIMARY KEY, tags BLOB)")
+            tagged.executemany(
+                "INSERT INTO games VALUES (?, ?)",
+                (
+                    (
+                        row["game"],
+                        dumps(self.headers(row), separators=(",", ":")).encode()
+                    )
+                    for frame in self.games.select(
+                        "game",
+                        "result",
+                        "tags"
+                    ).collect_batches(
+                        chunk_size = 4096
+                    )
+                    for row in frame.iter_rows(named=True)
+                )
+            )
+            yield from pool.map(
+                partial(compress, level=9, wbits=-15),
+                (self.block(at, tagged) for at in range(self.positions.pieces[1])),
+                buffersize = 16
+            )
 
     @classmethod
     def build(cls, games: Iterable[Game]) -> Self:
@@ -396,10 +430,8 @@ class PositionIndex:
         Writes the index as the one file the site reads a piece at a time
         through range requests, into `directory` under a name hashed from
         its bytes, beside a `manifest.json` naming it and the bytes its head
-        takes, and returns its path. Each file lands through `replaced`, and
-        the files of the store `directory` held before are removed only once
-        the new `manifest.json` names the new file, so a reader finds the
-        earlier store or the new one whole.
+        takes, and returns its path. The manifest is the commit point. Only
+        the store named by its predecessor can be retired.
 
         The file opens on a head naming where each piece starts, then holds
         each key piece as `positions.bin` holds it, then each game piece
@@ -407,41 +439,56 @@ class PositionIndex:
         little-endian order, the piece, and the tags of each game it holds
         in the order of their slots as a JSON array.
         """
-        tagged = (
-            self.games.select("game", "result", "tags")
-                .collect()
-                .rows_by_key("game", named=True, unique=True)
-        )
-        with ThreadPoolExecutor() as pool:
-            blocks = list(
-                pool.map(
-                    partial(self.block, tagged=tagged),
-                    range(self.positions.pieces[1])
-                )
+        directory.mkdir(exist_ok=True, parents=True)
+        manifest = directory / "manifest.json"
+
+        with staged(directory) as folder, TemporaryFile(dir=folder) as spool:
+            sizes = [spool.write(block) for block in self.blocks()]
+            spool.seek(0)
+            head   = self.positions.rehead(sizes)
+            pieces = chain(
+                (head,),
+                (self.positions.part(True, at) for at in range(
+                    self.positions.pieces[0]
+                )),
+                iter(partial(spool.read, DEFAULT_BUFFER_SIZE), b"")
+            )
+            digest = sha256()
+            store  = replaced(self.hashed(digest, pieces), folder / "store")
+            path   = directory / f"{digest.hexdigest()[:16]}.bin"
+            named  = replaced(
+                [f"{dumps({"head": len(head), "store": path.name})}\n".encode()],
+                folder / manifest.name
             )
 
-        head   = self.positions.rehead(list(map(len, blocks)))
-        pieces = [
-            head,
-            *map(
-                partial(self.positions.part, True),
-                range(self.positions.pieces[0])
-            ),
-            *blocks
-        ]
-        digest = sha256()
-        path   = replaced(
-            self.hashed(digest, pieces),
-            directory / "store.part"
-        ).replace(directory / f"{digest.hexdigest()[:16]}.bin")
-        manifest = replaced(
-            [f"{dumps({"head": len(head), "store": path.name})}\n".encode()],
-            directory / "manifest.json"
-        )
+            # The manifest rename commits the generation. No other writer
+            # can retire its store between these two renames.
+            with locked(directory):
+                previous = (
+                    loads(manifest.read_bytes()).get("store")
+                    if manifest.exists()
+                    else None
+                )
+                created = not path.exists()
+                store.replace(path)
+                try:
+                    named.replace(manifest)
+                except OSError:
+                    if created and named.exists():
+                        path.unlink(missing_ok=True)
+                    raise
 
-        for file in directory.iterdir():
-            if file not in {manifest, path}:
-                file.unlink()
+                if isinstance(previous, str) and fullmatch(
+                    r"[0-9a-f]{16}\.bin",
+                    previous
+                ):
+                    retired = directory / previous
+                    if (
+                        retired != path
+                        and retired.is_file()
+                        and not retired.is_symlink()
+                    ):
+                        retired.unlink()
 
         return path
 
@@ -456,25 +503,26 @@ class PositionIndex:
             FileNotFoundError : Where a file is missing.
             SchemaError       : Where a file holds another layout.
         """
-        games, left = (
-            (cls.table(directory), GAMES),
-            (cls.omitted(directory), LEFT)
-        )
+        def scanned(schema: Schema, table: Path) -> LazyFrame:
+            """
+            Binds the scan to the opened file before another build can
+            replace its path, keeping the tags paired with the mapped moves.
+            """
+            if (found := read_parquet_schema(table)) != schema:
+                raise SchemaError(f"{table} holds {found} rather than {schema}")
+
+            with table.open("rb") as handle:
+                return scan_parquet(handle, schema=schema)
 
         try:
-            for table, schema in (games, left):
-                if (found := read_parquet_schema(table)) != schema:
-                    raise SchemaError(f"{table} holds {found} rather than {schema}")
-
-            positions = readers.Positions.read(cls.path(directory))
+            with recovered(directory):
+                return cls(
+                    games     = scanned(GAMES, cls.table(directory)),
+                    left      = scanned(LEFT, cls.omitted(directory)),
+                    positions = readers.Positions.read(cls.path(directory))
+                )
         except (ComputeError, ValueError) as error:
             raise SchemaError(f"{directory}: {error}") from error
-
-        return cls(
-            games     = scan_parquet(games[0], schema=GAMES),
-            left      = scan_parquet(left[0], schema=LEFT),
-            positions = positions
-        )
 
     def referenced(self, reference: str) -> Game | None:
         """
@@ -601,14 +649,13 @@ class Batch:
     and rated at or above the `floor` its section sets laid out as `rows`
     under the columns `ROWS` declares, each game rated below the floor
     or read with a problem recorded in `omitted` under the columns `LEFT`
-    declares, and the line naming each problem of a game left out for a
-    report as `notes`. A batch read from its file holds both tables in
-    memory, whereas one `scan` opens holds each as a lazy scan of the file
-    that keeps it.
+    declares, and the problems of those games as structured `notes`. A batch
+    read from its file holds both tables in memory, whereas one `scan` opens
+    holds each as a lazy scan of the file that keeps it.
     """
 
     floor   : int
-    notes   : tuple[str, ...]
+    notes   : tuple[Note, ...]
     omitted : DataFrame | LazyFrame
     rows    : DataFrame | LazyFrame
     source  : Source
@@ -673,14 +720,16 @@ class Batch:
             return kept
 
         batch = cls.read(directory, source, floor)
-        part  = kept.with_name(f"{kept.name}.part")
-        rmtree(part, ignore_errors=True)
-        part.mkdir(parents=True)
-        batch.omitted.write_parquet(part / "omitted.parquet")
-        batch.rows.write_parquet(part / "rows.parquet")
-        (part / "notes.json").write_text(dumps(batch.notes))
+        with staged(kept) as part:
+            batch.omitted.write_parquet(part / "omitted.parquet")
+            batch.rows.write_parquet(part / "rows.parquet")
+            (part / "notes.json").write_text(
+                dumps([note.model_dump(mode="json") for note in batch.notes])
+            )
 
-        part.replace(kept)
+            with locked(folder):
+                if not kept.is_dir():
+                    part.replace(kept)
 
         return kept
 
@@ -689,11 +738,20 @@ class Batch:
         """
         Names the folder under `folder` that keeps the batch of the file
         `source` declares, holding the bytes `digest` names, read at
-        `floor`, which carries the address the batch's rows and notes name.
+        `floor`. The key includes the source address, the schemas and the
+        versions of Scotch and Polars that produced the batch.
         """
-        address = sha256(str(source.address).encode()).hexdigest()
+        producer = (
+            str(source.address),
+            repr(ROWS),
+            repr(LEFT),
+            polars_version,
+            version("scotch"),
+            Note.model_json_schema()
+        )
+        key = sha256(dumps(producer, sort_keys=True).encode()).hexdigest()
 
-        return folder / f"{address}-{digest}-{floor}"
+        return folder / f"{key}-{digest}-{floor}"
 
     def left(self, *reasons: str) -> int:
         """
@@ -726,7 +784,11 @@ class Batch:
         return cls(
             floor = floor,
             notes = tuple(
-                f"Left out game {place:,} of {address}, {players}: {problem}"
+                Note(
+                    origin  = Origin(address=address, place=place),
+                    players = players,
+                    problem = problem
+                )
                 for part in laid
                 for place, players, problems in part.notes
                 for problem in problems
@@ -769,8 +831,12 @@ class Batch:
         declares, read at `floor`, as a scan of each table.
         """
         return cls(
-            floor   = floor,
-            notes   = tuple(loads((kept / "notes.json").read_bytes())),
+            floor = floor,
+            notes = tuple(
+                Note.model_validate(note) for note in loads(
+                    (kept / "notes.json").read_bytes()
+                )
+            ),
             omitted = scan_parquet(kept / "omitted.parquet"),
             rows    = scan_parquet(kept / "rows.parquet"),
             source  = source

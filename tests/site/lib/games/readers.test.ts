@@ -1,9 +1,9 @@
 import fs   from 'node:fs'
 import path from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { loadReader } from '../../../../docs/.vitepress/lib/games/readers.ts'
+import { loadReader, mapped } from '../../../../docs/.vitepress/lib/games/readers.ts'
 import KEYS           from '../../../../docs/.vitepress/lib/rendered/keys.json' with { type: 'json' }
 import { publicDir }  from '../../../../docs/.vitepress/lib/site/paths.ts'
 import { module }     from '../../common/store.ts'
@@ -48,5 +48,23 @@ describe('loadReader', () => {
   it('reads a game for each set of tags in the text, and none from tagless text between two', () => {
     expect(read('[Event "A"]\n1. e4 1-0\n[Event "B"]\n1. d4 *\n\n-----\n').map(game => game.moves))
       .toEqual([['e2e4'], ['d2d4']])
+  })
+})
+
+describe('WebAssembly reader boundaries', () => {
+  it('uses Python decimal digits and escapes unprintable characters in errors', () => {
+    const [clock] = read('[FEN "4k3/8/8/8/8/8/8/4K3 w - - ١ ２"]\n\n2. Ka1 *\n')
+    expect(clock?.errors[0]).toContain('w - - 1 2')
+    const [malformed] = read('[FEN "bad\u0378\u0604\u{13431}"]\n\n*\n')
+    expect(malformed?.errors[0]).toContain("'bad\\u0378\\u0604\\U00013431'")
+  })
+
+  it('frees every handle when reading the first one throws', () => {
+    const dispose = vi.fn<() => void>()
+    const handles = Array.from({ length: 3 }, () => ({ [Symbol.dispose]: dispose }))
+    expect(() => mapped(handles, () => {
+      throw new Error('unreadable')
+    })).toThrow('unreadable')
+    expect(dispose).toHaveBeenCalledTimes(handles.length)
   })
 })

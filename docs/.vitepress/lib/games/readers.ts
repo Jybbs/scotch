@@ -21,15 +21,27 @@ export interface Game {
  */
 export async function loadReader(source: InitInput): Promise<(text: string) => Game[]> {
   await init({ module_or_path: source })
-  return text => read(text).map(game => {
-    using owned = game
+  return text => mapped(read(text), owned => {
+    const values = owned.values
     return {
       errors     : owned.errors,
       keys       : [...owned.keys],
       moves      : owned.moves,
       placements : owned.placements,
       sans       : owned.sans,
-      tags       : Object.fromEntries(owned.names.map((name, at) => [name, owned.values[at] ?? '']))
+      tags       : Object.fromEntries(owned.names.map((name, at) => [name, values[at] ?? '']))
     }
   })
+}
+
+/**
+ * Releases the entire array wasm-bindgen handed over, even if reading an
+ * early item throws before the remaining handles have been visited.
+ */
+export function mapped<T extends Disposable, U>(items: T[], readItem: (item: T) => U): U[] {
+  try {
+    return items.map(item => readItem(item))
+  } finally {
+    for (const item of items) item[Symbol.dispose]()
+  }
 }
