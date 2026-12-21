@@ -846,6 +846,13 @@ impl Positions {
     /// holds, in the order of their slots, or none where no piece holds it.
     #[must_use]
     pub fn numbers(&self, at: u32) -> Vec<u32> {
+        // Publication visits every piece. Read only its first column without
+        // keeping the other columns and starting positions in the lookup cache.
+        if let Ok(mut bytes) = self.part(Part::Games(at)) {
+            return section::<CompactVector>(&mut bytes)
+                .map_or_default(|numbers| numbers.iter().map(narrow).collect());
+        }
+
         self.shelved
             .get(at as usize)
             .and_then(|cell| self.piece(cell, Part::Games(at), GamePiece::parsed))
@@ -2006,6 +2013,12 @@ mod tests {
         let last = 1 << SHELF_BITS;
 
         assert_eq!(positions.pieces().1, 2);
+        let numbers = (0..2)
+            .flat_map(|at| positions.numbers(at))
+            .sorted()
+            .collect_vec();
+        assert_eq!(numbers, (0..=last).collect_vec());
+        assert!(positions.shelved.iter().all(|piece| piece.get().is_none()));
         assert_eq!(
             positions.best(&keyed(&lines[last as usize]), 1).0[0].game,
             last

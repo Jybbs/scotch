@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime    import datetime
 from json        import dumps, loads
 from operator    import attrgetter
+from re          import fullmatch
 from subprocess  import PIPE, run
 from sys         import argv
 from typing      import Self
@@ -117,14 +118,13 @@ class Bucket:
 
     def superseded(self, store: str) -> tuple[Object, ...]:
         """
-        Lists every object but `manifest.json`, the store file `store`
-        names, and the `kept` newest of the rest, newest first.
+        Lists earlier store files past the newest `kept`, newest first.
         """
         earlier = sorted(
             (
                 entry
                 for entry in self.objects
-                if entry.key not in {"manifest.json", store}
+                if entry.key != store and fullmatch(r"[0-9a-f]{16}\.bin", entry.key)
             ),
             key     = attrgetter("modified"),
             reverse = True

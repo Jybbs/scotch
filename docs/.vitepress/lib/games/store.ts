@@ -88,6 +88,8 @@ function sideOf(game: Game): Side {
  */
 export class Published {
   private static readonly opening = new WeakMap<typeof globalThis.fetch, Map<string, Promise<Published>>>()
+  private static readonly results = new FinalizationRegistry<Published>(owner => owner.release())
+  private users = 0
   private readonly pending = new Map<string, Promise<void>>()
   private readonly fetch   : typeof globalThis.fetch
   private readonly head    : bigint
@@ -104,16 +106,23 @@ export class Published {
 
   /**
    * Reads the manifest at `origin` and the head of the file it names, the
-   * first two requests a match makes.
+   * first two requests a match makes. Each caller owns one reference even
+   * when two callers share a single opening request.
    */
-  static open(origin = ORIGIN, fetch = globalThis.fetch): Promise<Published> {
+  static async open(origin = ORIGIN, fetch = globalThis.fetch): Promise<Published> {
     const openings = Published.opening.get(fetch) ?? new Map<string, Promise<Published>>()
     Published.opening.set(fetch, openings)
-    const prior = openings.get(origin)
-    if (prior) return prior
-    const current = Published.load(origin, fetch).finally(() => openings.delete(origin))
+    const current = openings.get(origin) ?? Published.load(origin, fetch).finally(() => openings.delete(origin))
     openings.set(origin, current)
-    return current
+    const published = await current
+    published.users += 1
+    return published
+  }
+
+  /** Releases a caller, lookup, or outstanding piece without invalidating other readers. */
+  release(): void {
+    this.users -= 1
+    if (this.users === 0) this.store[Symbol.dispose]()
   }
 
   private static async load(origin: string, fetch: typeof globalThis.fetch): Promise<Published> {
@@ -130,6 +139,21 @@ export class Published {
    * no stored game where none shares a position with it.
    */
   async matches(game: Game): Promise<Matches> {
+    this.users += 1
+    try {
+      const found = await this.lookup(game)
+      // A returned match reads each tied game's moves lazily. It can outlive
+      // the cached store if a later submission fails and opens a new one.
+      if (found.ties.length > 0) Published.results.register(found.match, this)
+      else this.release()
+      return found
+    } catch (error) {
+      this.release()
+      throw error
+    }
+  }
+
+  private async lookup(game: Game): Promise<Matches> {
     const submitted = sideOf(game)
     const keys      = BigUint64Array.from(game.keys)
     using first     = await this.settled(() => this.store.best(keys, 1))
@@ -171,7 +195,12 @@ export class Published {
     const key = `${piece.keys}:${piece.at}`
     const prior = this.pending.get(key)
     if (prior) return prior
-    const current = this.load(piece).finally(() => this.pending.delete(key))
+    // Promise.all can reject before the other pieces finish loading.
+    this.users += 1
+    const current = this.load(piece).finally(() => {
+      this.pending.delete(key)
+      this.release()
+    })
     this.pending.set(key, current)
     return current
   }
