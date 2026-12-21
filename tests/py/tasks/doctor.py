@@ -96,7 +96,8 @@ def test_the_script_locks_check_rejects_a_failed_search(
     tmp_path     : Path
 ):
     """
-    Checks that an empty search passes and a missing search root fails.
+    Asserts that the `script-locks` check passes on an empty search and
+    fails where the search root is missing.
     """
     command = config(pytestconfig.rootpath)["doctor"]["checks"]["script-locks"]["run"]
     uv      = stand_in("uv")

@@ -18,7 +18,7 @@ def test_a_hidden_component_stops_type_checking(
     tmp_path     : Path
 ):
     """
-    Checks that the search reports an ignored component in the site
+    Asserts that the search reports an ignored component in the site
     configuration, pages, or tests before the compiler runs.
     """
     (tmp_path / ".ripgreprc").write_text("--max-depth=1\n")
@@ -46,8 +46,8 @@ def test_a_linked_component_stops_type_checking(
     tmp_path     : Path
 ):
     """
-    Checks that the search reports a symlinked component before the compiler
-    runs.
+    Asserts that the search reports a symlinked component before the
+    compiler runs.
     """
     docs = tmp_path / "docs"
     (docs / ".vitepress").mkdir(parents=True)
@@ -70,8 +70,9 @@ def test_only_a_complete_search_reaches_the_compiler(
     tmp_path     : Path
 ):
     """
-    Checks that a missing test folder fails the task and an empty one beside
-    TypeScript alone permits type checking with the caller's arguments.
+    Asserts that a missing test folder fails the task and an empty one
+    beside TypeScript alone permits type checking with the caller's
+    arguments.
     """
     docs = tmp_path / "docs"
     (docs / ".vitepress").mkdir(parents=True)
