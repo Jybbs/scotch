@@ -22,7 +22,7 @@ jobs:
           - bun cargo-deny gh jq mr-boxington python ripgrep rust uv
           - bun cargo-deny jq mr-boxington python ripgrep rust uv
           - bun hk node
-          - cargo-nextest jq mr-boxington python rust uv
+          - cargo-nextest jq mr-boxington python ripgrep rust uv
           - gh
           - gh python uv
           - hk taplo zizmor
@@ -63,7 +63,7 @@ jobs:
           cache: 'true'
           downloads: warm
           save: 'true'
-          tools: cargo-nextest jq mr-boxington python rust uv
+          tools: cargo-nextest jq mr-boxington python ripgrep rust uv
       - name: Build the crate for clippy
         run: mise run rs:check
       - name: Build the crate for its tests

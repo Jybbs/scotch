@@ -94,7 +94,7 @@ jobs:
           - name: 🦀 Crate
             cache: 'true'
             task: rs:test
-            tools: cargo-nextest jq mr-boxington python rust uv
+            tools: cargo-nextest jq mr-boxington python ripgrep rust uv
     timeout-minutes: 15
   scoresheet:
     if: ${{ always() && !github.event.pull_request.draft }}
