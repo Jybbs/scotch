@@ -9,7 +9,7 @@ from pathlib          import Path
 from pytest           import Config, mark
 
 
-@mark.parametrize("folder", [".vitepress", "../tests/site"])
+@mark.parametrize("folder", [".vitepress", "pages", "../tests/site"])
 def test_a_hidden_component_stops_type_checking(
     folder       : str,
     pytestconfig : Config,
@@ -17,11 +17,12 @@ def test_a_hidden_component_stops_type_checking(
     tmp_path     : Path
 ):
     """
-    Checks that the search reports an ignored component in either tree
-    before the compiler runs.
+    Checks that the search reports an ignored component in the site
+    configuration, pages, or tests before the compiler runs.
     """
     docs = tmp_path / "docs"
     (docs / ".vitepress").mkdir(parents=True)
+    (docs / "pages").mkdir()
     (tmp_path / "tests" / "site").mkdir(parents=True)
     component = docs / folder / ".hidden" / "two words.vue"
     component.parent.mkdir()
@@ -47,6 +48,7 @@ def test_only_a_complete_search_reaches_the_compiler(
     """
     docs = tmp_path / "docs"
     (docs / ".vitepress").mkdir(parents=True)
+    (docs / "pages").mkdir()
     task = pytestconfig.rootpath / ".mise" / "tasks" / "site" / "typecheck"
     bun  = stand_in("bun")
 

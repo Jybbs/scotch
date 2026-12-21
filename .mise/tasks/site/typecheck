@@ -9,13 +9,14 @@
 #MISE   ".vitepress/**",
 #MISE   "bun.lock",
 #MISE   "package.json",
+#MISE   "pages/**",
 #MISE   "!.vitepress/.temp/**",
 #MISE   "!.vitepress/dist/**"
 #MISE ]
 
 components=$(
-  rg --files -g '*.vue' --hidden --no-config --no-ignore .vitepress ../tests/site ||
-    [[ $? == 1 ]]
+  rg --files -g '*.vue' --hidden --no-config --no-ignore \
+    .vitepress pages ../tests/site || [[ $? == 1 ]]
 )
 if [[ -n "$components" ]]; then
   printf 'tsc cannot read these single-file components:\n%s\n' "$components" >&2
