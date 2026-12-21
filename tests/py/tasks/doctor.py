@@ -72,12 +72,14 @@ def test_the_tests_link_check_passes_only_on_the_link(
 @fixture
 def tasks(pytestconfig: Config, tmp_path: Path) -> Path:
     """
-    Sets up a task folder beside the project's shared script search.
+    Sets up a task folder beside the project's shared script search, holding
+    an `.ignore` file that excludes every script.
     """
     mise = tmp_path / ".mise"
     mise.mkdir()
     (mise / "lib").symlink_to(pytestconfig.rootpath / ".mise" / "lib")
     (mise / "tasks").mkdir()
+    (mise / "tasks" / ".ignore").write_text("*.py\n")
 
     return mise / "tasks"
 

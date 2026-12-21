@@ -15,7 +15,7 @@
 #MISE ]
 
 components=$(
-  rg --files -g '*.vue' --hidden --no-config --no-ignore \
+  rg --files --follow -g '*.vue' --hidden --no-config --no-ignore \
     .vitepress pages ../tests/site || [[ $? == 1 ]]
 )
 if [[ -n "$components" ]]; then

@@ -26,7 +26,7 @@ def test_a_hidden_component_stops_type_checking(
     (tmp_path / "tests" / "site").mkdir(parents=True)
     component = docs / folder / ".hidden" / "two words.vue"
     component.parent.mkdir()
-    (component.parent / ".ignore").write_text("*.vue\n")
+    (component.parent.parent / ".ignore").write_text(".hidden/\n")
     component.touch()
     task = pytestconfig.rootpath / ".mise" / "tasks" / "site" / "typecheck"
 
@@ -34,6 +34,30 @@ def test_a_hidden_component_stops_type_checking(
 
     assert result.returncode != 0
     assert str(component.relative_to(docs)) in result.stderr
+    assert not (tmp_path / "arguments.log").exists()
+
+
+def test_a_linked_component_stops_type_checking(
+    pytestconfig : Config,
+    stand_in     : Callable[..., StandIn],
+    tmp_path     : Path
+):
+    """
+    Checks that the search reports a symlinked component before the compiler
+    runs.
+    """
+    docs = tmp_path / "docs"
+    (docs / ".vitepress").mkdir(parents=True)
+    (docs / "pages").mkdir()
+    (tmp_path / "tests" / "site").mkdir(parents=True)
+    (tmp_path / "card.vue").touch()
+    (docs / "pages" / "card.vue").symlink_to(tmp_path / "card.vue")
+    task = pytestconfig.rootpath / ".mise" / "tasks" / "site" / "typecheck"
+
+    result = stand_in("bun").start([task], docs)
+
+    assert result.returncode != 0
+    assert "pages/card.vue" in result.stderr
     assert not (tmp_path / "arguments.log").exists()
 
 

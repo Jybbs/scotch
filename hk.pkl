@@ -19,7 +19,7 @@ local checks = new Mapping<String, Step> {
     }
     ["taplo"] {
         glob = "**/*.toml"
-        check = "taplo check {{ files }} && taplo fmt --check --config .mise/taplo.toml {{ files }}"
+        check = "taplo check {{ files }} && taplo fmt --check --diff --config .mise/taplo.toml {{ files }}"
         fix = "taplo fmt --config .mise/taplo.toml {{ files }}"
     }
     ["oxfmt"] {
