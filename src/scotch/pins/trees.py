@@ -285,6 +285,8 @@ class Tree(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         7. Runs `repo:audit`, which fails where the lifted tree restates a
            pin two ways, such as `vitest` and `@vitest/coverage-v8` on two
            versions
+        8. Runs `repo:toml` over each TOML file a lift's edits and
+           exemptions wrote, which settles the form `hk` checks
 
         Returns:
             The step that failed as `steps` names it, or `None` where every
@@ -318,6 +320,22 @@ class Tree(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         ]
         flags = ("--cwd=docs", self.age, *excludes, "--lockfile-only")
 
+        written = sorted(
+            {
+                path
+                for lift in lifts
+                for path in (
+                    *(edit.path for edit in lift.edits),
+                    *(
+                        pardon.path
+                        for pardon in lift.pardons
+                        if pardon.kind is Exemption.UV
+                    )
+                )
+                if path.suffix == ".toml"
+            }
+        )
+
         return self.steps(
             handle,
             *(
@@ -333,7 +351,8 @@ class Tree(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
             ("run", "lock:sync"),
             ("exec", "--", "bun", "update", *flags),
             ("run", "docs:render"),
-            ("run", "repo:audit")
+            ("run", "repo:audit"),
+            *[("run", "repo:toml", "--", *map(str, written))] if written else []
         )
 
     def log(self, handle: TextIO, *command: str | Path) -> bool:

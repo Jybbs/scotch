@@ -141,7 +141,7 @@ jobs:
         uses: $/.github/actions/provision
         with:
           ref: ${{ needs.order.outputs.commit }}
-          tools: jq mr-boxington python rust uv
+          tools: jq mr-boxington python ripgrep rust taplo uv
       - name: Run the suite under coverage
         if: ${{ steps.total.outputs.cache-hit != 'true' && steps.reuse.outputs.found != 'true' }}
         run: mise run py:coverage

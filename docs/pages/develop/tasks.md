@@ -65,8 +65,9 @@ Every task the repository declares sits below beside its alias and its descripti
 | `repo:bump` | `bump` | Move `[project].version` to its next patch, minor, or major version and relock `uv.lock` |
 | `repo:ci` | `ci` | Run every check a pull request runs, from the lockfiles to the site's links |
 | `repo:labels` | `labels` | Create or update every label `.github/labels.toml` declares on GitHub, listing each live label it omits |
-| `repo:lint` |  | Validate TOML with Taplo through hk and audit workflows and actions with zizmor, online wherever a GitHub token is set |
+| `repo:lint` |  | Check TOML syntax and formatting with Taplo through hk and audit workflows and actions with zizmor, online wherever a GitHub token is set |
 | `repo:rulesets` | `rulesets` | Apply the rulesets under `.github/rulesets/` and send every setting `.github/settings.toml` declares, listing each live ruleset no file names |
+| `repo:toml` |  | Format each TOML file its arguments name, or report each formatting difference under `--check --diff` |
 
 ### `rs`
 

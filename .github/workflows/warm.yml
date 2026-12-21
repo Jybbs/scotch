@@ -17,14 +17,16 @@ jobs:
       matrix:
         tools:
           - agent-browser bun github:WebAssembly/binaryen github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
+          - bun github:WebAssembly/binaryen github:wasm-bindgen/wasm-bindgen lychee mr-boxington node ripgrep rust
           - bun github:WebAssembly/binaryen github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
-          - bun cargo-deny gh jq mr-boxington python rust uv
-          - bun cargo-deny jq mr-boxington python rust uv
+          - bun cargo-deny gh jq mr-boxington python ripgrep rust uv
+          - bun cargo-deny jq mr-boxington python ripgrep rust uv
           - bun hk node
-          - cargo-nextest jq mr-boxington python rust uv
+          - cargo-nextest jq mr-boxington python ripgrep rust uv
           - gh
           - gh python uv
           - hk taplo zizmor
+          - jq mr-boxington python ripgrep rust taplo uv
           - jq mr-boxington python rust uv
           - lychee python
           - mr-boxington python rust
@@ -41,7 +43,7 @@ jobs:
       - name: Install the tools
         uses: $/.github/actions/provision
         with:
-          tools: bun cargo-deny gh jq mr-boxington python rust uv
+          tools: bun cargo-deny gh jq mr-boxington python ripgrep rust uv
       - name: Write the advisories as a SARIF log
         run: mise audit --format sarif > "$RUNNER_TEMP/advisories.sarif" || [ $? -eq 1 ] && [ -s "$RUNNER_TEMP/advisories.sarif" ]
       - name: Send the advisories to code scanning
@@ -61,7 +63,7 @@ jobs:
           cache: 'true'
           downloads: warm
           save: 'true'
-          tools: cargo-nextest jq mr-boxington python rust uv
+          tools: cargo-nextest jq mr-boxington python ripgrep rust uv
       - name: Build the crate for clippy
         run: mise run rs:check
       - name: Build the crate for its tests

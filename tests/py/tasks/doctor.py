@@ -9,12 +9,14 @@ Pins the facts `.mise/config.toml` declares for mise itself:
   belongs
 - The command each lockfile check runs, and the status it exits with,
   against a stand-in for that command's program
+- The script search of the `script-locks` check, which passes on an empty
+  task folder and fails on a missing one
 """
 
 from collections.abc  import Callable
 from common.stand_ins import StandIn
 from pathlib          import Path
-from pytest           import Config, mark, param
+from pytest           import Config, MonkeyPatch, fixture, mark, param
 from subprocess       import run
 from tomllib          import loads
 
@@ -69,17 +71,53 @@ def test_the_tests_link_check_passes_only_on_the_link(
     assert run(["sh", "-c", command], check=False, cwd=tmp_path).returncode == status
 
 
+@fixture
+def tasks(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path:
+    """
+    Sets up a task folder beside the project's shared script search, holding
+    an `.ignore` file that excludes every script and a ripgrep configuration
+    that excludes every Python file.
+    """
+    (tmp_path / ".ripgreprc").write_text("--glob=!*.py\n")
+    monkeypatch.setenv("RIPGREP_CONFIG_PATH", str(tmp_path / ".ripgreprc"))
+    mise = tmp_path / ".mise"
+    mise.mkdir()
+    (mise / "lib").symlink_to(pytestconfig.rootpath / ".mise" / "lib")
+    (mise / "tasks").mkdir()
+    (mise / "tasks" / ".ignore").write_text("*.py\n")
+
+    return mise / "tasks"
+
+
+def test_the_script_locks_check_rejects_a_failed_search(
+    pytestconfig : Config,
+    stand_in     : Callable[..., StandIn],
+    tasks        : Path,
+    tmp_path     : Path
+):
+    """
+    Asserts that the `script-locks` check passes on an empty search and
+    fails where the search root is missing.
+    """
+    command = config(pytestconfig.rootpath)["doctor"]["checks"]["script-locks"]["run"]
+    uv      = stand_in("uv")
+
+    assert uv.start(["sh", "-c", command], tmp_path).returncode == 0
+    tasks.rename(tmp_path / "missing")
+    assert uv.start(["sh", "-c", command], tmp_path).returncode != 0
+    assert not (tmp_path / "arguments.log").exists()
+
+
 def test_the_script_locks_check_stops_on_the_first_failing_script(
     pytestconfig : Config,
     stand_in     : Callable[..., StandIn],
+    tasks        : Path,
     tmp_path     : Path
 ):
     """
     Asserts that the `script-locks` check exits one where the first of two
     task scripts fails its lock check, though the second would pass.
     """
-    (tasks := tmp_path / ".mise" / "tasks").mkdir(parents=True)
-
     for name in ("one.py", "two.py"):
         (tasks / name).write_text("# /// script\n# ///\n")
 
@@ -116,7 +154,7 @@ def test_the_script_locks_check_stops_on_the_first_failing_script(
         param(
             "script-locks",
             "uv",
-            ["lock", "--check", "--script", ".mise/tasks/task.py"],
+            ["lock", "--check", "--script", ".mise/tasks/.two words.py"],
             id = "script-locks"
         ),
         param("uv-lock", "uv", ["lock", "--check"], id="uv-lock")
@@ -129,6 +167,7 @@ def test_a_lockfile_check_exits_with_its_command(
     pytestconfig : Config,
     stand_in     : Callable[..., StandIn],
     status       : int,
+    tasks        : Path,
     tmp_path     : Path
 ):
     """
@@ -136,8 +175,7 @@ def test_a_lockfile_check_exits_with_its_command(
     its lockfile and exits with that command's status, against a stand-in
     for the command's program and a task script declaring inline metadata.
     """
-    (tasks := tmp_path / ".mise" / "tasks").mkdir(parents=True)
-    (tasks / "task.py").write_text("# /// script\n# ///\n")
+    (tasks / ".two words.py").write_text("# /// script\n# ///\n")
     command = config(pytestconfig.rootpath)["doctor"]["checks"][check]["run"]
     program = stand_in(program, f"exit {status}")
 

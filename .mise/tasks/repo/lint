@@ -1,5 +1,5 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Validate TOML with Taplo through hk and audit workflows and actions with zizmor, online wherever a GitHub token is set"
+#MISE description = "Check TOML syntax and formatting with Taplo through hk and audit workflows and actions with zizmor, online wherever a GitHub token is set"
 
 hk check --all --step taplo
 

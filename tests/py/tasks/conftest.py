@@ -77,11 +77,12 @@ def scratch(
 ) -> Scratch:
     """
     Writes a checkout whose `.mise/mise.lock` holds `Scratch.text` at
-    `Scratch.mode`. It then puts the stand-ins first on `PATH` and names the
-    worktree in `MISE_PROJECT_ROOT`, as `mise run` sets it.
+    `Scratch.mode`, beside an empty `.mise/tasks`. It then puts the
+    stand-ins first on `PATH` and names the worktree in `MISE_PROJECT_ROOT`,
+    as `mise run` sets it.
     """
     scratch = Scratch(launcher=launcher, project=pytestconfig.rootpath, root=tmp_path)
-    scratch.lockfile.parent.mkdir(parents=True)
+    (scratch.lockfile.parent / "tasks").mkdir(parents=True)
     scratch.lockfile.write_text(scratch.text)
     scratch.lockfile.chmod(scratch.mode)
     scratch.stand_ins.mkdir()
