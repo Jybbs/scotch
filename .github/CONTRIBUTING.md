@@ -33,7 +33,7 @@ A change to `.github/labels.toml`, a ruleset under `.github/rulesets/`, or `.git
 
 [rustfmt](https://rust-lang.github.io/rustfmt/) settles the form of the crate under `rust/` from its defaults. `mise run rs:format` rewrites the crate to that form, and `mise run rs:check` reports every rewrite rustfmt would make beside every lint [Clippy](https://doc.rust-lang.org/clippy/) reports under each of the crate's features, its pedantic group included. A lint is turned off in the `[lints]` table of `rust/Cargo.toml`, never by an `allow` or `expect` attribute in the source, and `mise run repo:audit` fails at the line of each such attribute.
 
-After `mise run site:install`, run `mise x -- hk install` to check staged files before each commit. The hook checks for conflict markers and large files, validates TOML with Taplo, checks Python with Prose, and checks TypeScript with Oxfmt and Oxlint. Run `mise x -- hk check --all` to check every tracked file and `mise x -- hk fix --all --step oxfmt --no-stage` to format the TypeScript.
+After `mise run site:install`, run `mise x -- hk install` to check staged files before each commit. The hook checks for conflict markers and large files, checks TOML syntax and formatting with `taplo`, checks Python with Prose, and checks TypeScript with Oxfmt and Oxlint. Run `mise x -- hk check --all` to check every tracked file. To format TOML, run `mise x -- hk fix --all --step taplo --no-stage`. To format TypeScript, run `mise x -- hk fix --all --step oxfmt --no-stage`.
 
 No TypeScript or Vue file under `docs/.vitepress/` or `tests/site/` carries an `eslint-disable` or `oxlint-disable` comment or a `@ts-ignore`, `@ts-expect-error`, or `@ts-nocheck` directive, and `mise run repo:audit` fails at the line of each one, whereas a lint rule is set aside for the whole site in `docs/.vitepress/config/.oxlintrc.json` and a compiler check in `docs/.vitepress/tsconfig.json`.
 
@@ -49,7 +49,7 @@ A pull request runs `♟️ CI` wherever it changes a file outside the site's pa
 | `♟️ CI / ☂️ Coverage` | `mise coverage` | A test fails under coverage, or the suite covers less than 95% of the package |
 | `♟️ CI / 📦 Wheel` | `mise run py:wheel` | A clean install lacks the extension or a public command, or ships repository checks or pin tooling |
 | `♟️ CI / 📋 Audit` | `mise run repo:audit` | A check under `src/scotch/repo/` finds an inline suppression in a tracked file, such as a comment in the Python silencing *Prose* or an `allow` attribute in the crate, a file stating a fact otherwise than its source does, such as a pin, a label, a ruleset's required check, or a row of this table, or a task alias that a command or a command alias of the pinned mise also takes, where `mise <alias>` would run that command rather than the task |
-| `♟️ CI / 🔦 Workflows` | `mise run repo:lint` | Taplo rejects a TOML file or [zizmor](https://docs.zizmor.sh/) reports a finding in a workflow or in the composite action |
+| `♟️ CI / 🔦 Workflows` | `mise run repo:lint` | `taplo` reports a syntax or formatting error in a TOML file, or [`zizmor`](https://docs.zizmor.sh/) reports a finding in a workflow or in the composite action |
 | `♟️ CI / 📎 Clippy` | `mise run rs:check` | rustfmt reports a rewrite in the crate under `rust/`, or [Clippy](https://doc.rust-lang.org/clippy/) reports a lint under any of its features |
 | `♟️ CI / 🦀 Crate` | `mise run rs:test` | A test under cargo-nextest or a doctest under `cargo test --doc` fails |
 | `♟️ Site / 📰 Press` | `mise press` | VitePress fails to build a page, or a link between pages leads nowhere |

@@ -64,10 +64,10 @@ jobs:
         include:
           - name: 🩺 Advisories
             task: lock:audit
-            tools: bun cargo-deny gh jq mr-boxington python rust uv
+            tools: bun cargo-deny gh jq mr-boxington python ripgrep rust uv
           - name: 🔐 Lockfiles
             task: lock:check
-            tools: bun cargo-deny jq mr-boxington python rust uv
+            tools: bun cargo-deny jq mr-boxington python ripgrep rust uv
           - name: 🪻 Prose
             cache: 'true'
             task: py:check
@@ -75,7 +75,7 @@ jobs:
           - name: ☂️ Coverage
             cache: 'true'
             task: py:coverage
-            tools: jq mr-boxington python rust uv
+            tools: jq mr-boxington python ripgrep rust uv
           - name: 📦 Wheel
             cache: 'true'
             task: py:wheel

@@ -3,8 +3,8 @@ build-backend = "maturin"
 requires      = ["maturin==1.16.0"]
 
 [project]
-authors         = [{ name = "James Parkington" }]
-dependencies    = [
+authors = [{ name = "James Parkington" }]
+dependencies = [
     "bibtexparser",
     "cyclopts",
     "markdown-it-py",
@@ -17,8 +17,8 @@ dependencies    = [
     "rich",
     "urllib3"
 ]
-description     = "Finds the grandmaster game sharing the longest run of positions with a submitted chess game and shows how that game continued."
-keywords        = [
+description = "Finds the grandmaster game sharing the longest run of positions with a submitted chess game and shows how that game continued."
+keywords = [
     "chess",
     "chess-analysis",
     "chess-database",
@@ -27,12 +27,12 @@ keywords        = [
     "python",
     "python-chess"
 ]
-license         = "GPL-3.0-or-later"
-license-files   = ["LICENSE.md"]
-name            = "scotch"
-readme          = ".github/README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE.md"]
+name = "scotch"
+readme = ".github/README.md"
 requires-python = ">=3.15"
-version         = "0.2.2"
+version = "0.2.2"
 
 [project.scripts]
 scotch = "scotch.cli:app"
@@ -74,8 +74,8 @@ relative_files = true
 source         = ["src/scotch"]
 
 [tool.maturin]
-data          = "src/scotch.data"
-exclude       = [
+data = "src/scotch.data"
+exclude = [
     { format = "wheel", path = "src/scotch/cli/apply.py" },
     { format = "wheel", path = "src/scotch/cli/audit.py" },
     { format = "wheel", path = "src/scotch/cli/lift.py" },
@@ -85,8 +85,8 @@ exclude       = [
     { format = "wheel", path = "src/scotch/pins/**/*" },
     { format = "wheel", path = "src/scotch/repo/**/*" }
 ]
-features      = ["python"]
-include       = [
+features = ["python"]
+include = [
     { format = "sdist", path = ".github/scripts/**/*" },
     { format = "sdist", path = ".mise/**/*" },
     { format = "sdist", path = "src/scotch.data/**/*" },
@@ -94,7 +94,7 @@ include       = [
     { format = "sdist", path = "uv.lock" }
 ]
 manifest-path = "rust/Cargo.toml"
-module-name   = "scotch.games.readers"
+module-name = "scotch.games.readers"
 python-source = "src"
 
 [tool.prose]
@@ -107,7 +107,7 @@ first-party = ["scotch"]
 allow-pattern = "pytest_plugins"
 
 [tool.pytest]
-addopts                  = [
+addopts = [
     "--allow-unix-socket",
     "--disable-socket",
     "--import-mode=importlib",
@@ -118,32 +118,32 @@ addopts                  = [
     "--snapshot-default-extension=common.snapshots.PlainFile",
     "--snapshot-dirname=fixtures"
 ]
-cache_dir                = ".cache/pytest"
+cache_dir = ".cache/pytest"
 empty_parameter_set_mark = "fail_at_collect"
-filterwarnings           = [
+filterwarnings = [
     "error",
     "ignore:'asyncio.DefaultEventLoopPolicy' is deprecated:DeprecationWarning:chess.engine"
 ]
-markers                  = [
+markers = [
     "network: reaches a service over the network, so the default run deselects it and a selected run lets it open a connection",
     "slow: runs longer than a few seconds"
 ]
-norecursedirs            = ["common", "fixtures"]
-python_files             = ["*.py"]
-pythonpath               = ["tests/py"]
-strict                   = true
-testpaths                = ["tests/py"]
+norecursedirs = ["common", "fixtures"]
+python_files = ["*.py"]
+pythonpath = ["tests/py"]
+strict = true
+testpaths = ["tests/py"]
 
 [tool.uv]
 build-constraint-dependencies = ["cython==3.3.1", "setuptools==84.2.1", "tomlkit==0.15.2"]
-cache-keys                    = [
+cache-keys = [
     { file = "pyproject.toml" },
     { file = "rust/Cargo.lock" },
     { file = "rust/Cargo.toml" },
     { file = "rust/src/**/*.rs" },
     { file = "src/scotch.data/**/*" }
 ]
-exclude-newer                 = "3 days"
-python-downloads              = "never"
-python-preference             = "only-system"
-required-version              = "==0.13.13"
+exclude-newer = "3 days"
+python-downloads = "never"
+python-preference = "only-system"
+required-version = "==0.13.13"

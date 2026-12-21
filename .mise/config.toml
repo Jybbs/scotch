@@ -21,7 +21,7 @@ timeout     = "30s"
 [doctor.checks.script-locks]
 description = "Each task script's lockfile matches the script's inline metadata"
 hint        = "mise relock"
-run         = 'for script in $(grep -lrsx "# /// script" .mise/tasks); do uv lock --check --script "$script" || exit; done'
+run         = "bash -eo pipefail -c 'source .mise/lib/scripts.bash; each_script uv lock --check'"
 timeout     = "30s"
 
 [doctor.checks.site-packages]
@@ -86,6 +86,7 @@ lychee                             = "0.24.2"
 mr-boxington                       = "2.2.0"
 node                               = "26.13.1"
 python                             = "3.15.3"
+ripgrep                            = "16.0.0"
 rust                               = { components = "clippy,llvm-tools,rustfmt", mr_boxington = true, profile = "minimal", targets = "wasm32-unknown-unknown", version = "1.100.0" }
 taplo                              = "0.10.0"
 uv                                 = "0.13.13"

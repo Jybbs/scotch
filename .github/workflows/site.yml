@@ -113,7 +113,7 @@ jobs:
           - name: 🧷 Types
             cache: 'true'
             task: site:typecheck
-            tools: bun github:WebAssembly/binaryen github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
+            tools: bun github:WebAssembly/binaryen github:wasm-bindgen/wasm-bindgen lychee mr-boxington node ripgrep rust
     timeout-minutes: 15
   scoresheet:
     if: ${{ always() && !github.event.pull_request.draft }}

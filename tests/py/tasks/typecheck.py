@@ -1,0 +1,59 @@
+"""
+Exercises the search for single-file components before `site:typecheck`
+calls the TypeScript compiler.
+"""
+
+from collections.abc  import Callable
+from common.stand_ins import StandIn
+from pathlib          import Path
+from pytest           import Config, mark
+
+
+@mark.parametrize("folder", [".vitepress", "../tests/site"])
+def test_a_hidden_component_stops_type_checking(
+    folder       : str,
+    pytestconfig : Config,
+    stand_in     : Callable[..., StandIn],
+    tmp_path     : Path
+):
+    """
+    Checks that the search reports an ignored component in either tree
+    before the compiler runs.
+    """
+    docs = tmp_path / "docs"
+    (docs / ".vitepress").mkdir(parents=True)
+    (tmp_path / "tests" / "site").mkdir(parents=True)
+    component = docs / folder / ".hidden" / "two words.vue"
+    component.parent.mkdir()
+    (component.parent / ".ignore").write_text("*.vue\n")
+    component.touch()
+    task = pytestconfig.rootpath / ".mise" / "tasks" / "site" / "typecheck"
+
+    result = stand_in("bun").start([task], docs)
+
+    assert result.returncode != 0
+    assert str(component.relative_to(docs)) in result.stderr
+    assert not (tmp_path / "arguments.log").exists()
+
+
+def test_only_a_complete_search_reaches_the_compiler(
+    pytestconfig : Config,
+    stand_in     : Callable[..., StandIn],
+    tmp_path     : Path
+):
+    """
+    Checks that a missing test folder fails the task and an empty one
+    permits type checking with the caller's arguments.
+    """
+    docs = tmp_path / "docs"
+    (docs / ".vitepress").mkdir(parents=True)
+    task = pytestconfig.rootpath / ".mise" / "tasks" / "site" / "typecheck"
+    bun  = stand_in("bun")
+
+    assert bun.start([task], docs).returncode != 0
+    assert not (tmp_path / "arguments.log").exists()
+
+    (tmp_path / "tests" / "site").mkdir(parents=True)
+
+    assert bun.start([task, "--noEmit"], docs).returncode == 0
+    assert bun.arguments[-1] == "--noEmit"
