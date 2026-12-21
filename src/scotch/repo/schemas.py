@@ -7,22 +7,23 @@ the mise tasks, the commands mise runs, and the task scripts, beside the
 `Finding` each check reports.
 """
 
-from collections.abc import Callable, Iterable, Mapping
-from datetime        import timedelta
-from enum            import StrEnum, auto
-from itertools       import product
-from json            import loads as from_json
-from os              import environ
-from pathlib         import Path
-from pydantic        import AliasPath, AwareDatetime, BaseModel, BeforeValidator, Field, JsonValue, TypeAdapter
-from pydantic        import ValidationError
-from re              import MULTILINE, Match, findall, fullmatch, search, split, sub
-from shlex           import split as words
-from subprocess      import run
-from tomllib         import loads
-from typing          import Annotated, ClassVar, Self, assert_never
-from urllib.parse    import urlsplit
-from yaml            import AliasToken, AnchorToken, SafeLoader, YAMLError, load, scan
+from collections.abc   import Callable, Iterable, Mapping
+from datetime          import timedelta
+from enum              import StrEnum, auto
+from itertools         import product
+from json              import loads as from_json
+from os                import environ
+from packaging.version import InvalidVersion, Version
+from pathlib           import Path
+from pydantic          import AliasPath, AwareDatetime, BaseModel, BeforeValidator, Field, JsonValue, TypeAdapter
+from pydantic          import ValidationError
+from re                import MULTILINE, Match, findall, fullmatch, search, split, sub
+from shlex             import split as words
+from subprocess        import run
+from tomllib           import loads
+from typing            import Annotated, ClassVar, Self, assert_never
+from urllib.parse      import urlsplit
+from yaml              import AliasToken, AnchorToken, SafeLoader, YAMLError, load, scan
 
 from scotch.repo.formats import Format
 
@@ -1553,7 +1554,8 @@ def minor(version: str) -> str:
     `3.14.6`, the form `requires-python` and `[tool.prose].target-version`
     restate it in.
     """
-    return ".".join(version.split(".")[:2])
+    parsed = Version(version)
+    return f"{parsed.major}.{parsed.minor}"
 
 
 def normalized(name: str) -> str:
@@ -1574,4 +1576,11 @@ def pinned(requirement: str) -> Match[str] | None:
         The match, whose `name` and `version` groups hold the two halves, or
         `None` where `requirement` is not an exact pin.
     """
-    return fullmatch(r"(?P<name>[\w.-]+)==(?P<version>[\w.+!]+)", requirement)
+    pin = fullmatch(r"(?P<name>[\w.-]+)==(?P<version>[\w.+!-]+)", requirement)
+    if pin:
+        try:
+            Version(pin["version"])
+        except InvalidVersion:
+            return None
+
+    return pin

@@ -28,6 +28,7 @@ from itertools          import chain, combinations
 from math               import dist
 from more_itertools     import duplicates_everseen, unique_everseen
 from os.path            import normpath
+from packaging.version  import Version
 from pathlib            import Path
 from pydantic           import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationError
 from re                 import escape, findall, finditer, search, sub
@@ -1094,7 +1095,8 @@ class ScriptCheck(Check):
                 )
 
             for name, version in script.pins.items():
-                if (locked := self.checkout.lock.version(name)) not in (None, version):
+                locked = self.checkout.lock.version(name)
+                if locked is not None and Version(locked) != Version(version):
                     yield Finding(
                         message = (
                             f"`{name}` is pinned to `{version}` "

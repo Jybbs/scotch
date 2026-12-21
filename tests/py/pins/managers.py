@@ -1376,3 +1376,34 @@ def test_wasm_bindgen_lifts_with_the_requirement_the_crate_restates(
 
     assert list(PinCheck(checkout=sample.checkout).scan()) == []
     assert 'version = "=0.2.131"' in (tree.root / "rust" / "Cargo.toml").read_text()
+
+
+@mark.parametrize(
+    ("current", "newest", "expected"),
+    [
+        ("1.2", "1.2.0", False),
+        ("1.2", "1.2rc1", False),
+        ("1.1", "1.2rc1", True),
+        ("1.2rc1", "1.2", True),
+        ("1.2.0.1", "1.2.0.2", True)
+    ]
+)
+def test_mise_only_lifts_python_to_a_newer_release(
+    answered : Sample,
+    current  : str,
+    expected : bool,
+    newest   : str,
+    outdated : Callable[..., None],
+    releases : Callable[..., None],
+    tree     : Tree
+):
+    """
+    Compares the Python pin with the release mise reports before editing any
+    restatement of that pin.
+    """
+    outdated(python=(current, newest))
+    releases("python", {"version": newest})
+    lifts = list(MisePins(tree=tree).lifts())
+    assert bool(lifts) is expected
+    for lift in lifts:
+        assert {edit.version for edit in lift.edits} == {"1.2"}

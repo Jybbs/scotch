@@ -31,6 +31,7 @@ from scotch.pins.schemas import (
     Published,
     Spelling,
     UvAudit,
+    numbers,
     release
 )
 from scotch.pins.trees   import Tree
@@ -110,7 +111,7 @@ class ActionPins(Pins):
                         current = max(
                             (tag for tag, commit in tags.items() if commit == pin),
                             default = pin,
-                            key     = lambda tag: (len(release(tag)), tag)
+                            key     = lambda tag: (len(numbers(tag)), tag)
                         ),
                         edits = (
                             Edit(
@@ -482,7 +483,7 @@ class CargoPins(Pins):
                     if not entry.get("yanked") and "-" not in entry["vers"]
                 ),
                 default = compatible,
-                key     = release
+                key     = numbers
             )
 
             if newest != current:
@@ -566,9 +567,13 @@ class MisePins(Pins):
         windowed = self.outdated(self.tree)
 
         for name, young in sorted(self.outdated(unwindowed).items()):
-            if (tool := windowed.get(name)) and (
-                lifted := self.newest(self.releases(name, self.tree), name, tool)
-            ).version != tool.requested:
+            tool   = windowed.get(name)
+            lifted = (
+                self.newest(self.releases(name, self.tree), name, tool)
+                if tool
+                else None
+            )
+            if lifted and tool.newer(name, lifted.version):
                 yield Lift(
                     bump     = f"{name}@{lifted.version}",
                     current  = tool.requested,
@@ -587,7 +592,7 @@ class MisePins(Pins):
                         young
                     )
                 ).created
-                and held.version               != young.requested
+                and young.newer(name, held.version)
                 and held.created + self.window  > self.now
             ):
                 yield Lift(
@@ -646,17 +651,19 @@ class MisePins(Pins):
             newer.
         """
         version = tool.latest
-        current = release(tool.requested)
-        typed   = "@types/node" in self.tree.checkout.site.packages
 
-        if name == "node" and release(version)[:1] > current[:1] and typed:
+        if (
+            name              == "node"
+            and "@types/node" in self.tree.checkout.site.packages
+            and release(version).major > release(tool.requested).major
+        ):
             ceiling = release(BunPins(tree=self.tree).info("version", "@types/node"))
             version = max(
                 (
                     entry.version
                     for entry in listed
                     if not entry.prerelease
-                    and release(entry.version)[:1] <= ceiling[:1]
+                    and release(entry.version).major <= ceiling.major
                 ),
                 default = tool.requested,
                 key     = release
@@ -855,7 +862,9 @@ class UvPins(Pins):
             for package in locked.packages:
                 if (
                     (lifted := newest.package(package.name))
-                    and lifted.version != package.version
+                    and package.version
+                    and lifted.version
+                    and release(lifted.version) > release(package.version)
                 ):
                     yield Lift(
                         current  = package.version,
@@ -876,7 +885,7 @@ class UvPins(Pins):
             for pin in pins:
                 lifted = (newest if pin.follows else resolved).package(pin.name)
 
-                if lifted and lifted.version != pin.version:
+                if lifted and release(lifted.version) > release(pin.version):
                     yield pin.lift(lifted).clearing(cleared).holding(
                         self.now,
                         self.pardons(lifted, pin.path),
