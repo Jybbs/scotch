@@ -16,7 +16,7 @@ Pins the facts `.mise/config.toml` declares for mise itself:
 from collections.abc  import Callable
 from common.stand_ins import StandIn
 from pathlib          import Path
-from pytest           import Config, fixture, mark, param
+from pytest           import Config, MonkeyPatch, fixture, mark, param
 from subprocess       import run
 from tomllib          import loads
 
@@ -72,11 +72,14 @@ def test_the_tests_link_check_passes_only_on_the_link(
 
 
 @fixture
-def tasks(pytestconfig: Config, tmp_path: Path) -> Path:
+def tasks(monkeypatch: MonkeyPatch, pytestconfig: Config, tmp_path: Path) -> Path:
     """
     Sets up a task folder beside the project's shared script search, holding
-    an `.ignore` file that excludes every script.
+    an `.ignore` file that excludes every script and a ripgrep configuration
+    that excludes every Python file.
     """
+    (tmp_path / ".ripgreprc").write_text("--glob=!*.py\n")
+    monkeypatch.setenv("RIPGREP_CONFIG_PATH", str(tmp_path / ".ripgreprc"))
     mise = tmp_path / ".mise"
     mise.mkdir()
     (mise / "lib").symlink_to(pytestconfig.rootpath / ".mise" / "lib")

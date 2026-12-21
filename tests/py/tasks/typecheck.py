@@ -6,12 +6,13 @@ calls the TypeScript compiler.
 from collections.abc  import Callable
 from common.stand_ins import StandIn
 from pathlib          import Path
-from pytest           import Config, mark
+from pytest           import Config, MonkeyPatch, mark
 
 
 @mark.parametrize("folder", [".vitepress", "pages", "../tests/site"])
 def test_a_hidden_component_stops_type_checking(
     folder       : str,
+    monkeypatch  : MonkeyPatch,
     pytestconfig : Config,
     stand_in     : Callable[..., StandIn],
     tmp_path     : Path
@@ -20,6 +21,8 @@ def test_a_hidden_component_stops_type_checking(
     Checks that the search reports an ignored component in the site
     configuration, pages, or tests before the compiler runs.
     """
+    (tmp_path / ".ripgreprc").write_text("--max-depth=1\n")
+    monkeypatch.setenv("RIPGREP_CONFIG_PATH", str(tmp_path / ".ripgreprc"))
     docs = tmp_path / "docs"
     (docs / ".vitepress").mkdir(parents=True)
     (docs / "pages").mkdir()
@@ -67,8 +70,8 @@ def test_only_a_complete_search_reaches_the_compiler(
     tmp_path     : Path
 ):
     """
-    Checks that a missing test folder fails the task and an empty one
-    permits type checking with the caller's arguments.
+    Checks that a missing test folder fails the task and an empty one beside
+    TypeScript alone permits type checking with the caller's arguments.
     """
     docs = tmp_path / "docs"
     (docs / ".vitepress").mkdir(parents=True)
@@ -80,6 +83,7 @@ def test_only_a_complete_search_reaches_the_compiler(
     assert not (tmp_path / "arguments.log").exists()
 
     (tmp_path / "tests" / "site").mkdir(parents=True)
+    (docs / ".vitepress" / "config.ts").touch()
 
     assert bun.start([task, "--noEmit"], docs).returncode == 0
     assert bun.arguments[-1] == "--noEmit"

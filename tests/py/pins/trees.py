@@ -112,9 +112,9 @@ def test_a_lift_runs_each_step_in_turn_until_one_fails(
     then locks and installs the tools, relocks `uv.lock` upgrading each
     package a lift moves, relocks every lockfile, upgrades each version
     `docs/bun.lock` resolves within its range, renders the files restating
-    a pin, audits the tree, and formats each TOML file a lift's edits wrote,
-    in that order, logging each command, running no step after one that
-    fails, and naming the step that failed.
+    a pin, audits the tree, and formats each TOML file a lift's edits and uv
+    exemptions wrote, in that order, logging each command, running no step
+    after one that fails, and naming the step that failed.
     """
     fp.register(["mise", "-C", str(tree.root), "run", "repo:toml", "--", fp.any()])
     lifts = [
@@ -128,9 +128,18 @@ def test_a_lift_runs_each_step_in_turn_until_one_fails(
                     version  = "0.13.5"
                 ),
             ),
-            name   = "uv",
-            newest = "0.13.5",
-            path   = Path(".mise/config.toml")
+            name    = "uv",
+            newest  = "0.13.5",
+            pardons = tuple(
+                Pardon(
+                    kind  = Exemption.UV,
+                    name  = "uv",
+                    path  = Path(path),
+                    value = "2026-01-01T00:00:00Z"
+                )
+                for path in (".mise/tasks/gha/scoresheet", "pyproject.toml")
+            ),
+            path = Path(".mise/config.toml")
         ),
         *(
             [
@@ -151,7 +160,11 @@ def test_a_lift_runs_each_step_in_turn_until_one_fails(
         assert tree.lift(handle, lifts) == failed
 
     formats = [
-        ["mise", "-C", str(tree.root), "run", "repo:toml", "--", ".mise/config.toml"]
+        [
+            "mise", "-C",
+            str(tree.root),
+            "run", "repo:toml", "--", ".mise/config.toml", "pyproject.toml"
+        ]
     ]
 
     assert called(fp) == [*relocks[:ran], *(formats if failed is None else [])]

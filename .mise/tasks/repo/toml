@@ -1,5 +1,5 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Format the TOML files named after the task, or report each difference where `--check --diff` is passed"
+#MISE description = "Format each TOML file its arguments name, or report each formatting difference under `--check --diff`"
 
 taplo fmt \
   -o align_entries=true \
