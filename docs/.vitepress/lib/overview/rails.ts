@@ -1,7 +1,7 @@
-import { EXAMPLES }                             from '../viewer/examples.ts'
-import * as games                               from '../viewer/games.ts'
-import { DURATIONS }                            from '../motion/timing.ts'
-import { Loaded, PARTIES, type Party }          from '../viewer/loaded.ts'
+import { EXAMPLES } from '../viewer/examples.ts'
+import * as games from '../viewer/games.ts'
+import { DURATIONS } from '../motion/timing.ts'
+import { Loaded, PARTIES, type Party } from '../viewer/loaded.ts'
 
 /**
  * One entry of the key beside the rails: the game it names or `both`, the
@@ -9,10 +9,10 @@ import { Loaded, PARTIES, type Party }          from '../viewer/loaded.ts'
  * mark standing in for a move at the starting position.
  */
 export interface Entry {
-  game   : Party | 'both'
-  label  : string
-  move?  : string
-  start? : boolean
+  game: Party | 'both'
+  label: string
+  move?: string
+  start?: boolean
 }
 
 /**
@@ -20,9 +20,9 @@ export interface Entry {
  * through, how long it waits first, and how long it runs.
  */
 interface Replay {
-  delay    : number
-  duration : number
-  keys     : Keyframe[]
+  delay: number
+  duration: number
+  keys: Keyframe[]
 }
 
 /**
@@ -32,11 +32,11 @@ interface Replay {
  * a replay lifts it back in.
  */
 export interface Square {
-  away   : number
-  cursor : number
-  game   : Party | 'both'
-  lift   : number
-  x      : number
+  away: number
+  cursor: number
+  game: Party | 'both'
+  lift: number
+  x: number
 }
 
 /**
@@ -76,7 +76,7 @@ function edgeOf(loaded: Loaded, cursor: number): number {
  * it, or the word given where the game holds no position there.
  */
 function gamesAt(loaded: Loaded, cursor: number, missing?: string): Entry[] {
-  return PARTIES.map(party => {
+  return PARTIES.map((party) => {
     const move = moveOf(loaded, party, cursor) ?? missing
     return { game: party, label: labelOf(loaded, party), move }
   })
@@ -96,7 +96,7 @@ function labelOf(loaded: Loaded, party: Party): string {
  */
 function moveOf(loaded: Loaded, party: Party, cursor: number): string | undefined {
   const side = loaded.sideOf(party)
-  const ply  = loaded.plyOf(party, cursor)
+  const ply = loaded.plyOf(party, cursor)
   return side && loaded.has(party, cursor) && ply ? games.numbered(side, ply - 1) : undefined
 }
 
@@ -129,11 +129,7 @@ export function cutOf(loaded: Loaded): number {
  * once the run has passed, as the parted squares start to lift back in.
  */
 export function cutReplayOf(loaded: Loaded, replay: Record<keyof typeof REPLAY, number> = REPLAY): Replay {
-  return {
-    delay    : loaded.shared!.length * replay.step,
-    duration : DURATIONS.enter,
-    keys     : [{ opacity: 0 }, { opacity: 1 }]
-  }
+  return { delay: loaded.shared!.length * replay.step, duration: DURATIONS.enter, keys: [{ opacity: 0 }, { opacity: 1 }] }
 }
 
 /**
@@ -144,7 +140,7 @@ export function cutReplayOf(loaded: Loaded, replay: Record<keyof typeof REPLAY, 
  */
 export function keyAt(loaded: Loaded, cursor: number): Entry[] {
   const { last, length, meet } = loaded.shared!
-  if (cursor === loaded.first) return PARTIES.map(party => ({ game: party, label: labelOf(loaded, party), start: true }))
+  if (cursor === loaded.first) return PARTIES.map((party) => ({ game: party, label: labelOf(loaded, party), start: true }))
   if (loaded.sharing(cursor)) {
     const moves = gamesAt(loaded, cursor)
     const place = `Position ${cursor - meet + 1} of ${length}`
@@ -153,10 +149,7 @@ export function keyAt(loaded: Loaded, cursor: number): Entry[] {
       : [{ game: 'both', label: place }, ...moves]
   }
   const away = awayOf(loaded, cursor)
-  return [
-    ...gamesAt(loaded, cursor, 'ended'),
-    { game: 'both', label: cursor > last ? `${away} after parting` : `${away} before meeting` }
-  ]
+  return [...gamesAt(loaded, cursor, 'ended'), { game: 'both', label: cursor > last ? `${away} after parting` : `${away} before meeting` }]
 }
 
 /**
@@ -171,22 +164,18 @@ export function lastOf(loaded: Loaded): number {
  * the order the run reaches it, and once the run has passed, a parted square
  * lifts from the shared line out to its place, the nearest to the run first.
  */
-export function replayOf(
-  loaded : Loaded,
-  square : Square,
-  replay : Record<keyof typeof REPLAY, number> = REPLAY
-): Replay {
+export function replayOf(loaded: Loaded, square: Square, replay: Record<keyof typeof REPLAY, number> = REPLAY): Replay {
   const { length, meet } = loaded.shared!
-  const lifted           = { opacity: 0.35, transform: `translateY(${-square.lift}px)` }
-  const risen            = { offset: 0.5, transform: `translateY(${-replay.rise}px)` }
-  const still            = { transform: 'none' }
+  const lifted = { opacity: 0.35, transform: `translateY(${-square.lift}px)` }
+  const risen = { offset: 0.5, transform: `translateY(${-replay.rise}px)` }
+  const still = { transform: 'none' }
   return square.game === 'both'
     ? { delay: (square.cursor - meet) * replay.step, duration: DURATIONS.enter, keys: [still, risen, still] }
     : {
-      delay    : length * replay.step + (square.away - 1) * replay.stagger,
-      duration : DURATIONS.settle,
-      keys     : [lifted, { opacity: 1, transform: 'none' }]
-    }
+        delay: length * replay.step + (square.away - 1) * replay.stagger,
+        duration: DURATIONS.settle,
+        keys: [lifted, { opacity: 1, transform: 'none' }]
+      }
 }
 
 /**
@@ -207,12 +196,17 @@ export function restingKey(loaded: Loaded): Entry[] {
 export function squaresOf(loaded: Loaded): Square[] {
   return Array.from({ length: lastOf(loaded) - loaded.first + 1 }, (_, column) => {
     const cursor = loaded.first + column
-    const x      = edgeOf(loaded, cursor)
-    const away   = awayOf(loaded, cursor)
+    const x = edgeOf(loaded, cursor)
+    const away = awayOf(loaded, cursor)
     if (loaded.sharing(cursor)) return [{ away, cursor, game: 'both' as const, lift: 0, x }]
     const lift = Math.min(RAILS.lift, 1 + 3 * away)
-    return PARTIES.filter(party => loaded.has(party, cursor))
-      .map(party => ({ away, cursor, game: party, lift: party === 'submitted' ? -lift : lift, x }))
+    return PARTIES.filter((party) => loaded.has(party, cursor)).map((party) => ({
+      away,
+      cursor,
+      game: party,
+      lift: party === 'submitted' ? -lift : lift,
+      x
+    }))
   }).flat()
 }
 

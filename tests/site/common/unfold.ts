@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import { vi }            from 'vitest'
+import { vi } from 'vitest'
 
 /**
  * Stands in for the browser's observer so a case decides when a drawing comes on
@@ -12,22 +12,25 @@ import { vi }            from 'vitest'
  */
 export function onScreen(): () => Promise<void> {
   const observers = new Set<IntersectionObserverCallback>()
-  vi.stubGlobal('IntersectionObserver', class {
-    public disconnect: () => void
-    public observe = vi.fn<() => void>()
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      public disconnect: () => void
+      public observe = vi.fn<() => void>()
 
-    public constructor(callback: IntersectionObserverCallback) {
-      observers.add(callback)
-      this.disconnect = () => observers.delete(callback)
+      public constructor(callback: IntersectionObserverCallback) {
+        observers.add(callback)
+        this.disconnect = () => observers.delete(callback)
+      }
     }
-  })
+  )
   vi.spyOn(Element.prototype, 'animate').mockImplementation(
     () => ({ cancel: vi.fn<() => void>(), playState: 'finished' }) as unknown as Animation
   )
   return async () => {
     await flushPromises()
     window.dispatchEvent(new Event('scroll'))
-    observers.forEach(report => {
+    observers.forEach((report) => {
       report([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)
     })
     await flushPromises()

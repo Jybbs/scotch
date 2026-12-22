@@ -7,20 +7,20 @@ import { clamp } from '@vueuse/core'
  * its layout, gliding on a one-ply step and jumping on a longer move.
  */
 export class RowScroller {
-  readonly #box      : HTMLElement
-  readonly #observer : ResizeObserver
-  #boxHeight         = 0
-  #max               = 0
-  #rowHeight         = 0
-  #rows?             : Element
-  #to?               : number
-  #want?             : number
+  readonly #box: HTMLElement
+  readonly #observer: ResizeObserver
+  #boxHeight = 0
+  #max = 0
+  #rowHeight = 0
+  #rows?: Element
+  #to?: number
+  #want?: number
 
   /**
    * Takes the box the rows scroll in, measuring it whenever it resizes.
    */
   constructor(box: HTMLElement) {
-    this.#box      = box
+    this.#box = box
     this.#observer = new ResizeObserver(() => {
       this.measure()
     })
@@ -44,8 +44,8 @@ export class RowScroller {
     if (!this.#box.clientHeight || !row) return
     this.#rowHeight = row.getBoundingClientRect().height
     this.#boxHeight = this.#box.clientHeight
-    this.#max       = Math.max(0, this.#box.scrollHeight - this.#boxHeight)
-    this.#to        = undefined
+    this.#max = Math.max(0, this.#box.scrollHeight - this.#boxHeight)
+    this.#to = undefined
     if (this.#want !== undefined) this.show(this.#want, false)
   }
 
@@ -73,7 +73,7 @@ export class RowScroller {
    */
   watch(rows: Element): void {
     this.#rowHeight = 0
-    this.#to        = undefined
+    this.#to = undefined
     if (this.#rows) this.#observer.unobserve(this.#rows)
     this.#rows = rows
     this.#observer.observe(rows)

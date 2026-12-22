@@ -2,8 +2,8 @@
  * One figure the strip closing the Viewer names, beside its label.
  */
 export interface Stat {
-  label : string
-  value : string
+  label: string
+  value: string
 }
 
 /**
@@ -18,14 +18,10 @@ export interface Stat {
  *   held    : The games and the positions the index holds.
  *   version : The version the manifest declares.
  */
-export function statsOf(
-  commit  : string | undefined,
-  held    : { games: number, positions: number },
-  version : string
-): Stat[] {
+export function statsOf(commit: string | undefined, held: { games: number; positions: number }, version: string): Stat[] {
   return [
     { label: 'Version', value: version },
-    ...commit ? [{ label: 'Commit', value: commit }] : [],
+    ...(commit ? [{ label: 'Commit', value: commit }] : []),
     { label: 'Games', value: held.games.toLocaleString('en-US') },
     { label: 'Positions', value: held.positions.toLocaleString('en-US') }
   ]

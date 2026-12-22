@@ -1,9 +1,9 @@
 [package]
-description  = "Reads chess games under python-chess's rules for PGN and keys their positions by their Zobrist hashes, for Scotch's command line and its site"
-edition      = "2024"
-license      = "GPL-3.0-or-later"
-name         = "scotch"
-publish      = false
+description = "Reads chess games under python-chess's rules for PGN and keys their positions by their Zobrist hashes, for Scotch's command line and its site"
+edition     = "2024"
+license     = "GPL-3.0-or-later"
+name        = "scotch"
+publish     = false
 
 [lib]
 crate-type = ["cdylib", "rlib"]

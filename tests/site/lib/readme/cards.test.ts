@@ -2,21 +2,19 @@ import fs from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { facesOf }                from '../../../../docs/.vitepress/lib/cards/faces.ts'
+import { facesOf } from '../../../../docs/.vitepress/lib/cards/faces.ts'
 import { CARD, STARTS, drawCard } from '../../../../docs/.vitepress/lib/readme/cards.ts'
-import { SCHEMES }                from '../../../../docs/.vitepress/lib/readme/preview.ts'
-import { readmeDir }              from '../../../../docs/.vitepress/lib/readme/write.ts'
+import { SCHEMES } from '../../../../docs/.vitepress/lib/readme/preview.ts'
+import { readmeDir } from '../../../../docs/.vitepress/lib/readme/write.ts'
 
 /**
  * Every card Where to Start sets, in each scheme.
  */
-const CARDS = SCHEMES.flatMap(scheme => STARTS.map(start => ({ name: start.section.label, scheme, start })))
+const CARDS = SCHEMES.flatMap((scheme) => STARTS.map((start) => ({ name: start.section.label, scheme, start })))
 
 describe('STARTS', () => {
   it('opens the Guide, the Viewer, and Methods under the numerals I to III', () => {
-    expect(STARTS.map(({ numeral, section }) => `${numeral} ${section.label}`)).toEqual([
-      'I Guide', 'II Viewer', 'III Methods'
-    ])
+    expect(STARTS.map(({ numeral, section }) => `${numeral} ${section.label}`)).toEqual(['I Guide', 'II Viewer', 'III Methods'])
   })
 })
 

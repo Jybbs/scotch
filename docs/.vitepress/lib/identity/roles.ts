@@ -1,4 +1,4 @@
-import { mix }     from './colors.ts'
+import { mix } from './colors.ts'
 import * as tokens from './tokens.ts'
 
 /**
@@ -15,9 +15,9 @@ type Pure = tokens.Token | 'black' | 'white'
  * it is drawn as.
  */
 export interface Role {
-  dark  : Paint
-  kind  : 'fill' | 'ground' | 'mark' | 'rule' | 'text'
-  light : Paint
+  dark: Paint
+  kind: 'fill' | 'ground' | 'mark' | 'rule' | 'text'
+  light: Paint
 }
 
 const EXTREMES = { black: '#000000', white: '#ffffff' } as const
@@ -55,6 +55,7 @@ export function resolve(paint: Paint): string {
  * its `dark` class.
  */
 export function rolesSheet(roles: Record<string, Role> = ROLES): string {
-  return tokens.rootRule(Object.entries(roles).map(([role, { dark, light }]): [string, string] =>
-    [role, `light-dark(${cssOf(light)}, ${cssOf(dark)})`]))
+  return tokens.rootRule(
+    Object.entries(roles).map(([role, { dark, light }]): [string, string] => [role, `light-dark(${cssOf(light)}, ${cssOf(dark)})`])
+  )
 }

@@ -10,21 +10,15 @@ import { clamp } from '@vueuse/core'
  *   The value the key moves the slider to, held between `low` and `high`, or
  *   `undefined` for a key the slider does not answer.
  */
-export function stepped(
-  high     : number,
-  key      : string,
-  low      : number,
-  value    : number,
-  vertical : boolean = true
-): number | undefined {
+export function stepped(high: number, key: string, low: number, value: number, vertical: boolean = true): number | undefined {
   const steps: Partial<Record<string, number>> = {
-    ArrowLeft  : value - 1,
-    ArrowRight : value + 1,
-    End        : high,
-    Home       : low,
-    PageDown   : value - 10,
-    PageUp     : value + 10,
-    ...vertical ? { ArrowDown: value - 1, ArrowUp: value + 1 } : {}
+    ArrowLeft: value - 1,
+    ArrowRight: value + 1,
+    End: high,
+    Home: low,
+    PageDown: value - 10,
+    PageUp: value + 10,
+    ...(vertical ? { ArrowDown: value - 1, ArrowUp: value + 1 } : {})
   }
   const to = steps[key]
   return to === undefined ? undefined : clamp(to, low, high)
@@ -41,6 +35,6 @@ export function stepped(
  */
 export function tabbed(at: number, key: string, length: number, axis: 'x' | 'y' = 'x'): number | undefined {
   const [back, next] = axis === 'x' ? ['ArrowLeft', 'ArrowRight'] : ['ArrowUp', 'ArrowDown']
-  const to           = { [back]: at - 1, [next]: at + 1, End: length - 1, Home: 0 }[key]
+  const to = { [back]: at - 1, [next]: at + 1, End: length - 1, Home: 0 }[key]
   return to === undefined ? undefined : (to + length) % length
 }

@@ -27,7 +27,7 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
     older entry naming another mise version, runner image, toolchain, crate
     lockfile, commit, or dispatch run included, while a tool subset, a Cargo
     cache, or a ref of its own keeps its one entry, and an entry another
-    action saved, a `bun-` one included, stays.
+    action saved stays. Bun, Chrome, and uv keep one per platform.
     """
     listing(
         (
@@ -121,13 +121,26 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
             "refs/heads/175/mbx-rust-build", "2026-10-03T12:00:00Z"
         ),
         (
-            26, "bun-aaaa", "refs/heads/main", "2026-09-30T12:00:00Z"
+            26,
+            "bun-Linux-X64-" + "a" * 64,
+            "refs/heads/main", "2026-09-30T12:00:00Z"
         ),
         (
-            27, "bun-bbbb", "refs/heads/main", "2026-10-02T12:00:00Z"
-        )
+            27,
+            "bun-Linux-X64-" + "b" * 64,
+            "refs/heads/main", "2026-10-02T12:00:00Z"
+        ),
+        (28, "bun-Linux-ARM64-" + "a" * 64, "refs/heads/main", "2026-09-30T12:00:00Z"),
+        (29, "uv-Linux-X64-" + "a" * 64, "refs/heads/main", "2026-09-30T12:00:00Z"),
+        (30, "uv-Linux-X64-" + "b" * 64, "refs/heads/main", "2026-10-02T12:00:00Z"),
+        (31, "chrome-Linux-X64-1.0.0.1", "refs/heads/main", "2026-09-30T12:00:00Z"),
+        (32, "chrome-Linux-X64-1.0.0.2", "refs/heads/main", "2026-10-02T12:00:00Z"),
+        (33, "bun-aaaa", "refs/heads/main", "2026-09-30T12:00:00Z"),
+        (34, "bun-bbbb", "refs/heads/main", "2026-10-02T12:00:00Z"),
+        (35, "chrome-Linux-X64-1", "refs/heads/main", "2026-09-30T12:00:00Z"),
+        (36, "uv-Linux-X64-aaaa", "refs/heads/main", "2026-09-30T12:00:00Z")
     )
-    fp.register(["gh", "cache", "delete", fp.any()], occurrences=11)
+    fp.register(["gh", "cache", "delete", fp.any()], occurrences=14)
 
     task.Store.from_gh().prune()
 
@@ -146,7 +159,10 @@ def test_each_entry_a_newer_one_replaced_is_deleted(
         ["gh", "cache", "delete", "18"],
         ["gh", "cache", "delete", "20"],
         ["gh", "cache", "delete", "22"],
-        ["gh", "cache", "delete", "24"]
+        ["gh", "cache", "delete", "24"],
+        ["gh", "cache", "delete", "26"],
+        ["gh", "cache", "delete", "29"],
+        ["gh", "cache", "delete", "31"]
     ]
 
 

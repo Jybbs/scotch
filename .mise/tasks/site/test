@@ -15,4 +15,4 @@
 #MISE   "!node_modules/**"
 #MISE ]
 
-node_modules/.bin/vitest run --config .vitepress/config/vitest.config.ts "$@"
+bun --no-orphans run ./node_modules/.bin/vitest run --config .vitepress/config/vitest.config.ts "$@"

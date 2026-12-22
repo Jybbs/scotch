@@ -1,11 +1,11 @@
-import { useMounted }                                                     from '@vueuse/core'
+import { useMounted } from '@vueuse/core'
 import { type Component, type ShallowRef, defineComponent, h, shallowRef } from 'vue'
 
-import { FIGURE }            from '../../lib/markdown/placements.ts'
-import { DATA_WIDGETS }      from './data/index.ts'
-import { FRONT_WIDGETS }     from './front/index.ts'
-import { METHODS_WIDGETS }   from './methods/index.ts'
-import { OVERVIEW_WIDGETS }  from './overview/index.ts'
+import { FIGURE } from '../../lib/markdown/placements.ts'
+import { DATA_WIDGETS } from './data/index.ts'
+import { FRONT_WIDGETS } from './front/index.ts'
+import { METHODS_WIDGETS } from './methods/index.ts'
+import { OVERVIEW_WIDGETS } from './overview/index.ts'
 import { REFERENCE_WIDGETS } from './reference/index.ts'
 
 /**
@@ -24,7 +24,7 @@ export const WIDGETS: Record<string, Component> = {
  * does not hold the query a field beside them reads.
  */
 function finding(folded: ShallowRef<HTMLElement | null>): (event: Event) => void {
-  return event => {
+  return (event) => {
     const query = (event.target as HTMLInputElement).value.trim().toLowerCase()
     for (const row of folded.value?.querySelectorAll<HTMLTableRowElement>('tbody tr') ?? [])
       row.hidden = !row.textContent!.toLowerCase().includes(query)
@@ -38,11 +38,11 @@ function finding(folded: ShallowRef<HTMLElement | null>): (event: Event) => void
  * run.
  */
 export const Figure = defineComponent({
-  name  : FIGURE,
-  props : { name: { required: true, type: String } },
-  setup : (props, { slots }) => {
+  name: FIGURE,
+  props: { name: { required: true, type: String } },
+  setup: (props, { slots }) => {
     const folded = shallowRef<HTMLElement | null>(null)
-    const live   = useMounted()
+    const live = useMounted()
 
     return () => {
       const widget = WIDGETS[props.name]
@@ -50,19 +50,20 @@ export const Figure = defineComponent({
         widget ? h(widget) : null,
         slots.default
           ? h('details', { ref: folded }, [
-            h('summary', 'The table beneath'),
-            live.value
-              ? h('input', {
-                'aria-label' : 'Find a row',
-                class        : 'mt-3 w-full rounded-md border border-rule bg-raised px-2.5 py-2 font-body '
-                             + 'text-[0.95rem]/none font-normal text-inherit',
-                onInput      : finding(folded),
-                placeholder  : 'Find a row',
-                type         : 'search'
-              })
-              : null,
-            slots.default()
-          ])
+              h('summary', 'The table beneath'),
+              live.value
+                ? h('input', {
+                    'aria-label': 'Find a row',
+                    class:
+                      'mt-3 w-full rounded-md border border-rule bg-raised px-2.5 py-2 font-body ' +
+                      'text-[0.95rem]/none font-normal text-inherit',
+                    onInput: finding(folded),
+                    placeholder: 'Find a row',
+                    type: 'search'
+                  })
+                : null,
+              slots.default()
+            ])
           : null
       ])
     }

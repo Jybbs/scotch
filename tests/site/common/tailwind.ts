@@ -1,6 +1,6 @@
-import { readFileSync }     from 'node:fs'
-import { readFile }         from 'node:fs/promises'
-import { createRequire }    from 'node:module'
+import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 
 import { compile } from 'tailwindcss'
@@ -16,24 +16,22 @@ const POLYFILLS = { all: 3, none: 0 } as const
  * The site's Tailwind entry sheet.
  */
 export const entrySheet = resolve(docsDir(import.meta.url), '.vitepress/theme/styles/tailwind.css')
-const require           = createRequire(import.meta.url)
+const require = createRequire(import.meta.url)
 
 /**
  * Compiles `source` as the entry sheet afresh, since a compiler keeps every
  * class it has built and writes them all again on each later build, writing
  * the fallbacks `polyfills` names.
  */
-export const compiled = (
-  source    : string,
-  polyfills : number = POLYFILLS.all
-): ReturnType<typeof compile> => compile(source, {
-  base           : dirname(entrySheet),
-  polyfills      : polyfills,
-  loadStylesheet : async (id, base) => {
-    const path = id.startsWith('.') ? resolve(base, id) : require.resolve(id)
-    return { base: dirname(path), content: await readFile(path, 'utf8'), path }
-  }
-})
+export const compiled = (source: string, polyfills: number = POLYFILLS.all): ReturnType<typeof compile> =>
+  compile(source, {
+    base: dirname(entrySheet),
+    polyfills: polyfills,
+    loadStylesheet: async (id, base) => {
+      const path = id.startsWith('.') ? resolve(base, id) : require.resolve(id)
+      return { base: dirname(path), content: await readFile(path, 'utf8'), path }
+    }
+  })
 
 /**
  * Builds the utilities every element under `root` carries into a sheet the
@@ -41,8 +39,8 @@ export const compiled = (
  */
 export async function styled(root: Element): Promise<HTMLStyleElement> {
   const sheet = document.createElement('style')
-  const all   = [root, ...root.querySelectorAll('*')]
-  sheet.textContent = await utilities(all.flatMap(element => Array.from(element.classList)))
+  const all = [root, ...root.querySelectorAll('*')]
+  sheet.textContent = await utilities(all.flatMap((element) => Array.from(element.classList)))
   document.head.append(sheet)
   return sheet
 }

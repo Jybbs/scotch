@@ -8,11 +8,10 @@ const keyed = keyedOf()
  * Combines sixteen-digit hexadecimal numbers into one, as the key combines its
  * numbers.
  */
-const combined = (values: readonly string[]): bigint =>
-  values.reduce((key, value) => key ^ BigInt(`0x${value}`), 0n)
+const combined = (values: readonly string[]): bigint => values.reduce((key, value) => key ^ BigInt(`0x${value}`), 0n)
 
 describe('keyedOf', () => {
-  it('stops at the ply where the stored game reaches the line\'s position by another order', () => {
+  it("stops at the ply where the stored game reaches the line's position by another order", () => {
     expect(keyed.last).toBe(7)
     expect(keyed.keys).toHaveLength(8)
     expect(keyed.stored.key).toBe(keyed.keys[7])
@@ -21,12 +20,15 @@ describe('keyedOf', () => {
   it('turns each key into the next through the numbers its move turns', () => {
     const before = ['0', ...keyed.keys]
     const turned = keyed.turns.map((turns, ply) => combined([before[ply]!, ...turns.map(({ term }) => term.value)]))
-    expect(turned).toEqual(keyed.keys.map(key => BigInt(`0x${key}`)))
+    expect(turned).toEqual(keyed.keys.map((key) => BigInt(`0x${key}`)))
   })
 
   it('lists the numbers a move takes out before the ones it puts in', () => {
-    expect(keyed.turns[1]!.map(({ joins, term }) => [joins, term.name]))
-      .toEqual([[false, 'White pawn d2'], [false, 'White to move'], [true, 'White pawn d4']])
+    expect(keyed.turns[1]!.map(({ joins, term }) => [joins, term.name])).toEqual([
+      [false, 'White pawn d2'],
+      [false, 'White to move'],
+      [true, 'White pawn d4']
+    ])
   })
 
   it('counts the numbers the first key combines', () => {
@@ -39,8 +41,10 @@ describe('keyedOf', () => {
   })
 
   it('keys each en passant position with its square and without', () => {
-    expect(keyed.passant.map(({ cleared, counted, legal }) => [legal, counted === cleared]))
-      .toEqual([[true, false], [false, true]])
+    expect(keyed.passant.map(({ cleared, counted, legal }) => [legal, counted === cleared])).toEqual([
+      [true, false],
+      [false, true]
+    ])
   })
 })
 

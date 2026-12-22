@@ -3,4 +3,5 @@
 #MISE outputs     = { auto = true }
 #MISE sources     = ["**", "!**/*.py", "**/fixtures/**", "src/scotch/cli/**", "!@gitignore"]
 
+[[ -z "${TESTMON_DATAFILE:-}" ]] || mkdir -p "$(dirname "$TESTMON_DATAFILE")"
 pytest --testmon-noselect || { status=$?; (( status == 1 )) || exit "$status"; }

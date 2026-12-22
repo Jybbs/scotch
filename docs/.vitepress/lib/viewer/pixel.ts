@@ -14,13 +14,13 @@ export function snapRow(row: HTMLElement, ratio: number): void {
   const buttons = [...row.querySelectorAll('button')]
   for (const button of buttons) button.style.minWidth = ''
   row.style.translate = ''
-  const sized         = buttons.map(button => getComputedStyle(button).flexGrow === '0')
-  const widths        = buttons.map(button => button.getBoundingClientRect().width)
+  const sized = buttons.map((button) => getComputedStyle(button).flexGrow === '0')
+  const widths = buttons.map((button) => button.getBoundingClientRect().width)
   for (const [at, button] of buttons.entries()) {
     const whole = Math.ceil(widths[at]! * ratio - 0.01) / ratio
     if (sized[at] && whole - widths[at]! > 0.001) button.style.minWidth = `${whole}px`
   }
   const left = row.getBoundingClientRect().left
-  const by   = Math.round(left * ratio) / ratio - left
+  const by = Math.round(left * ratio) / ratio - left
   if (Math.abs(by) > 0.001) row.style.translate = `${by.toFixed(3)}px 0`
 }

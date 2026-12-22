@@ -1,10 +1,10 @@
 import { createMarkdownRenderer } from 'vitepress'
-import { describe, expect, it }   from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { dropComments } from '../../../../docs/.vitepress/lib/markdown/comments.ts'
 
 const FIGURE = '<!-- event -->Tilburg<!-- /event --> <!-- year -->1981<!-- /year -->'
-const md     = await createMarkdownRenderer('/tmp', { config: dropComments })
+const md = await createMarkdownRenderer('/tmp', { config: dropComments })
 
 describe('dropComments', () => {
   it("drops a figure's markers from a line of prose", () => {
@@ -13,7 +13,7 @@ describe('dropComments', () => {
 
   it.each([
     { block: "a table's cell", rendered: '<td>Tilburg 1981</td>', source: '| **A** |\n|---|\n| FIGURE |\n' },
-    { block: 'a heading',      rendered: '>Tilburg 1981 <a ',     source: '## FIGURE\n' }
+    { block: 'a heading', rendered: '>Tilburg 1981 <a ', source: '## FIGURE\n' }
   ])("drops a figure's markers from $block", ({ rendered, source }) => {
     expect(md.render(source.replace('FIGURE', FIGURE))).toContain(rendered)
   })

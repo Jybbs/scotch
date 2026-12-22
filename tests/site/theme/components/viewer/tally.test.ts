@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { mount }                           from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { Tied } from '../../../../../docs/.vitepress/lib/viewer/ranks.ts'
-import { Tally }     from '../../../../../docs/.vitepress/theme/components/viewer/tally.ts'
+import { Tally } from '../../../../../docs/.vitepress/theme/components/viewer/tally.ts'
 
 /**
  * Builds `count` tied games, each rated `rating` by both players.
@@ -36,19 +36,20 @@ describe('Tally naming the tied games', () => {
 
   it('draws a chip for each rank holding a game, each counting its games', () => {
     const chips = mounted().findAll('button[aria-pressed]')
-    expect(chips.map(chip => chip.text())).toEqual(['×2', '×10', '×1'])
-    expect(chips.map(chip => chip.attributes('title')))
-      .toEqual(['2 games rated 2700 and up', '10 games rated 2500 to 2599', '1 game rated below 2400 or unrated'])
-    expect(chips.map(chip => chip.find('use').attributes('href'))).toEqual(['#piece-wq', '#piece-wb', '#piece-wp'])
+    expect(chips.map((chip) => chip.text())).toEqual(['×2', '×10', '×1'])
+    expect(chips.map((chip) => chip.attributes('title'))).toEqual([
+      '2 games rated 2700 and up',
+      '10 games rated 2500 to 2599',
+      '1 game rated below 2400 or unrated'
+    ])
+    expect(chips.map((chip) => chip.find('use').attributes('href'))).toEqual(['#piece-wq', '#piece-wb', '#piece-wp'])
   })
 
   it('presses the chip of the shown game’s rank and fills its dot', () => {
     const wrapper = mounted(4)
-    expect(wrapper.findAll('button[aria-pressed]').map(chip => chip.attributes('aria-pressed')))
-      .toEqual(['false', 'true', 'false'])
+    expect(wrapper.findAll('button[aria-pressed]').map((chip) => chip.attributes('aria-pressed'))).toEqual(['false', 'true', 'false'])
     const dots = wrapper.findAll('div > span')[1]!.findAll('button:not([aria-pressed])')
-    expect(dots.map(dot => dot.attributes('data-on') !== undefined)).toEqual([false, true, false, false, false,
-      false, false])
+    expect(dots.map((dot) => dot.attributes('data-on') !== undefined)).toEqual([false, true, false, false, false, false, false])
   })
 
   it('caps a rank past seven games at seven dots and marks the row as holding more', () => {
@@ -57,7 +58,6 @@ describe('Tally naming the tied games', () => {
     expect(rank.find('button + span').attributes('data-more')).toBe('')
     expect(mounted().findAll('button + span')[0]!.attributes('data-more')).toBeUndefined()
   })
-
 })
 
 describe('Tally stepping between the tied games', () => {
@@ -86,7 +86,7 @@ describe('Tally stepping between the tied games', () => {
 
   it('marks each rank’s share of the ties on the meter, the shown game’s rank filled', () => {
     const spans = mounted(12).findAll('[aria-hidden] > span')
-    expect(spans.map(span => span.attributes('data-on') !== undefined)).toEqual([false, false, false, false, true])
+    expect(spans.map((span) => span.attributes('data-on') !== undefined)).toEqual([false, false, false, false, true])
     expect(spans[2]!.attributes('style')).toContain('left: 15.38')
   })
 })

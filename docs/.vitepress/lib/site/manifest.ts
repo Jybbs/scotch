@@ -1,28 +1,28 @@
 import { execFileSync } from 'node:child_process'
-import fs               from 'node:fs'
-import path             from 'node:path'
+import fs from 'node:fs'
+import path from 'node:path'
 
 import { parse } from 'smol-toml'
 
 import { repoRoot } from './paths.ts'
 
 interface Declared {
-  sources? : readonly { home?: unknown, provider?: unknown }[]
+  sources?: readonly { home?: unknown; provider?: unknown }[]
 }
 
 interface Manifest {
-  project? : { description?: unknown, license?: unknown, urls?: Record<string, unknown>, version?: unknown }
-  tool?    : { coverage?: { report?: { fail_under?: unknown } } }
+  project?: { description?: unknown; license?: unknown; urls?: Record<string, unknown>; version?: unknown }
+  tool?: { coverage?: { report?: { fail_under?: unknown } } }
 }
 
 export interface ProjectFacts {
-  description : string
-  gate        : number
-  homepage    : string
-  host        : string
-  license     : string
-  repository  : string
-  version     : string
+  description: string
+  gate: number
+  homepage: string
+  host: string
+  license: string
+  repository: string
+  version: string
 }
 
 /**
@@ -30,8 +30,8 @@ export interface ProjectFacts {
  * it beside the address of its front page.
  */
 export interface Provider {
-  home : string
-  name : string
+  home: string
+  name: string
 }
 
 function required(value: unknown, file: string, key: string): string {
@@ -50,16 +50,13 @@ function required(value: unknown, file: string, key: string): string {
  *     repository's root is found from.
  *   env     : The environment the build runs in.
  */
-export function commitOf(
-  metaUrl : string,
-  env     : Readonly<Record<string, string | undefined>> = process.env
-): string | undefined {
+export function commitOf(metaUrl: string, env: Readonly<Record<string, string | undefined>> = process.env): string | undefined {
   if (env.GITHUB_SHA) return env.GITHUB_SHA.slice(0, 7)
   try {
     return execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], {
-      cwd      : repoRoot(metaUrl),
-      encoding : 'utf8',
-      stdio    : ['ignore', 'pipe', 'ignore']
+      cwd: repoRoot(metaUrl),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore']
     }).trim()
   } catch {
     return undefined
@@ -74,21 +71,21 @@ export function commitOf(
  * fails, which the site's suite takes as well.
  */
 export function projectFacts(metaUrl: string): ProjectFacts {
-  const file     = path.join(repoRoot(metaUrl), 'pyproject.toml')
+  const file = path.join(repoRoot(metaUrl), 'pyproject.toml')
   const manifest = parse(fs.readFileSync(file, 'utf8')) as Manifest
   const homepage = required(manifest.project?.urls?.Homepage, file, 'project.urls.Homepage')
-  const gate     = manifest.tool?.coverage?.report?.fail_under
+  const gate = manifest.tool?.coverage?.report?.fail_under
 
   if (typeof gate !== 'number') throw new TypeError(`no tool.coverage.report.fail_under in ${file}`)
 
   return {
-    description : required(manifest.project?.description, file, 'project.description'),
-    gate        : gate,
-    homepage    : homepage,
-    host        : new URL(homepage).host,
-    license     : required(manifest.project?.license, file, 'project.license'),
-    repository  : required(manifest.project?.urls?.Repository, file, 'project.urls.Repository'),
-    version     : required(manifest.project?.version, file, 'project.version')
+    description: required(manifest.project?.description, file, 'project.description'),
+    gate: gate,
+    homepage: homepage,
+    host: new URL(homepage).host,
+    license: required(manifest.project?.license, file, 'project.license'),
+    repository: required(manifest.project?.urls?.Repository, file, 'project.urls.Repository'),
+    version: required(manifest.project?.version, file, 'project.version')
   }
 }
 
@@ -98,9 +95,9 @@ export function projectFacts(metaUrl: string): ProjectFacts {
  * source leaves out its provider or its front page.
  */
 export function providersOf(metaUrl: string): Provider[] {
-  const file     = path.join(repoRoot(metaUrl), 'src', 'scotch', 'sources', 'sources.toml')
+  const file = path.join(repoRoot(metaUrl), 'src', 'scotch', 'sources', 'sources.toml')
   const declared = parse(fs.readFileSync(file, 'utf8')) as Declared
-  const named    = new Map<string, string>()
+  const named = new Map<string, string>()
   for (const { home, provider } of declared.sources ?? []) {
     if (typeof home !== 'string' || typeof provider !== 'string') {
       throw new TypeError(`a source in ${file} names no provider or home`)

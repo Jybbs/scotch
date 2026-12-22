@@ -64,10 +64,10 @@ jobs:
         include:
           - name: 🩺 Advisories
             task: lock:audit
-            tools: bun cargo-deny gh jq mr-boxington python rust uv
+            tools: bun cargo-deny gh jq mr-boxington python ripgrep rust uv
           - name: 🔐 Lockfiles
             task: lock:check
-            tools: bun cargo-deny jq mr-boxington python rust uv
+            tools: bun cargo-deny jq mr-boxington python ripgrep rust uv
           - name: 🪻 Prose
             cache: 'true'
             task: py:check
@@ -75,6 +75,10 @@ jobs:
           - name: ☂️ Coverage
             cache: 'true'
             task: py:coverage
+            tools: jq mr-boxington python ripgrep rust taplo uv
+          - name: 📦 Wheel
+            cache: 'true'
+            task: py:wheel
             tools: jq mr-boxington python rust uv
           - name: 📋 Audit
             cache: 'true'
@@ -82,7 +86,7 @@ jobs:
             tools: jq mr-boxington python rust uv
           - name: 🔦 Workflows
             task: repo:lint
-            tools: zizmor
+            tools: hk taplo zizmor
           - name: 📎 Clippy
             cache: 'true'
             task: rs:check
@@ -90,7 +94,7 @@ jobs:
           - name: 🦀 Crate
             cache: 'true'
             task: rs:test
-            tools: mr-boxington python rust
+            tools: cargo-nextest jq mr-boxington python ripgrep rust uv
     timeout-minutes: 15
   scoresheet:
     if: ${{ always() && !github.event.pull_request.draft }}

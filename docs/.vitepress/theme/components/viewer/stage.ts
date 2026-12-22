@@ -1,14 +1,14 @@
 import { type PropType, type VNode, defineComponent, h } from 'vue'
 
-import type { Parts }                       from '../../../lib/viewer/drive.ts'
-import type { Guess, Offer, Verdict }       from '../../../lib/viewer/guesses.ts'
-import type { Loaded, Party, Status }       from '../../../lib/viewer/loaded.ts'
-import type { Facing }                      from '../../../lib/viewer/trail.ts'
-import { GameFigure }                       from './board.ts'
-import { Controls, statusLine }             from './controls.ts'
-import { GuessEntry }                       from './guess.ts'
-import { Ledger }                           from './ledger.ts'
-import { Track }                            from './track.ts'
+import type { Parts } from '../../../lib/viewer/drive.ts'
+import type { Guess, Offer, Verdict } from '../../../lib/viewer/guesses.ts'
+import type { Loaded, Party, Status } from '../../../lib/viewer/loaded.ts'
+import type { Facing } from '../../../lib/viewer/trail.ts'
+import { GameFigure } from './board.ts'
+import { Controls, statusLine } from './controls.ts'
+import { GuessEntry } from './guess.ts'
+import { Ledger } from './ledger.ts'
+import { Track } from './track.ts'
 
 /**
  * The raised surface setting the two boards at either side of the sheets, each
@@ -29,8 +29,7 @@ const FLANK = [
  * and the field taking a move under it, taking the focus a control inside it
  * loses, in its own row on a narrow screen.
  */
-const FOOT = 'relative z-2 -mt-[45px] grid justify-items-center gap-2.5 outline-none max-lg:col-span-full '
-           + 'max-lg:row-3 max-lg:mt-0'
+const FOOT = 'relative z-2 -mt-[45px] grid justify-items-center gap-2.5 outline-none max-lg:col-span-full max-lg:row-3 max-lg:mt-0'
 /**
  * The column holding the sheets, sized by the boards beside it, and on a
  * narrow screen a band of its own under the track, a set count of rows tall.
@@ -60,23 +59,23 @@ export const Stage = defineComponent({
   name: 'ScotchStage',
 
   props: {
-    covered  : { required: true, type: Boolean },
-    cursor   : { required: true, type: Number },
-    facing   : { required: true, type: String as PropType<Facing> },
-    guesses  : { required: true, type: Object as PropType<ReadonlyMap<number, Guess>> },
-    loaded   : { required: true, type: Object as PropType<Loaded> },
-    parts    : { required: true, type: Object as PropType<Parts> },
-    status   : { required: true, type: Object as PropType<Status> },
-    taking   : { required: true, type: Boolean },
-    verdict  : { default: undefined, type: Object as PropType<Verdict> }
+    covered: { required: true, type: Boolean },
+    cursor: { required: true, type: Number },
+    facing: { required: true, type: String as PropType<Facing> },
+    guesses: { required: true, type: Object as PropType<ReadonlyMap<number, Guess>> },
+    loaded: { required: true, type: Object as PropType<Loaded> },
+    parts: { required: true, type: Object as PropType<Parts> },
+    status: { required: true, type: Object as PropType<Status> },
+    taking: { required: true, type: Boolean },
+    verdict: { default: undefined, type: Object as PropType<Verdict> }
   },
 
   emits: {
-    cover : (on: boolean) => typeof on === 'boolean',
-    go    : (to: number | undefined) => to === undefined || Number.isFinite(to),
-    offer : (offer: Offer) => !!offer.hop || typeof offer.typed === 'string',
-    show  : (on: boolean) => typeof on === 'boolean',
-    turn  : (facing: Facing) => facing === 'black' || facing === 'white'
+    cover: (on: boolean) => typeof on === 'boolean',
+    go: (to: number | undefined) => to === undefined || Number.isFinite(to),
+    offer: (offer: Offer) => !!offer.hop || typeof offer.typed === 'string',
+    show: (on: boolean) => typeof on === 'boolean',
+    turn: (facing: Facing) => facing === 'black' || facing === 'white'
   },
 
   setup: (props, { emit, slots }) => {
@@ -95,15 +94,16 @@ export const Stage = defineComponent({
 
     return (): VNode[] => {
       const { covered, cursor, facing, loaded, parts, taking } = props
-      const figure = (party: Party): VNode => h(GameFigure, {
-        cursor  : cursor,
-        facing  : facing,
-        loaded  : loaded,
-        onOffer : (hop: NonNullable<Offer['hop']>) => emit('offer', { hop }),
-        party   : party,
-        ref     : parts[party],
-        taking  : party === 'stored' && taking
-      })
+      const figure = (party: Party): VNode =>
+        h(GameFigure, {
+          cursor: cursor,
+          facing: facing,
+          loaded: loaded,
+          onOffer: (hop: NonNullable<Offer['hop']>) => emit('offer', { hop }),
+          party: party,
+          ref: parts[party],
+          taking: party === 'stored' && taking
+        })
       return [
         h('div', { class: FLANK }, [
           figure('submitted'),
@@ -114,11 +114,11 @@ export const Stage = defineComponent({
           h(Controls, { covered, cursor, facing, loaded, onCover: cover, onGo: go, onTurn: turn }),
           statusLine(props.status, show, props.verdict),
           h(GuessEntry, {
-            covered : covered,
-            guesses : props.guesses,
-            onOffer : (typed: string) => emit('offer', { typed }),
-            ref     : parts.guess,
-            taking  : taking
+            covered: covered,
+            guesses: props.guesses,
+            onOffer: (typed: string) => emit('offer', { typed }),
+            ref: parts.guess,
+            taking: taking
           })
         ]),
         h('div', { class: UNDER }, [

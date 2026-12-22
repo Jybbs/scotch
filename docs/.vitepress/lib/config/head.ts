@@ -1,9 +1,9 @@
 import type { HeadConfig, PageData } from 'vitepress'
 
-import { CARD }              from '../cards/draw.ts'
+import { CARD } from '../cards/draw.ts'
 import type { ProjectFacts } from '../site/manifest.ts'
-import { cardOf, routeOf }   from '../site/routes.ts'
-import { sectionOf }         from '../site/sections.ts'
+import { cardOf, routeOf } from '../site/routes.ts'
+import { sectionOf } from '../site/sections.ts'
 
 type HeadedPage = Pick<PageData, 'description' | 'relativePath' | 'title'>
 
@@ -22,19 +22,19 @@ type HeadedPage = Pick<PageData, 'description' | 'relativePath' | 'title'>
  *   siteTitle : The site's own title.
  */
 export function pageHead(facts: ProjectFacts, page: HeadedPage, siteTitle: string): HeadConfig[] {
-  const section     = sectionOf(page.relativePath)
-  const front       = section === undefined
-  const address     = new URL(front ? '/' : routeOf(page.relativePath), facts.homepage).href
-  const card        = new URL(cardOf(page.relativePath), facts.homepage).href
-  const title       = front ? siteTitle : page.title
+  const section = sectionOf(page.relativePath)
+  const front = section === undefined
+  const address = new URL(front ? '/' : routeOf(page.relativePath), facts.homepage).href
+  const card = new URL(cardOf(page.relativePath), facts.homepage).href
+  const title = front ? siteTitle : page.title
   const description = front || !page.description ? facts.description : page.description
-  const alt         = `${title}, ${section ? `from the ${section.label} section of ` : ''}${facts.host}`
-  const data        = {
-    '@context'  : 'https://schema.org',
-    '@type'     : front ? 'WebSite' : 'TechArticle',
-    description : description,
-    name        : title,
-    url         : address
+  const alt = `${title}, ${section ? `from the ${section.label} section of ` : ''}${facts.host}`
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': front ? 'WebSite' : 'TechArticle',
+    description: description,
+    name: title,
+    url: address
   }
 
   return [

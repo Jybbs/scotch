@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { mount }                from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
-import { PASSED }       from '../../../../../docs/.vitepress/lib/methods/passes.ts'
-import { Passes }       from '../../../../../docs/.vitepress/theme/components/methods/passes.ts'
+import { PASSED } from '../../../../../docs/.vitepress/lib/methods/passes.ts'
+import { Passes } from '../../../../../docs/.vitepress/theme/components/methods/passes.ts'
 import { reduceMotion } from '../../../common/motion.ts'
 
 type Wrapper = ReturnType<typeof mount<typeof Passes>>
@@ -33,13 +33,13 @@ describe('Passes as drawn', () => {
 
   it('draws a segment for each measure, its bar as long as its share', () => {
     const bars = still().findAll('[role=tab] span.rounded-full > span')
-    expect(bars.map(bar => (bar.element as HTMLElement).style.width)).toEqual(PASSED.map(({ share }) => `${share}%`))
+    expect(bars.map((bar) => (bar.element as HTMLElement).style.width)).toEqual(PASSED.map(({ share }) => `${share}%`))
   })
 
   it('fills as many of the hundred squares as the share', () => {
     const squares = still().findAll('i.aspect-square')
     expect(squares).toHaveLength(100 * PASSED.length)
-    expect(squares.slice(100, 200).filter(square => square.classes().includes('bg-run'))).toHaveLength(PASSED[1]!.share)
+    expect(squares.slice(100, 200).filter((square) => square.classes().includes('bg-run'))).toHaveLength(PASSED[1]!.share)
   })
 
   it('draws every measure in one cell, so the widget keeps one height', () => {

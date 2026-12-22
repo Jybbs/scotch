@@ -1,7 +1,7 @@
-import { useTimeoutFn }                                  from '@vueuse/core'
+import { useTimeoutFn } from '@vueuse/core'
 import { type PropType, defineComponent, h, shallowRef } from 'vue'
 
-import { ICONS }        from './icons.ts'
+import { ICONS } from './icons.ts'
 import { CHIP, KICKER } from './parts.ts'
 
 /**
@@ -19,6 +19,15 @@ const PANEL = [
  */
 const SHOWN = 2400
 
+function selectText(button: HTMLElement, field: HTMLTextAreaElement, panel: HTMLElement, text: string): void {
+  const { bottom, right } = button.getBoundingClientRect()
+  field.value = text
+  panel.showPopover()
+  const left = Math.max(16, right - panel.offsetWidth)
+  Object.assign(panel.style, { left: `${left}px`, top: `${bottom + 8}px` })
+  field.select()
+}
+
 /**
  * One action copying text the loaded match gives, a link carrying it or the
  * submitted game as PGN, naming the copy in its label and a live region, and
@@ -30,61 +39,61 @@ export const Seat = defineComponent({
   name: 'ScotchSeat',
 
   props: {
-    done  : { required: true, type: String },
-    icon  : { required: true, type: String as PropType<'link' | 'pgn'> },
-    label : { required: true, type: String },
-    make  : { required: true, type: Function as PropType<() => Promise<string> | string> },
-    title : { required: true, type: String }
+    done: { required: true, type: String },
+    icon: { required: true, type: String as PropType<'link' | 'pgn'> },
+    label: { required: true, type: String },
+    make: { required: true, type: Function as PropType<() => Promise<string> | string> },
+    title: { required: true, type: String }
   },
 
-  setup: props => {
+  setup: (props) => {
     const copied = shallowRef(false)
-    const field  = shallowRef<HTMLTextAreaElement | null>(null)
-    const note   = shallowRef('')
-    const panel  = shallowRef<HTMLElement | null>(null)
-    const reset  = useTimeoutFn(() => {
-      copied.value = false
-    }, SHOWN, { immediate: false })
+    const field = shallowRef<HTMLTextAreaElement | null>(null)
+    const note = shallowRef('')
+    const panel = shallowRef<HTMLElement | null>(null)
+    const reset = useTimeoutFn(
+      () => {
+        copied.value = false
+      },
+      SHOWN,
+      { immediate: false }
+    )
 
     const copy = async (event: MouseEvent): Promise<void> => {
       const button = event.currentTarget as HTMLElement
-      const text   = await props.make()
+      const text = await props.make()
       try {
         await navigator.clipboard.writeText(text)
         copied.value = true
-        note.value   = props.done
+        note.value = props.done
         reset.start()
       } catch {
-        const { bottom, right } = button.getBoundingClientRect()
-        field.value!.value      = text
-        panel.value!.showPopover()
-        const left = Math.max(16, right - panel.value!.offsetWidth)
-        Object.assign(panel.value!.style, { left: `${left}px`, top: `${bottom + 8}px` })
-        field.value!.select()
+        selectText(button, field.value!, panel.value!, text)
         note.value = 'The text is selected to copy'
       }
     }
 
-    return () => h('div', [
-      h('button', { class: CHIP, onClick: copy, title: props.title, type: 'button' }, [
-        h('span', { innerHTML: copied.value ? ICONS.done : ICONS[props.icon] }),
-        h('span', copied.value ? props.done : props.label)
-      ]),
-      h('span', { 'aria-live': 'polite', 'class': 'sr-only', 'role': 'status' }, note.value),
-      h('div', { class: PANEL, popover: 'auto', ref: panel }, [
-        h('p', { class: KICKER }, props.title),
-        h('textarea', {
-          'aria-label' : props.title,
-          'class'      : [
-            'focus-ring',
-            'w-full resize-y rounded-md border border-rule bg-page px-2.5 py-2 font-code',
-            'text-[0.74rem]/[18px] font-normal whitespace-pre text-ink'
-          ],
-          'readonly'   : true,
-          'ref'        : field,
-          'rows'       : props.icon === 'pgn' ? 8 : 2
-        })
+    return () =>
+      h('div', [
+        h('button', { class: CHIP, onClick: copy, title: props.title, type: 'button' }, [
+          h('span', { innerHTML: copied.value ? ICONS.done : ICONS[props.icon] }),
+          h('span', copied.value ? props.done : props.label)
+        ]),
+        h('span', { 'aria-live': 'polite', class: 'sr-only', role: 'status' }, note.value),
+        h('div', { class: PANEL, popover: 'auto', ref: panel }, [
+          h('p', { class: KICKER }, props.title),
+          h('textarea', {
+            'aria-label': props.title,
+            class: [
+              'focus-ring',
+              'w-full resize-y rounded-md border border-rule bg-page px-2.5 py-2 font-code',
+              'text-[0.74rem]/[18px] font-normal whitespace-pre text-ink'
+            ],
+            readonly: true,
+            ref: field,
+            rows: props.icon === 'pgn' ? 8 : 2
+          })
+        ])
       ])
-    ])
   }
 })

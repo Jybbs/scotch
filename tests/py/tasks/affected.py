@@ -151,18 +151,14 @@ def test_the_site_selects_against_main(
     Asserts that `site:affected` runs Vitest under `--changed origin/main`
     and the suite's config, passing every further argument through.
     """
-    vitest = stand_in("vitest")
-    folder = vitest.root / "node_modules" / ".bin"
-    folder.mkdir(parents=True)
-    (vitest.root / "vitest").rename(folder / "vitest")
-    (vitest.root / "vitest.sh").rename(folder / "vitest.sh")
-    result = vitest.start(
+    bun    = stand_in("bun")
+    result = bun.start(
         [pytestconfig.rootpath / ".mise" / "tasks" / "site" / "affected", "--bail=1"],
-        vitest.root
+        bun.root
     )
 
     assert result.returncode == 0
-    assert vitest.arguments == [
-        "run", "--changed", "origin/main",
-        "--config", ".vitepress/config/vitest.config.ts", "--bail=1"
+    assert bun.arguments == [
+        "--no-orphans", "run", "./node_modules/.bin/vitest", "run", "--changed",
+        "origin/main", "--config", ".vitepress/config/vitest.config.ts", "--bail=1"
     ]

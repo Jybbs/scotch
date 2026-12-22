@@ -1,13 +1,13 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import type { PageData } from 'vitepress'
 
-import { STORE }                  from '../data/store.ts'
-import { FRONT }                  from '../markdown/front.ts'
+import { STORE } from '../data/store.ts'
+import { FRONT } from '../markdown/front.ts'
 import { commitOf, projectFacts } from '../site/manifest.ts'
-import { statsOf }                from '../viewer/stats.ts'
-import { VIEWER }                 from '../viewer/page.ts'
+import { statsOf } from '../viewer/stats.ts'
+import { VIEWER } from '../viewer/page.ts'
 
 type TransformedPage = Pick<PageData, 'frontmatter' | 'relativePath'>
 
@@ -19,10 +19,12 @@ type TransformedPage = Pick<PageData, 'frontmatter' | 'relativePath'>
  * where the page opens on no paragraph.
  */
 export function leadOf(markdown: string): string | undefined {
-  const paragraph = markdown.split(/\n\s*\n/u)
-    .map(block => block.trim())
-    .find(block => /^(?!```)[\p{L}*`[]/u.test(block))
-  const text = paragraph?.replaceAll(/<!--.*?-->/gu, '')
+  const paragraph = markdown
+    .split(/\n\s*\n/u)
+    .map((block) => block.trim())
+    .find((block) => /^(?!```)[\p{L}*`[]/u.test(block))
+  const text = paragraph
+    ?.replaceAll(/<!--.*?-->/gu, '')
     .replaceAll(/\[\^[^\]]+\]/gu, '')
     .replaceAll(/\[([^\]]+)\]\([^)]+\)/gu, '$1')
     .replaceAll(/[*`]/gu, '')
@@ -45,9 +47,9 @@ export function leadOf(markdown: string): string | undefined {
  *     repository's root is found from.
  */
 export function pageData(
-  page    : TransformedPage,
-  context : { siteConfig: { srcDir: string } },
-  metaUrl : string
+  page: TransformedPage,
+  context: { siteConfig: { srcDir: string } },
+  metaUrl: string
 ): Partial<PageData> | undefined {
   if (page.relativePath === FRONT) {
     return { frontmatter: { ...page.frontmatter, hero: {}, layout: 'home' } }

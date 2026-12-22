@@ -1,7 +1,7 @@
 import { type Front, type Game, frontOf } from '../front/example.ts'
-import type { Position }                  from '../methods/example.ts'
-import type { Match }                     from '../viewer/examples.ts'
-import { Loaded }                         from '../viewer/loaded.ts'
+import type { Position } from '../methods/example.ts'
+import type { Match } from '../viewer/examples.ts'
+import { Loaded } from '../viewer/loaded.ts'
 
 /**
  * One frame of the preview: the plies it moves between, how many milliseconds
@@ -9,10 +9,10 @@ import { Loaded }                         from '../viewer/loaded.ts'
  * from a ply to itself.
  */
 export interface Frame {
-  from : number
-  span : number
-  t    : number
-  to   : number
+  from: number
+  span: number
+  t: number
+  to: number
 }
 
 /**
@@ -20,9 +20,9 @@ export interface Frame {
  * loads from it, and its frames in order.
  */
 export interface Scene {
-  front  : Front
-  frames : readonly Frame[]
-  loaded : Loaded
+  front: Front
+  frames: readonly Frame[]
+  loaded: Loaded
 }
 
 /**
@@ -31,12 +31,12 @@ export interface Scene {
  * inside it, the hold where the games part, and the slide back to the start.
  */
 export interface Pace {
-  back  : number
-  frame : number
-  hold  : number
-  rest  : number
-  slide : number
-  step  : number
+  back: number
+  frame: number
+  hold: number
+  rest: number
+  slide: number
+  step: number
 }
 
 /**
@@ -55,7 +55,7 @@ function placementOf(position: Position): string {
   for (const { piece, square } of position.standing) squares[square] = piece
   return Array.from({ length: 8 }, (_, rank) => squares.slice(56 - 8 * rank, 64 - 8 * rank).join(''))
     .join('/')
-    .replaceAll(/1+/gu, ones => String(ones.length))
+    .replaceAll(/1+/gu, (ones) => String(ones.length))
 }
 
 /**
@@ -70,8 +70,9 @@ export function framesOf(part: number, pace: Readonly<Pace> = PACE): Frame[] {
     legs.push({ from: ply - 1, ms: pace.slide, to: ply }, { from: ply, ms: stay, to: ply })
   }
   legs.push({ from: part, ms: pace.back, to: 0 })
-  return legs.flatMap(({ from, ms, to }) => Array.from({ length: Math.round(ms / pace.frame) }, (_, at) =>
-    ({ from, span: ms, t: (at + 1) * pace.frame, to })))
+  return legs.flatMap(({ from, ms, to }) =>
+    Array.from({ length: Math.round(ms / pace.frame) }, (_, at) => ({ from, span: ms, t: (at + 1) * pace.frame, to }))
+  )
 }
 
 /**
@@ -82,9 +83,9 @@ export function matchOf(front: Front): Match {
   const side = (game: Game): Match['submitted'] => {
     const positions = front.example[game]
     return {
-      headers    : {},
-      moves      : front.moves[game].slice(0, positions.length - 1),
-      placements : positions.map(position => placementOf(position))
+      headers: {},
+      moves: front.moves[game].slice(0, positions.length - 1),
+      placements: positions.map((position) => placementOf(position))
     }
   }
   const { length, start } = front.example.run

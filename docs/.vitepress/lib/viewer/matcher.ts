@@ -1,5 +1,5 @@
-import type { InitInput }          from '../games/crate/scotch.js'
-import { type Game, loadReader }   from '../games/readers.ts'
+import type { InitInput } from '../games/crate/scotch.js'
+import { type Game, loadReader } from '../games/readers.ts'
 import { type Matches, Published } from '../games/store.ts'
 
 /**
@@ -8,9 +8,9 @@ import { type Matches, Published } from '../games/store.ts'
  * every request goes through.
  */
 export interface Sources {
-  fetch?  : typeof globalThis.fetch
-  module? : InitInput
-  origin? : string
+  fetch?: typeof globalThis.fetch
+  module?: InitInput
+  origin?: string
 }
 
 /**
@@ -18,8 +18,7 @@ export interface Sources {
  * with, in the order `scotch match game` ranks them, or the line naming why
  * it makes no match.
  */
-export type Submission = { matches: Matches, problem?: undefined }
-                       | { matches?: undefined, problem: string }
+export type Submission = { matches: Matches; problem?: undefined } | { matches?: undefined; problem: string }
 
 /**
  * Reads the message an error carries, or the value thrown in its place as text.
@@ -42,9 +41,9 @@ export function unreadable(name: string, error: unknown): { problem: string } {
  * store file before a game is submitted.
  */
 export class Matcher {
-  private published?       : Promise<Published>
-  private reader?          : ReturnType<typeof loadReader>
-  private readonly sources : Sources
+  private published?: Promise<Published>
+  private reader?: ReturnType<typeof loadReader>
+  private readonly sources: Sources
 
   constructor(sources: Sources = {}) {
     this.sources = sources
@@ -63,12 +62,12 @@ export class Matcher {
    *   text : The PGN text.
    */
   async submit(name: string, text: string): Promise<Submission> {
-    const read = await (this.reader ??= loadReader(
-      this.sources.module ?? new URL('../games/crate/scotch_bg.wasm', import.meta.url)
-    )).catch((error: unknown) => {
-      this.reader = undefined
-      return messageOf(error)
-    })
+    const read = await (this.reader ??= loadReader(this.sources.module ?? new URL('../games/crate/scotch_bg.wasm', import.meta.url))).catch(
+      (error: unknown) => {
+        this.reader = undefined
+        return messageOf(error)
+      }
+    )
     if (typeof read === 'string') return { problem: `Cannot load the reader: ${read}` }
     let games: Game[]
     try {

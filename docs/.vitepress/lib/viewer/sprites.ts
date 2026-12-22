@@ -1,6 +1,6 @@
-import { smooth, smoother }             from '../motion/timing.ts'
-import { type Piece, ringed }           from '../site/pieces.ts'
-import { HALO, matrixOf }               from './drawing.ts'
+import { smooth, smoother } from '../motion/timing.ts'
+import { type Piece, ringed } from '../site/pieces.ts'
+import { HALO, matrixOf } from './drawing.ts'
 import { SQUARE, type Trail, cornerOf } from './trail.ts'
 
 /**
@@ -8,11 +8,11 @@ import { SQUARE, type Trail, cornerOf } from './trail.ts'
  * the move that planned it, or none for a turn back.
  */
 export interface Fade {
-  a0   : number
-  a1   : number
-  plan : Plan | undefined
-  t0   : number
-  t1   : number
+  a0: number
+  a1: number
+  plan: Plan | undefined
+  t0: number
+  t1: number
 }
 
 /**
@@ -21,14 +21,14 @@ export interface Fade {
  * a later move of the same jump was joined onto it from.
  */
 export interface Leg {
-  batch  : number
-  from   : number
-  merged : { from: number, t1: number, trail: Trail }[]
-  plan   : Plan | undefined
-  t0     : number
-  t1     : number
-  ties   : Tie[]
-  trail  : Trail
+  batch: number
+  from: number
+  merged: { from: number; t1: number; trail: Trail }[]
+  plan: Plan | undefined
+  t0: number
+  t1: number
+  ties: Tie[]
+  trail: Trail
 }
 
 /**
@@ -37,27 +37,27 @@ export interface Leg {
  * made, the leg it joined onto inside a jump, and when it starts and lands.
  */
 export interface Plan {
-  a       : number
-  after   : Map<number, Sprite>
-  b       : number
-  batch   : number
-  before  : Map<number, Sprite>
-  end     : number
-  fades   : [Sprite, Fade][]
-  legs    : [Sprite, Leg][]
-  made    : Sprite[]
-  merge?  : [Sprite, Leg]
-  t0      : number
+  a: number
+  after: Map<number, Sprite>
+  b: number
+  batch: number
+  before: Map<number, Sprite>
+  end: number
+  fades: [Sprite, Fade][]
+  legs: [Sprite, Leg][]
+  made: Sprite[]
+  merge?: [Sprite, Leg]
+  t0: number
 }
 
 /**
  * Where a piece stands, how large, and how opaque, at one time.
  */
 export interface Pose {
-  a : number
-  s : number
-  x : number
-  y : number
+  a: number
+  s: number
+  x: number
+  y: number
 }
 
 /**
@@ -66,16 +66,16 @@ export interface Pose {
  * when its last of each lands.
  */
 export interface Sprite {
-  end     : number
-  fadeEnd : number
-  fades   : Fade[]
-  legs    : Leg[]
-  live    : boolean
-  node    : SVGGElement
-  piece   : Piece
-  rest    : Pose
-  shown   : number
-  written : Pose
+  end: number
+  fadeEnd: number
+  fades: Fade[]
+  legs: Leg[]
+  live: boolean
+  node: SVGGElement
+  piece: Piece
+  rest: Pose
+  shown: number
+  written: Pose
 }
 
 /**
@@ -83,10 +83,10 @@ export interface Sprite {
  * or starting there, so joining a later move onto the leg moves the fade too.
  */
 export interface Tie {
-  at     : 'end' | 'start'
-  fade   : Fade
-  lead   : number
-  length : number
+  at: 'end' | 'start'
+  fade: Fade
+  lead: number
+  length: number
 }
 
 const SVG = 'http://www.w3.org/2000/svg'
@@ -110,9 +110,7 @@ function alphaAt(sprite: Sprite, t: number): number {
   for (const each of fades) {
     if (each !== fade && each.t0 <= fade.t0 && each.t1 > fade.t0 && (!prev || each.t0 >= prev.t0)) prev = each
   }
-  const from = prev
-             ? prev.a0 + (prev.a1 - prev.a0) * smooth((fade.t0 - prev.t0) / (prev.t1 - prev.t0))
-             : fade.a0
+  const from = prev ? prev.a0 + (prev.a1 - prev.a0) * smooth((fade.t0 - prev.t0) / (prev.t1 - prev.t0)) : fade.a0
   return from + (fade.a1 - from) * smooth((t - fade.t0) / (fade.t1 - fade.t0))
 }
 
@@ -147,16 +145,16 @@ function placeAt(sprite: Sprite, lift: number, pose: Pose, t: number): void {
  */
 function still(node: SVGGElement, piece: Piece): Sprite {
   return {
-    end     : 0,
-    fadeEnd : 0,
-    fades   : [],
-    legs    : [],
-    live    : false,
-    node    : node,
-    piece   : piece,
-    rest    : { a: 1, s: 1, x: 0, y: 0 },
-    shown   : -1,
-    written : { a: Number.NaN, s: Number.NaN, x: Number.NaN, y: Number.NaN }
+    end: 0,
+    fadeEnd: 0,
+    fades: [],
+    legs: [],
+    live: false,
+    node: node,
+    piece: piece,
+    rest: { a: 1, s: 1, x: 0, y: 0 },
+    shown: -1,
+    written: { a: Number.NaN, s: Number.NaN, x: Number.NaN, y: Number.NaN }
   }
 }
 
@@ -175,8 +173,8 @@ export function poseAt(sprite: Sprite, lift: number, pose: Pose, t: number): Pos
  * square holds hidden in a pool until a later piece of its kind takes it.
  */
 export class Sprites {
-  readonly #layer : SVGGElement
-  readonly #pool  : Sprite[] = []
+  readonly #layer: SVGGElement
+  readonly #pool: Sprite[] = []
 
   /**
    * Takes the layer every piece's node is drawn in.
@@ -190,11 +188,13 @@ export class Sprites {
    * them at rest, keyed by the square each stands on.
    */
   get adopted(): Map<number, Sprite> {
-    return new Map([...this.#layer.querySelectorAll<SVGGElement>('[data-piece]')].map(node => {
-      const square = Number(node.dataset.square)
-      const rest   = { a: 1, s: 1, ...cornerOf(square) }
-      return [square, { ...still(node, node.dataset.piece as Piece), rest, shown: 100, written: { ...rest } }]
-    }))
+    return new Map(
+      [...this.#layer.querySelectorAll<SVGGElement>('[data-piece]')].map((node) => {
+        const square = Number(node.dataset.square)
+        const rest = { a: 1, s: 1, ...cornerOf(square) }
+        return [square, { ...still(node, node.dataset.piece as Piece), rest, shown: 100, written: { ...rest } }]
+      })
+    )
   }
 
   /**
@@ -202,13 +202,13 @@ export class Sprites {
    * stands nearest and as the piece it draws, beside how far it stands off that
    * square's corner.
    */
-  get shown(): { off: number, piece: Piece, square: number }[] {
-    return [...this.#layer.children].flatMap(node => {
+  get shown(): { off: number; piece: Piece; square: number }[] {
+    return [...this.#layer.children].flatMap((node) => {
       const matrix = /matrix\(\S+ \S+ \S+ \S+ (\S+) ([^)]+)\)/u.exec(node.getAttribute('transform') ?? '')
       if (node.getAttribute('display') === 'none' || !Number(node.getAttribute('opacity'))) return []
-      const [x, y]      = [Number(matrix?.[1]), Number(matrix?.[2])]
+      const [x, y] = [Number(matrix?.[1]), Number(matrix?.[2])]
       const [file, row] = [Math.round(x / SQUARE), Math.round(y / SQUARE)]
-      const off         = Math.abs(x - file * SQUARE) + Math.abs(y - row * SQUARE)
+      const off = Math.abs(x - file * SQUARE) + Math.abs(y - row * SQUARE)
       return [{ off, piece: (node as SVGGElement).dataset.piece as Piece, square: (7 - row) * 8 + file }]
     })
   }
@@ -219,7 +219,7 @@ export class Sprites {
    * squares' color so it reads on a dark square.
    */
   make(piece: Piece): Sprite {
-    const pooled = this.#pool.findIndex(sprite => sprite.piece === piece)
+    const pooled = this.#pool.findIndex((sprite) => sprite.piece === piece)
     if (pooled >= 0) {
       const sprite = this.#pool.splice(pooled, 1)[0]!
       sprite.node.removeAttribute('display')
@@ -227,7 +227,7 @@ export class Sprites {
     }
     const node = document.createElementNS(SVG, 'g')
     node.dataset.piece = piece
-    node.innerHTML     = ringed(piece, HALO)
+    node.innerHTML = ringed(piece, HALO)
     this.#layer.append(node)
     return still(node, piece)
   }
@@ -247,7 +247,7 @@ export class Sprites {
   retire(sprite: Sprite): void {
     sprite.node.setAttribute('display', 'none')
     sprite.rest.a = 0
-    sprite.shown  = -1
+    sprite.shown = -1
     this.#pool.push(sprite)
   }
 

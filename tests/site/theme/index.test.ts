@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }     from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { type Component, h }        from 'vue'
+import { type Component, h } from 'vue'
 
 import { FIGURE } from '../../../docs/.vitepress/lib/markdown/placements.ts'
 import { VIEWER } from '../../../docs/.vitepress/lib/viewer/page.ts'
 import { Figure } from '../../../docs/.vitepress/theme/components/figure.ts'
-import theme      from '../../../docs/.vitepress/theme/index.ts'
+import theme from '../../../docs/.vitepress/theme/index.ts'
 
 const sheets = vi.hoisted(() => [] as string[])
 
@@ -17,9 +17,7 @@ vi.mock('temml/dist/Temml-Local.css', () => {
 vi.mock('vitepress/theme-without-fonts', () => ({ default: { Layout: 'DefaultLayout' } }))
 vi.mock('../../../docs/.vitepress/theme/layout.ts', () => ({ Layout: 'ScotchLayout' }))
 vi.mock('../../../docs/.vitepress/theme/components/figure.ts', () => ({ Figure: {} }))
-vi.mock('../../../docs/.vitepress/theme/components/viewer/tool.ts', () => ({
-  Tool: { render: () => 'The Viewer' }
-}))
+vi.mock('../../../docs/.vitepress/theme/components/viewer/tool.ts', () => ({ Tool: { render: () => 'The Viewer' } }))
 
 describe('the theme', () => {
   it('extends the default theme without its bundled faces', async () => {
@@ -44,7 +42,7 @@ describe('the theme', () => {
     const component = vi.fn<(name: string, definition: Component) => void>()
     theme.enhanceApp({ app: { component } } as never)
     const [, tool] = component.mock.calls.find(([name]) => name === VIEWER.layout)!
-    const wrapper  = mount({ render: () => h(tool) })
+    const wrapper = mount({ render: () => h(tool) })
     await flushPromises()
     expect(wrapper.text()).toBe('The Viewer')
   })

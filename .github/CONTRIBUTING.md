@@ -7,6 +7,12 @@ Every change to *Scotch* starts from an issue, lands on a branch named for that 
 1. Clone the repository and install its tools through the commands the **[Guide](https://scotch.fyi/guide/)** gives, which install every tool `.mise/config.toml` pins at the checksum `.mise/mise.lock` records
 2. Run `mise doctor project`, which names each condition the clone still lacks beside the command that supplies it
 
+Bun and uv share downloads across worktrees through their default caches. Each worktree has its own `docs/node_modules`, `tests/node_modules` link, and `.venv`. Run `mise run site:install` before the first browser test.
+
+The canvas tests start a muted Chrome session with a fresh profile. Set `AGENT_BROWSER_EXECUTABLE_PATH` if Chrome is outside the usual search path. The tests ignore other browser settings. CI installs the system libraries and fonts and verifies the pinned Chrome headless shell even on a cache hit. `mise lift` updates the archive version and SHA-256 digest together when Chrome for Testing publishes a newer stable release. It also updates both package URLs in `hk.pkl` with the hk version.
+
+An existing `rust/target` directory can keep its contents under the pinned compiler cache. Run `mise x -- mbx adopt --dry-run rust` to preview the move and `mise x -- mbx adopt rust` to make it. The project enables mbx through mise, so no global setup is needed.
+
 The crate under `rust/` builds on Apple silicon, Linux, and WSL 2, since `mbx` ships no build for an Intel Mac.
 
 ## 🧵 Making a Change
@@ -27,6 +33,8 @@ A change to `.github/labels.toml`, a ruleset under `.github/rulesets/`, or `.git
 
 [rustfmt](https://rust-lang.github.io/rustfmt/) settles the form of the crate under `rust/` from its defaults. `mise run rs:format` rewrites the crate to that form, and `mise run rs:check` reports every rewrite rustfmt would make beside every lint [Clippy](https://doc.rust-lang.org/clippy/) reports under each of the crate's features, its pedantic group included. A lint is turned off in the `[lints]` table of `rust/Cargo.toml`, never by an `allow` or `expect` attribute in the source, and `mise run repo:audit` fails at the line of each such attribute.
 
+After `mise run site:install`, run `mise x -- hk install` to check staged files before each commit. The hook checks for conflict markers and large files, checks TOML syntax and formatting with `taplo`, checks Python with Prose, and checks TypeScript with Oxfmt and Oxlint. Run `mise x -- hk check --all` to check every tracked file. To format TOML, run `mise x -- hk fix --all --step taplo --no-stage`. To format TypeScript, run `mise x -- hk fix --all --step oxfmt --no-stage`.
+
 No TypeScript or Vue file under `docs/.vitepress/` or `tests/site/` carries an `eslint-disable` or `oxlint-disable` comment or a `@ts-ignore`, `@ts-expect-error`, or `@ts-nocheck` directive, and `mise run repo:audit` fails at the line of each one, whereas a lint rule is set aside for the whole site in `docs/.vitepress/config/.oxlintrc.json` and a compiler check in `docs/.vitepress/tsconfig.json`.
 
 ## ⏱️ Checks
@@ -39,16 +47,17 @@ A pull request runs `♟️ CI` wherever it changes a file outside the site's pa
 | `♟️ CI / 🔐 Lockfiles` | `mise lockfile` | `uv.lock`, `.mise/mise.lock`, `rust/Cargo.lock`, `docs/bun.lock`, or the lockfile beside a task script drifts from its manifest |
 | `♟️ CI / 🪻 Prose` | `mise check` | *Prose* reports a rewrite or a lint finding, each shown as an annotation on the line it concerns |
 | `♟️ CI / ☂️ Coverage` | `mise coverage` | A test fails under coverage, or the suite covers less than 95% of the package |
+| `♟️ CI / 📦 Wheel` | `mise run py:wheel` | A clean install lacks the extension or a public command, or ships repository checks or pin tooling |
 | `♟️ CI / 📋 Audit` | `mise run repo:audit` | A check under `src/scotch/repo/` finds an inline suppression in a tracked file, such as a comment in the Python silencing *Prose* or an `allow` attribute in the crate, a file stating a fact otherwise than its source does, such as a pin, a label, a ruleset's required check, or a row of this table, or a task alias that a command or a command alias of the pinned mise also takes, where `mise <alias>` would run that command rather than the task |
-| `♟️ CI / 🔦 Workflows` | `mise run repo:lint` | [zizmor](https://docs.zizmor.sh/) reports a finding in a workflow or in the composite action |
+| `♟️ CI / 🔦 Workflows` | `mise run repo:lint` | `taplo` reports a syntax or formatting error in a TOML file, or [`zizmor`](https://docs.zizmor.sh/) reports a finding in a workflow or in the composite action |
 | `♟️ CI / 📎 Clippy` | `mise run rs:check` | rustfmt reports a rewrite in the crate under `rust/`, or [Clippy](https://doc.rust-lang.org/clippy/) reports a lint under any of its features |
-| `♟️ CI / 🦀 Crate` | `mise run rs:test` | A test of the crate under `rust/` fails |
+| `♟️ CI / 🦀 Crate` | `mise run rs:test` | A test under cargo-nextest or a doctest under `cargo test --doc` fails |
 | `♟️ Site / 📰 Press` | `mise press` | VitePress fails to build a page, or a link between pages leads nowhere |
 | `♟️ Site / 🔗 Links` | `mise links` | A link, an asset, or a heading fragment in the site the `📰 Press` row built, the README, or this guide names nothing the build wrote |
 | `♟️ Site / ☂️ Coverage` | `mise run site:coverage` | A site test fails under coverage, or the site's coverage falls below 95% on statements, branches, functions, or lines |
 | `♟️ Site / 📋 Audit` | `mise run repo:audit` | The same checks the `♟️ CI` row runs, among them the regions and footnotes of each page under `docs/pages/` |
 | `♟️ Site / ✂️ Knip` | `mise cruft` | knip reports an unused file, export, or dependency in the site and its suite, or an import cycle |
-| `♟️ Site / ⚓ Oxlint` | `mise lint` | Oxlint reports a finding in the site's TypeScript |
+| `♟️ Site / ⚓ Oxlint` | `mise lint` | Oxfmt would reformat a TypeScript file or Oxlint reports a finding in the site's TypeScript |
 | `♟️ Site / 🧷 Types` | `mise typecheck` | `tsc` reports a type error in the site's TypeScript, or a single-file component appears that `tsc` cannot read |
 
 Each workflow ends on a `🖋️ Scoresheet` gate that waits on every row and fails where any of them fails, and the ruleset on `main` requires that one check, on a branch up to date with `main`, so a pull request merges once every workflow it ran has passed. On a laptop, `mise ci` runs every row's task of both workflows in one go.

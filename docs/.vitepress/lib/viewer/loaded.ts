@@ -1,8 +1,8 @@
 import { clamp } from '@vueuse/core'
 
-import type { CornerMark }              from '../data/corner.ts'
-import type { Match, Side }             from './examples.ts'
-import * as games                       from './games.ts'
+import type { CornerMark } from '../data/corner.ts'
+import type { Match, Side } from './examples.ts'
+import * as games from './games.ts'
 import { type Hop, moveTo, standingOf } from './placements.ts'
 
 /**
@@ -10,8 +10,8 @@ import { type Hop, moveTo, standingOf } from './placements.ts'
  * cursor that reaches it in either game.
  */
 export interface Pair {
-  stored    : number
-  submitted : number
+  stored: number
+  submitted: number
 }
 
 /**
@@ -25,10 +25,10 @@ export type Party = (typeof PARTIES)[number]
  * part, one past the last.
  */
 export interface Shared {
-  last   : number
-  length : number
-  meet   : number
-  part   : number
+  last: number
+  length: number
+  meet: number
+  part: number
 }
 
 /**
@@ -38,10 +38,10 @@ export interface Shared {
  * the live region reads.
  */
 export interface Status {
-  count : string
-  line  : string
-  say   : string
-  short : string
+  count: string
+  line: string
+  say: string
+  short: string
 }
 
 /**
@@ -64,10 +64,10 @@ export const PARTIES = ['submitted', 'stored'] as const
  * boards stand, each naming the game beside the color its board, its sheet,
  * and its moves take.
  */
-export const GAME_MARKS: readonly CornerMark[] = PARTIES.map(party => ({
-  key   : null,
-  label : { stored: 'The stored game', submitted: 'Your game' }[party],
-  tone  : `var(--sc-${party})`
+export const GAME_MARKS: readonly CornerMark[] = PARTIES.map((party) => ({
+  key: null,
+  label: { stored: 'The stored game', submitted: 'Your game' }[party],
+  tone: `var(--sc-${party})`
 }))
 
 /**
@@ -75,13 +75,9 @@ export const GAME_MARKS: readonly CornerMark[] = PARTIES.map(party => ({
  * it lands, the square it left, and the square it reached, beside the cursor
  * that reaches it.
  */
-function movesBefore(
-  plies   : number,
-  side    : Side,
-  reachOf : (ply: number) => number
-): { key: string, reach: number }[] {
+function movesBefore(plies: number, side: Side, reachOf: (ply: number) => number): { key: string; reach: number }[] {
   return Array.from({ length: Math.max(0, plies) }, (_, at) => {
-    const hop   = moveTo(side.placements, at + 1)
+    const hop = moveTo(side.placements, at + 1)
     const piece = hop && standingOf(side.placements[at + 1]!)[hop.to]
     return hop ? [{ key: `${piece} ${hop.from} ${hop.to}`, reach: reachOf(at + 1) }] : []
   }).flat()
@@ -94,9 +90,9 @@ function movesBefore(
  */
 function pairsOf(match: Match, offset: number, shared?: Shared): Pair[] {
   if (!shared || !match.stored) return []
-  const left = movesBefore(shared.meet + offset, match.stored, ply => ply - offset)
-  return movesBefore(shared.meet, match.submitted, ply => ply).flatMap(({ key, reach }) => {
-    const at   = left.findIndex(move => move.key === key)
+  const left = movesBefore(shared.meet + offset, match.stored, (ply) => ply - offset)
+  return movesBefore(shared.meet, match.submitted, (ply) => ply).flatMap(({ key, reach }) => {
+    const at = left.findIndex((move) => move.key === key)
     const twin = at < 0 ? undefined : left.splice(at, 1)[0]!.reach
     return twin === undefined || twin === reach ? [] : [{ stored: twin, submitted: reach }]
   })
@@ -117,15 +113,15 @@ function plyAt(cursor: number, offset: number, party: Party): number {
  * both boards and a cursor past one game's end leaves the other moving.
  */
 export class Loaded {
-  readonly first   : number
-  readonly last    : number
-  readonly leaving : string | undefined
-  readonly match   : Match
-  readonly offset  : number
-  readonly pairs   : readonly Pair[]
-  readonly partAt  : number | undefined
-  readonly parting : string | undefined
-  readonly shared  : Shared | undefined
+  readonly first: number
+  readonly last: number
+  readonly leaving: string | undefined
+  readonly match: Match
+  readonly offset: number
+  readonly pairs: readonly Pair[]
+  readonly partAt: number | undefined
+  readonly parting: string | undefined
+  readonly shared: Shared | undefined
 
   /**
    * Reads the cursor's range and the run from a match, the range reaching from
@@ -133,26 +129,19 @@ export class Loaded {
    */
   constructor(match: Match) {
     const { span, stored, submitted } = match
-    const length                      = submitted.moves.length
-    this.match                        = match
-    this.offset                       = span?.offset ?? 0
-    this.first                        = stored && this.offset > 0 ? -this.offset : 0
-    this.last                         = stored ? Math.max(length, stored.moves.length - this.offset) : length
-    this.shared                       = span ? {
-      last   : span.start + span.length - 1,
-      length : span.length,
-      meet   : span.start,
-      part   : span.start + span.length
-    } : undefined
-    this.leaving = this.shared && this.shared.last < length
-                 ? games.numbered(submitted, this.shared.last)
-                 : undefined
+    const length = submitted.moves.length
+    this.match = match
+    this.offset = span?.offset ?? 0
+    this.first = stored && this.offset > 0 ? -this.offset : 0
+    this.last = stored ? Math.max(length, stored.moves.length - this.offset) : length
+    this.shared = span
+      ? { last: span.start + span.length - 1, length: span.length, meet: span.start, part: span.start + span.length }
+      : undefined
+    this.leaving = this.shared && this.shared.last < length ? games.numbered(submitted, this.shared.last) : undefined
     const parted = this.shared && plyAt(this.shared.last, this.offset, 'stored')
-    this.parting = stored && parted !== undefined && parted < stored.moves.length
-                 ? games.numbered(stored, parted)
-                 : undefined
+    this.parting = stored && parted !== undefined && parted < stored.moves.length ? games.numbered(stored, parted) : undefined
     this.partAt = this.shared && Math.min(this.shared.last, this.last)
-    this.pairs  = pairsOf(match, this.offset, this.shared)
+    this.pairs = pairsOf(match, this.offset, this.shared)
   }
 
   /**
@@ -161,12 +150,14 @@ export class Loaded {
    */
   get partings(): Partial<Record<Party, Hop>> {
     if (!this.shared) return {}
-    return Object.fromEntries(PARTIES.flatMap(party => {
-      const side = this.sideOf(party)!
-      const ply  = plyAt(this.shared!.last, this.offset, party)
-      if (ply >= side.moves.length) return []
-      return [[party, moveTo(side.placements, ply + 1)!]]
-    }))
+    return Object.fromEntries(
+      PARTIES.flatMap((party) => {
+        const side = this.sideOf(party)!
+        const ply = plyAt(this.shared!.last, this.offset, party)
+        if (ply >= side.moves.length) return []
+        return [[party, moveTo(side.placements, ply + 1)!]]
+      })
+    )
   }
 
   /**
@@ -184,9 +175,12 @@ export class Loaded {
   differing(cursor: number): number[] {
     if (!this.shared || cursor <= this.shared.last) return []
     if (!this.has('stored', cursor) || !this.has('submitted', cursor)) return []
-    const stored    = standingOf(this.match.stored!.placements[this.plyOf('stored', cursor)]!)
+    const stored = standingOf(this.match.stored!.placements[this.plyOf('stored', cursor)]!)
     const submitted = standingOf(this.match.submitted.placements[this.plyOf('submitted', cursor)]!)
-    return submitted.keys().filter(square => submitted[square] !== stored[square]).toArray()
+    return submitted
+      .keys()
+      .filter((square) => submitted[square] !== stored[square])
+      .toArray()
   }
 
   /**
@@ -232,25 +226,22 @@ export class Loaded {
     if (!this.shared) return this.#alone(ply)
     const { last, length, meet, part } = this.shared
     if (this.sharing(cursor)) {
-      const at   = cursor - meet + 1
-      const next = cursor === last && this.parting && !covered
-                 ? `, and the stored game played ${this.parting} next`
-                 : ''
+      const at = cursor - meet + 1
+      const next = cursor === last && this.parting && !covered ? `, and the stored game played ${this.parting} next` : ''
       return {
-        count : '',
-        line  : `Ply ${ply} · same position · ${at} of ${length}`,
-        say   : `Ply ${ply}, one position, ${at} of the ${length} the two share${next}.`,
-        short : `Same position · ${at} of ${length}`
+        count: '',
+        line: `Ply ${ply} · same position · ${at} of ${length}`,
+        say: `Ply ${ply}, one position, ${at} of the ${length} the two share${next}.`,
+        short: `Same position · ${at} of ${length}`
       }
     }
-    const moves = `${this.#moveAt('submitted', cursor)} in the submitted game, `
-                + `${this.#moveAt('stored', cursor)} in the stored game`
+    const moves = `${this.#moveAt('submitted', cursor)} in the submitted game, ${this.#moveAt('stored', cursor)} in the stored game`
     if (cursor < meet) {
       return {
-        count : '',
-        line  : `Ply ${ply} · they meet at ply ${meet}`,
-        say   : `Ply ${ply}, ${moves}. They meet at ply ${meet}.`,
-        short : `Different · meet at ply ${meet}`
+        count: '',
+        line: `Ply ${ply} · they meet at ply ${meet}`,
+        say: `Ply ${ply}, ${moves}. They meet at ply ${meet}.`,
+        short: `Different · meet at ply ${meet}`
       }
     }
     return this.#parted(cursor, moves, part, ply)
@@ -259,10 +250,10 @@ export class Loaded {
   #alone(ply: number): Status {
     const move = ply ? `, ${games.numbered(this.match.submitted, ply - 1)}` : ', the starting position'
     return {
-      count : '',
-      line  : `Ply ${ply} of ${this.match.submitted.moves.length}`,
-      say   : `Ply ${ply}${move}. ${NOTHING}.`,
-      short : 'Nothing matched'
+      count: '',
+      line: `Ply ${ply} of ${this.match.submitted.moves.length}`,
+      say: `Ply ${ply}${move}. ${NOTHING}.`,
+      short: 'Nothing matched'
     }
   }
 
@@ -281,10 +272,10 @@ export class Loaded {
     const named = count === 1 ? '1 square differs' : `${count} squares differ`
     const where = this.parting ? `, where the stored game played ${this.parting}` : ''
     return {
-      count : count ? named : '',
-      line  : `Ply ${ply} · parted at ply ${part}${count ? ` · ${named}` : ''}`,
-      say   : `Ply ${ply}, ${moves}. They parted at ply ${part}${where}${count ? `, and ${named}` : ''}.`,
-      short : `Parted at ply ${part}`
+      count: count ? named : '',
+      line: `Ply ${ply} · parted at ply ${part}${count ? ` · ${named}` : ''}`,
+      say: `Ply ${ply}, ${moves}. They parted at ply ${part}${where}${count ? `, and ${named}` : ''}.`,
+      short: `Parted at ply ${part}`
     }
   }
 }

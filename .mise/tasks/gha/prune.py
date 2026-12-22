@@ -2,7 +2,7 @@
 # MISE description = "Delete each cache a newer one replaced"
 """
 Deletes each Actions cache entry a newer entry replaced, which the `🧹
-Prune` job of `♟️ Warm` runs once every Kit job and the Cargo job have
+Prune` job of `♟️ Warm` runs once the Kit, Cargo, and Site jobs have
 succeeded.
 
 The job runs this script on the runner's own `python3`, so it imports the
@@ -12,10 +12,15 @@ standard library alone, and calls the `gh` that `.mise/config.toml` pins.
 from dataclasses import dataclass
 from json        import loads
 from operator    import attrgetter
+from re          import compile
 from subprocess  import run
 from typing      import Self
 
-DATA = ("batches-", "deployed-", "downloads-", "site-", "store-", "total-", "uv-")
+DATA     = ("batches-", "deployed-", "downloads-", "site-", "store-", "total-")
+RUNNER   = r"(?:Linux|macOS|Windows)-(?:X64|ARM64|X86|ARM)"
+PLATFORM = compile(
+    rf"(?:bun|uv)-{RUNNER}-[0-9a-f]{{64}}|chrome-{RUNNER}-[0-9]+(?:\.[0-9]+){{3}}"
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -45,8 +50,9 @@ class Entry:
     opens on the runner's platform and architecture, then `-mbx-`, the
     cache generation, the toolchain's hash, and the commit, which a dispatch
     save follows with its run, and for a download or batch cache opens on
-    `batches-`, `deployed-`, `downloads-`, `site-`, `store-`, `total-`, or
-    `uv-`.
+    `batches-`, `deployed-`, `downloads-`, `site-`, `store-`, or `total-`.
+    The `bun-`, `chrome-`, and `uv-` keys name the runner's system
+    and architecture before the lockfile hash or browser revision.
     """
 
     ref: str
@@ -72,12 +78,17 @@ class Entry:
         - For an `mbx` cache, the runner's platform and architecture ahead
           of `-mbx-` in the key `jdx/mr-boxington-action` writes, whichever
           generation, toolchain, commit, or dispatch run an older key names
-        - For a deploy, download, batch, site, store, total, or uv cache,
+        - For Bun, Chrome, and uv, the tool and the runner platform
+          preceding the lockfile hash or browser revision
+        - For a deploy, download, batch, site, store, or total cache,
           its first field, since each save holds all the work an earlier
           one held and every key after the first field names the inputs it
           was saved for
         """
         fields = self.key.split("-")
+
+        if PLATFORM.fullmatch(self.key):
+            return self.ref, self.key.rpartition("-")[0]
 
         if self.key.startswith(DATA):
             return self.ref, fields[0]
@@ -123,8 +134,8 @@ class Store:
         `Swatinem/rust-cache` saved, whose keys open on the `mise-v1-` and
         `v0-rust-` prefixes they write, the ones `jdx/mr-boxington-action`
         saved, with `-mbx-` in the key, and the ones the Deploy and Warm
-        workflows saved under `DATA`, through `gh cache list`, whose `--jq`
-        filter renames each field to the one `Entry` declares.
+        workflows saved under `DATA` or `PLATFORM`, through `gh cache list`,
+        whose `--jq` filter renames each field to the one `Entry` declares.
         """
         listing = run(
             [
@@ -141,6 +152,7 @@ class Store:
                 Entry(**entry)
                 for entry in loads(listing.stdout)
                 if entry["key"].startswith(("mise-v1-", "v0-rust-", *DATA))
+                or PLATFORM.fullmatch(entry["key"])
                 or "-mbx-" in entry["key"]
             )
         )

@@ -1,0 +1,33 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Install the wheel with only runtime dependencies and check the extension, public commands, and absence of repository tooling"
+#MISE sources     = ["pyproject.toml", "rust/**", "src/**", "uv.lock", "!@gitignore"]
+
+uv run --exact --locked --isolated --no-dev --no-editable --reinstall-package scotch \
+  python -I - <<'PY'
+from importlib import import_module
+from importlib.machinery import ExtensionFileLoader
+from importlib.util import find_spec
+from subprocess import run
+from sys import prefix
+
+from scotch.cli import app
+from scotch.games import readers
+
+if not isinstance(readers.__spec__.loader, ExtensionFileLoader):
+    raise SystemExit("Missing native extension")
+
+for module in (
+    "repo", "pins", "cli.apply", "cli.audit", "cli.lift", "cli.render",
+    "docs.inventory", "docs.reference"
+):
+    if find_spec(f"scotch.{module}") is not None:
+        raise SystemExit(f"Wheel contains scotch.{module}")
+
+for verb in ("cite", "fetch", "index", "match", "show"):
+    import_module(f"scotch.cli.{verb}")
+    if verb not in app:
+        raise SystemExit(f"Missing public command: {verb}")
+
+for args in (["--help"], ["--version"], ["cite", "source", "zobrist1970"]):
+    run(["bin/scotch", *args], check=True, cwd=prefix)
+PY

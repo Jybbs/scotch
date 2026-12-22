@@ -9,13 +9,17 @@
 #MISE   ".vitepress/**",
 #MISE   "bun.lock",
 #MISE   "package.json",
+#MISE   "pages/**",
 #MISE   "!.vitepress/.temp/**",
 #MISE   "!.vitepress/dist/**"
 #MISE ]
 
-component=$(find .vitepress ../tests/site -name '*.vue' -print -quit)
-if [[ -n "$component" ]]; then
-  printf '%s is a single-file component, which tsc cannot read\n' "$component" >&2
+components=$(
+  rg --files --follow -g '*.vue' --hidden --no-config --no-ignore \
+    .vitepress pages ../tests/site || [[ $? == 1 ]]
+)
+if [[ -n "$components" ]]; then
+  printf 'tsc cannot read these single-file components:\n%s\n' "$components" >&2
   exit 1
 fi
-node_modules/.bin/tsc --project .vitepress/tsconfig.json "$@"
+bun --no-orphans run ./node_modules/.bin/tsc --project .vitepress/tsconfig.json "$@"

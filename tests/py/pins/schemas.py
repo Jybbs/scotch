@@ -74,6 +74,12 @@ def test_an_edit_rewrites_each_version_its_spelling_finds_beside_its_name(
             '{"@vitest/coverage-v8": "5.0.5", "vitest" : "5.1.0"}'
         ),
 
+        Spelling.PACKAGE: (
+            "hk", "2.0.0",
+            "package://github.com/jdx/hk/releases/download/v1.2.3/hk@1.2.3#/Config.pkl",
+            "package://github.com/jdx/hk/releases/download/v2.0.0/hk@2.0.0#/Config.pkl"
+        ),
+
         Spelling.REF: (
             "actions/checkout",
             "b" * 40,
@@ -455,6 +461,7 @@ def test_an_edit_reads_back_as_the_version_it_writes(
         Spelling.ASSIGNMENT  : ("python", 'python = "3.14.6"\n'),
         Spelling.INPUT       : ("wranglerVersion", "  wranglerVersion: 4.149.0\n"),
         Spelling.MEMBER      : ("vitest", '{"vitest": "5.0.5"}'),
+        Spelling.PACKAGE     : ("hk", "/hk@1.2.3#/Builtins.pkl"),
         Spelling.REF         : (
             "actions/checkout",
             f"uses: actions/checkout@{'a' * 40}\n"

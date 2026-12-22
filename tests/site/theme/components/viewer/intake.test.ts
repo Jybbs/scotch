@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { type DOMWrapper, type VueWrapper, mount } from '@vue/test-utils'
-import { describe, expect, it }                    from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { Intake } from '../../../../../docs/.vitepress/theme/components/viewer/intake.ts'
 
 /**
  * Mounts the intake, beside its PGN entry.
  */
-function mountedIntake(): { field: DOMWrapper<HTMLTextAreaElement>, wrapper: VueWrapper } {
+function mountedIntake(): { field: DOMWrapper<HTMLTextAreaElement>; wrapper: VueWrapper } {
   const wrapper = mount(Intake, { attachTo: document.body, props: { problem: '' } })
   return { field: wrapper.find('textarea'), wrapper }
 }
@@ -25,15 +25,21 @@ async function pasted(field: DOMWrapper<HTMLTextAreaElement>, text: string): Pro
 
 describe('Intake taking a second game', () => {
   it.each<[string, (field: DOMWrapper<HTMLTextAreaElement>) => unknown]>([
-    ['pasted', field => pasted(field, '1. e4 *')],
-    ['pasted, then edited', async field => {
-      await pasted(field, '1. e4 *')
-      await field.setValue('1. e4 e5 *')
-    }],
-    ['typed', async field => {
-      await field.setValue('1. e4 *')
-      await field.trigger('keydown', { key: 'Enter' })
-    }]
+    ['pasted', (field) => pasted(field, '1. e4 *')],
+    [
+      'pasted, then edited',
+      async (field) => {
+        await pasted(field, '1. e4 *')
+        await field.setValue('1. e4 e5 *')
+      }
+    ],
+    [
+      'typed',
+      async (field) => {
+        await field.setValue('1. e4 *')
+        await field.trigger('keydown', { key: 'Enter' })
+      }
+    ]
   ])('submits a game pasted after one %s by itself', async (_, earlier) => {
     const { field, wrapper } = mountedIntake()
     await earlier(field)

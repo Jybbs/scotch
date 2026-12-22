@@ -36,10 +36,10 @@ source  = ".mise/config.toml"
 
 [[tasks]]
 depends = []
-dir     = "rust"
-file    = ".mise/tasks/rs/wasm"
-name    = "rs:wasm"
-source  = ".mise/tasks/rs/wasm"
+dir = "rust"
+file = ".mise/tasks/rs/wasm"
+name = "rs:wasm"
+source = ".mise/tasks/rs/wasm"
 sources = [
     "../.mise/tasks/py/test",
     "../.github/ISSUE_TEMPLATE/**",

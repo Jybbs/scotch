@@ -1,16 +1,16 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi }     from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { TERMS, addressOf } from '../../../../../docs/.vitepress/lib/reference/terms.ts'
-import { Slip }             from '../../../../../docs/.vitepress/theme/components/reference/slip.ts'
+import { Slip } from '../../../../../docs/.vitepress/theme/components/reference/slip.ts'
 
-function page(): { link: HTMLElement, slip: ReturnType<typeof mount>, unrelated: HTMLElement } {
+function page(): { link: HTMLElement; slip: ReturnType<typeof mount>; unrelated: HTMLElement } {
   document.body.innerHTML = `<a class="sc-term" data-term="ply" href="/reference/terms#ply">ply</a><a class="sc-term" data-term="run" href="/reference/terms#run">run</a><p>Other</p>`
   return {
-    link      : document.querySelector<HTMLElement>('.sc-term')!,
-    slip      : mount(Slip, { attachTo: document.body }),
-    unrelated : document.querySelector('p')!
+    link: document.querySelector<HTMLElement>('.sc-term')!,
+    slip: mount(Slip, { attachTo: document.body }),
+    unrelated: document.querySelector('p')!
   }
 }
 
@@ -29,7 +29,7 @@ describe('Slip', () => {
     expect(page().slip.attributes('data-open')).toBeUndefined()
   })
 
-  it("opens on a term under the pointer with its name, its sentence, and its link", async () => {
+  it('opens on a term under the pointer with its name, its sentence, and its link', async () => {
     const { link, slip } = page()
     over(link)
     await flushPromises()
@@ -43,7 +43,7 @@ describe('Slip', () => {
 
   it('moves from one term to the next without closing', async () => {
     const { link, slip } = page()
-    const other          = document.querySelectorAll<HTMLElement>('.sc-term')[1]!
+    const other = document.querySelectorAll<HTMLElement>('.sc-term')[1]!
     over(link)
     await flushPromises()
     over(link)
@@ -68,18 +68,18 @@ describe('Slip', () => {
 })
 
 describe('Slip, in a zoomed page', () => {
-  it.each([[1, '400px, 128px'], [2, '200px, 68px']])(
-    'places itself below the term in the lengths of a page zoomed %d times',
-    async (zoom, place) => {
-      const { link, slip } = page()
-      vi.spyOn(link, 'getClientRects').mockReturnValue([{ bottom: 120, left: 400, top: 100 }] as unknown as DOMRectList)
-      vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1600)
-      Object.defineProperty(slip.element, 'currentCSSZoom', { value: zoom })
-      over(link)
-      await flushPromises()
-      expect(slip.attributes('style')).toContain(`translate(${place})`)
-    }
-  )
+  it.each([
+    [1, '400px, 128px'],
+    [2, '200px, 68px']
+  ])('places itself below the term in the lengths of a page zoomed %d times', async (zoom, place) => {
+    const { link, slip } = page()
+    vi.spyOn(link, 'getClientRects').mockReturnValue([{ bottom: 120, left: 400, top: 100 }] as unknown as DOMRectList)
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1600)
+    Object.defineProperty(slip.element, 'currentCSSZoom', { value: zoom })
+    over(link)
+    await flushPromises()
+    expect(slip.attributes('style')).toContain(`translate(${place})`)
+  })
 })
 
 describe('Slip, under a finger and the keyboard', () => {

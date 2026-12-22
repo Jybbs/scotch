@@ -6,7 +6,7 @@ type Points = readonly (readonly [number, number])[]
  */
 export function accumulated(counts: readonly number[]): number[] {
   let running = 0
-  return counts.map(count => running += count)
+  return counts.map((count) => (running += count))
 }
 
 /**
@@ -24,9 +24,7 @@ export function counted(count: number): string {
  * first.
  */
 export function pathThrough(points: Points, foot?: Points): string {
-  const line = [...points, ...foot ?? []]
-    .map(([x, y], index) => `${index ? 'L' : 'M'}${tenth(x)} ${tenth(y)}`)
-    .join('')
+  const line = [...points, ...(foot ?? [])].map(([x, y], index) => `${index ? 'L' : 'M'}${tenth(x)} ${tenth(y)}`).join('')
   return foot ? `${line}Z` : line
 }
 
@@ -53,7 +51,7 @@ export function quartiles(totals: readonly number[]): [number, number, number] {
  */
 export function reaching(totals: readonly number[], share: number): number {
   const goal = share * (totals.at(-1) ?? 0)
-  return totals.findIndex(total => total >= goal)
+  return totals.findIndex((total) => total >= goal)
 }
 
 /**
@@ -68,10 +66,10 @@ export function summed(counts: readonly number[]): number {
  * unless told otherwise, a row too short to reach a column counting 0 there.
  */
 export function summedColumns(
-  rows  : readonly (readonly number[])[],
-  width : number = Math.max(0, ...rows.map(row => row.length))
+  rows: readonly (readonly number[])[],
+  width: number = Math.max(0, ...rows.map((row) => row.length))
 ): number[] {
-  return Array.from({ length: width }, (_, column) => summed(rows.map(row => row[column] ?? 0)))
+  return Array.from({ length: width }, (_, column) => summed(rows.map((row) => row[column] ?? 0)))
 }
 
 /**

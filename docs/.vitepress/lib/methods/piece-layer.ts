@@ -1,4 +1,4 @@
-import * as motion  from './motion.ts'
+import * as motion from './motion.ts'
 import * as squares from './squares.ts'
 
 /**
@@ -6,9 +6,10 @@ import * as squares from './squares.ts'
  * transform moves it, hidden until its opacity is written, its drawing filling
  * it, and a ghost's drawing hollow in the dark shade.
  */
-export const PIECE = 'absolute top-0 left-0 size-[12.5%] opacity-0 will-change-[transform,opacity] '
-                   + '[&_svg]:block [&_svg]:size-full data-ghost:[--rf:transparent] '
-                   + 'data-ghost:[--rs:var(--color-dark)]'
+export const PIECE =
+  'absolute top-0 left-0 size-[12.5%] opacity-0 will-change-[transform,opacity] ' +
+  '[&_svg]:block [&_svg]:size-full data-ghost:[--rf:transparent] ' +
+  'data-ghost:[--rs:var(--color-dark)]'
 
 /**
  * The pieces of a board's layer, each node kept by the name it holds, so a
@@ -16,7 +17,7 @@ export const PIECE = 'absolute top-0 left-0 size-[12.5%] opacity-0 will-change-[
  * pawn does when it promotes, is drawn again in place.
  */
 export class PieceLayer {
-  readonly #layer : HTMLElement
+  readonly #layer: HTMLElement
   readonly #nodes = new Map<string, HTMLElement>()
 
   /**
@@ -38,7 +39,7 @@ export class PieceLayer {
     if (found?.dataset.piece === placed.piece) return found
     const node = found ?? document.createElement('span')
     Object.assign(node, { className: PIECE, innerHTML: squares.pieceMarkup(placed.piece) })
-    node.dataset.id    = id
+    node.dataset.id = id
     node.dataset.piece = placed.piece
     node.toggleAttribute('data-ghost', placed.ghost)
     this.#layer.append(node)

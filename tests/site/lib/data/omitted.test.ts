@@ -4,10 +4,13 @@ import * as numbers from '../../../../docs/.vitepress/lib/data/numbers.ts'
 import * as omitted from '../../../../docs/.vitepress/lib/data/omitted.ts'
 
 const SMALL: omitted.FloorCounts = {
-  bins    : [1, 2000, 2500],
-  counts  : [[3, 2, 1, 4], [0, 5, 6, 7]],
-  decades : ['1990s', '2000s'],
-  floor   : 2500
+  bins: [1, 2000, 2500],
+  counts: [
+    [3, 2, 1, 4],
+    [0, 5, 6, 7]
+  ],
+  decades: ['1990s', '2000s'],
+  floor: 2500
 }
 
 const openings = omitted.OMISSIONS.sections.find(({ section }) => section === 'Openings')!
@@ -32,16 +35,16 @@ describe('floorLayout and floorAt', () => {
 
   it('lays the grid, its margin, and its strip across the width', () => {
     expect(layout).toEqual({
-      cell   : (600 - 62 - 92 - 10) / 2,
-      edge   : 62 + 2 * ((600 - 62 - 92 - 10) / 2) + 10,
-      gap    : 10,
-      grid   : 4 * 16 + 10,
-      height : 74 + 30 + 22,
-      left   : 62,
-      margin : 92,
-      row    : 16,
-      strip  : 30,
-      width  : 600
+      cell: (600 - 62 - 92 - 10) / 2,
+      edge: 62 + 2 * ((600 - 62 - 92 - 10) / 2) + 10,
+      gap: 10,
+      grid: 4 * 16 + 10,
+      height: 74 + 30 + 22,
+      left: 62,
+      margin: 92,
+      row: 16,
+      strip: 30,
+      width: 600
     })
     expect(omitted.floorLayout(320, SMALL)).toMatchObject({ left: 52, margin: 46, row: 14 })
     expect(omitted.floorLayout(0, SMALL).cell).toBe(0)
@@ -72,10 +75,11 @@ describe('the ledger', () => {
     expect(files.map(([, count]) => count)).toEqual(files.map(([, count]) => count).toSorted((a, b) => b - a))
   })
 
-  it.each(omitted.KINDS.map(({ key }) => key))('writes the sentence for the %s count', kind => {
+  it.each(omitted.KINDS.map(({ key }) => key))('writes the sentence for the %s count', (kind) => {
     const read = numbers.counted(omitted.readOf(openings))
-    expect(omitted.ledgerSentence(kind, openings))
-      .toMatch(`${numbers.counted(openings[kind])} of the ${read} games the Openings archives hold `)
+    expect(omitted.ledgerSentence(kind, openings)).toMatch(
+      `${numbers.counted(openings[kind])} of the ${read} games the Openings archives hold `
+    )
   })
 
   it('names the unrated games under the floor and a variant by its rules', () => {
@@ -97,8 +101,7 @@ describe('the ledger', () => {
 
   it('writes the sentence the floor reads', () => {
     expect(omitted.floorSentence(2500, omitted.keptAt(2500, SMALL))).toBe(
-      'At a floor of 2,500, 7 of the 28 Openings games dated to a decade reach it, 10 fall under it, '
-      + 'and 11 are rated on neither side.'
+      'At a floor of 2,500, 7 of the 28 Openings games dated to a decade reach it, 10 fall under it, and 11 are rated on neither side.'
     )
   })
 })

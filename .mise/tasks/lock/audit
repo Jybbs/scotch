@@ -3,8 +3,8 @@
 
 source "$MISE_PROJECT_ROOT/.mise/lib/scripts.bash"
 
-uv audit --preview-features audit-command
-each_script uv audit --preview-features audit-command
+uv audit --locked --preview-features audit-command
+each_script uv audit --locked --preview-features audit-command
 cargo-deny --locked --manifest-path rust/Cargo.toml check
 
 tools=$(

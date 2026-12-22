@@ -1,13 +1,13 @@
 import { type ShallowRef, type VNode, defineComponent, h, shallowRef } from 'vue'
 
 import { pointerAt, useChart } from '../../../lib/data/chart.ts'
-import { dimmed }              from '../../../lib/data/corner.ts'
-import { stepped }             from '../../../lib/data/keys.ts'
-import * as numbers            from '../../../lib/data/numbers.ts'
-import * as omitted            from '../../../lib/data/omitted.ts'
-import { Corner }              from './corner.ts'
-import * as parts              from './parts.ts'
-import { Plate, axisLabel }    from './plate.ts'
+import { dimmed } from '../../../lib/data/corner.ts'
+import { stepped } from '../../../lib/data/keys.ts'
+import * as numbers from '../../../lib/data/numbers.ts'
+import * as omitted from '../../../lib/data/omitted.ts'
+import { Corner } from './corner.ts'
+import * as parts from './parts.ts'
+import { Plate, axisLabel } from './plate.ts'
 
 /**
  * What one cell of the grid stands for at the floor drawn: a rating that
@@ -37,8 +37,9 @@ const most = Math.max(...counts.counts.flat())
 /**
  * The games of each row of ratings across every decade, the unrated row last.
  */
-const rows = counts.bins.map((_, bin) => numbers.summed(counts.counts.map(decade => decade[bin]!)))
-  .concat(numbers.summed(counts.counts.map(decade => decade.at(-1)!)))
+const rows = counts.bins
+  .map((_, bin) => numbers.summed(counts.counts.map((decade) => decade[bin]!)))
+  .concat(numbers.summed(counts.counts.map((decade) => decade.at(-1)!)))
 
 /**
  * Draws one rect at `x` and `y` of the grid's cell size or a width of its own.
@@ -53,16 +54,25 @@ function box(attrs: Record<string, unknown>, layout: omitted.FloorLayout, x: num
  * shaded by its games on a log scale and colored by where it stands.
  */
 function cells(floor: number, layout: omitted.FloorLayout, lit: string | null): VNode[] {
-  return counts.counts.flatMap((decade, column) => decade.flatMap((count, bin) => {
-    if (!count) return []
-    const standing = standingOf(bin, floor)
-    return [box({
-      'class'    : CELL,
-      'data-k'   : standing,
-      'data-off' : dimmed(standing, lit),
-      'style'    : { '--sc-data-level': omitted.levelOf(count, most).toFixed(3) }
-    }, layout, numbers.tenth(layout.left + column * layout.cell), rowY(bin, layout))]
-  }))
+  return counts.counts.flatMap((decade, column) =>
+    decade.flatMap((count, bin) => {
+      if (!count) return []
+      const standing = standingOf(bin, floor)
+      return [
+        box(
+          {
+            class: CELL,
+            'data-k': standing,
+            'data-off': dimmed(standing, lit),
+            style: { '--sc-data-level': omitted.levelOf(count, most).toFixed(3) }
+          },
+          layout,
+          numbers.tenth(layout.left + column * layout.cell),
+          rowY(bin, layout)
+        )
+      ]
+    })
+  )
 }
 
 /**
@@ -71,7 +81,9 @@ function cells(floor: number, layout: omitted.FloorLayout, lit: string | null): 
  */
 function dragging(floor: ShallowRef<number>, layout: () => omitted.FloorLayout): Record<string, unknown> {
   let held = false
-  const set = (event: PointerEvent): void => { floor.value = omitted.floorAt(layout(), pointerAt(event).y) }
+  const set = (event: PointerEvent): void => {
+    floor.value = omitted.floorAt(layout(), pointerAt(event).y)
+  }
   return {
     onKeydown: (event: KeyboardEvent) => {
       const at = stepped(omitted.floors.length - 1, event.key, 0, omitted.floors.indexOf(floor.value))
@@ -79,15 +91,21 @@ function dragging(floor: ShallowRef<number>, layout: () => omitted.FloorLayout):
       event.preventDefault()
       floor.value = omitted.floors[at]!
     },
-    onPointercancel : () => { held = false },
-    onPointerdown   : (event: PointerEvent) => {
+    onPointercancel: () => {
+      held = false
+    },
+    onPointerdown: (event: PointerEvent) => {
       held = true
       const target = event.currentTarget as Element
       target.setPointerCapture(event.pointerId)
       set(event)
     },
-    onPointermove : (event: PointerEvent) => { if (held) set(event) },
-    onPointerup   : () => { held = false }
+    onPointermove: (event: PointerEvent) => {
+      if (held) set(event)
+    },
+    onPointerup: () => {
+      held = false
+    }
   }
 }
 
@@ -98,8 +116,8 @@ function dragging(floor: ShallowRef<number>, layout: () => omitted.FloorLayout):
  * margin.
  */
 function labels(floor: number, layout: omitted.FloorLayout): VNode[] {
-  const every   = layout.width < 480 ? 4 : 2
-  const line    = rowY(counts.bins.indexOf(floor), layout) + layout.row
+  const every = layout.width < 480 ? 4 : 2
+  const line = rowY(counts.bins.indexOf(floor), layout) + layout.row
   const ratings = counts.bins.flatMap((low, bin) => {
     const y = rowY(bin, layout) + layout.row / 2 + 3
     if ((low % 500 && low !== 1) || Math.abs(y - line) < 14) return []
@@ -110,9 +128,9 @@ function labels(floor: number, layout: omitted.FloorLayout): VNode[] {
     axisLabel('Unrated', layout.left - 8, rowY(counts.bins.length, layout) + layout.row / 2 + 3),
     axisLabel('Reaching', layout.left - 8, layout.grid + layout.strip - 6),
     axisLabel('All decades', layout.edge, layout.height - 6, 'start'),
-    ...counts.decades.flatMap((name, column) => column % every === 1
-      ? [axisLabel(name, layout.left + (column + 0.5) * layout.cell, layout.height - 6, 'middle')]
-      : [])
+    ...counts.decades.flatMap((name, column) =>
+      column % every === 1 ? [axisLabel(name, layout.left + (column + 0.5) * layout.cell, layout.height - 6, 'middle')] : []
+    )
   ]
 }
 
@@ -125,14 +143,14 @@ function margin(floor: number, layout: omitted.FloorLayout, lit: string | null):
   return rows.map((games, bin) => {
     const standing = standingOf(bin, floor)
     return h('rect', {
-      'class'    : CELL,
-      'data-k'   : standing,
-      'data-off' : dimmed(standing, lit),
-      'height'   : layout.row - 4,
-      'style'    : { '--sc-data-level': '1' },
-      'width'    : numbers.tenth(Math.max(1, games / peak * layout.margin)),
-      'x'        : numbers.tenth(layout.edge),
-      'y'        : rowY(bin, layout) + 1.5
+      class: CELL,
+      'data-k': standing,
+      'data-off': dimmed(standing, lit),
+      height: layout.row - 4,
+      style: { '--sc-data-level': '1' },
+      width: numbers.tenth(Math.max(1, (games / peak) * layout.margin)),
+      x: numbers.tenth(layout.edge),
+      y: rowY(bin, layout) + 1.5
     })
   })
 }
@@ -152,15 +170,20 @@ function rowY(bin: number, layout: omitted.FloorLayout): number {
  */
 function rule(floor: number, layout: omitted.FloorLayout): VNode {
   const y = rowY(counts.bins.indexOf(floor), layout) + layout.row
-  return h('g', {
-    class     : 'fill-(--sc-data-ink) [&_text]:fill-(--sc-data-page) [&_text]:font-code '
-              + '[&_text]:text-[0.62rem]/[normal] [&_text]:font-semibold [&_text]:tabular-nums',
-    transform : `translate(0 ${y})`
-  }, [
-    h('rect', { height: 2, width: layout.width - layout.left + 6, x: layout.left - 4, y: -1 }),
-    h('rect', { height: 18, rx: 9, width: layout.left - 10, x: 0, y: -9 }),
-    h('text', { 'text-anchor': 'middle', 'x': (layout.left - 10) / 2, 'y': 3.5 }, numbers.counted(floor))
-  ])
+  return h(
+    'g',
+    {
+      class:
+        'fill-(--sc-data-ink) [&_text]:fill-(--sc-data-page) [&_text]:font-code ' +
+        '[&_text]:text-[0.62rem]/[normal] [&_text]:font-semibold [&_text]:tabular-nums',
+      transform: `translate(0 ${y})`
+    },
+    [
+      h('rect', { height: 2, width: layout.width - layout.left + 6, x: layout.left - 4, y: -1 }),
+      h('rect', { height: 18, rx: 9, width: layout.left - 10, x: 0, y: -9 }),
+      h('text', { 'text-anchor': 'middle', x: (layout.left - 10) / 2, y: 3.5 }, numbers.counted(floor))
+    ]
+  )
 }
 
 /**
@@ -180,25 +203,51 @@ function strip(kept: omitted.Kept, layout: omitted.FloorLayout): VNode[] {
   const tall = layout.strip - 10
   return kept.decades.flatMap((games, column) => {
     const share = games / numbers.summed(counts.counts[column]!)
-    const x     = numbers.tenth(layout.left + column * layout.cell)
+    const x = numbers.tenth(layout.left + column * layout.cell)
     const width = numbers.tenth(layout.cell - 1)
     return [
       h('rect', {
-        class  : 'fill-[color-mix(in_oklab,var(--sc-data-rule)_30%,var(--sc-data-page))]',
-        height : tall,
-        width  : width,
-        x      : x,
-        y      : layout.grid + 6
+        class: 'fill-[color-mix(in_oklab,var(--sc-data-rule)_30%,var(--sc-data-page))]',
+        height: tall,
+        width: width,
+        x: x,
+        y: layout.grid + 6
       }),
       h('rect', {
-        class  : 'fill-(--sc-data-link) transition-[height,y] duration-fade ease-glide',
-        height : numbers.tenth(share * tall),
-        width  : width,
-        x      : x,
-        y      : numbers.tenth(layout.grid + 6 + tall - share * tall)
+        class: 'fill-(--sc-data-link) transition-[height,y] duration-fade ease-glide',
+        height: numbers.tenth(share * tall),
+        width: width,
+        x: x,
+        y: numbers.tenth(layout.grid + 6 + tall - share * tall)
       })
     ]
   })
+}
+
+function slider(
+  floor: number,
+  layout: omitted.FloorLayout,
+  lit: string | null,
+  kept: omitted.Kept,
+  handlers: Record<string, unknown>
+): VNode {
+  return h(
+    'svg',
+    {
+      'aria-label': 'The Openings games by decade and by the higher of their two ratings',
+      'aria-valuemax': omitted.floors.at(-1),
+      'aria-valuemin': omitted.floors[0],
+      'aria-valuenow': floor,
+      class: [parts.SVG, 'cursor-ns-resize touch-none'],
+      height: layout.height,
+      role: 'slider',
+      tabindex: 0,
+      viewBox: `0 0 ${layout.width} ${layout.height}`,
+      width: layout.width,
+      ...handlers
+    },
+    [...cells(floor, layout, lit), ...margin(floor, layout, lit), ...strip(kept, layout), ...labels(floor, layout), rule(floor, layout)]
+  )
 }
 
 /**
@@ -208,54 +257,43 @@ function strip(kept: omitted.Kept, layout: omitted.FloorLayout): VNode[] {
  * the share kept, all following a floor dragged up or down the grid.
  */
 export const RatingFloor = defineComponent({
-  name  : 'ScotchRatingFloor',
-  setup : () => {
-    const floor                           = shallowRef(counts.floor)
-    const lit                             = shallowRef<string | null>(null)
+  name: 'ScotchRatingFloor',
+  setup: () => {
+    const floor = shallowRef(counts.floor)
+    const lit = shallowRef<string | null>(null)
     const { chart, layout, sized, style } = useChart(omitted.floorLayout)
-    const handlers                        = dragging(floor, () => layout.value)
+    const handlers = dragging(floor, () => layout.value)
 
     return (): VNode => {
       const kept = omitted.keptAt(floor.value)
-      return h(Plate, {
-        big      : numbers.percent(kept.kept / kept.total),
-        readings : [
-          ['Floor', numbers.counted(floor.value)],
-          ['Kept', numbers.counted(kept.kept)],
-          ['Under the floor', numbers.counted(kept.under)],
-          ['Unrated', numbers.counted(kept.unrated)]
-        ],
-        say: omitted.floorSentence(floor.value, kept)
-      }, () => h('div', {
-        class: 'grid gap-2 [--sc-data-ramp:linear-gradient(90deg,var(--sc-data-tint),var(--sc-data-ink))]'
-      }, [
-        h(Corner, {
-          'items'        : omitted.FLOOR_MARKS,
-          'lit'          : lit.value,
-          'onUpdate:lit' : (key: string | null) => { lit.value = key }
-        }),
-        h('div', { class: parts.CHART, ref: chart, style: style.value }, sized.value
-          ? [h('svg', {
-              'aria-label'    : 'The Openings games by decade and by the higher of their two ratings',
-              'aria-valuemax' : omitted.floors.at(-1),
-              'aria-valuemin' : omitted.floors[0],
-              'aria-valuenow' : floor.value,
-              'class'         : [parts.SVG, 'cursor-ns-resize touch-none'],
-              'height'        : layout.value.height,
-              'role'          : 'slider',
-              'tabindex'      : 0,
-              'viewBox'       : `0 0 ${layout.value.width} ${layout.value.height}`,
-              'width'         : layout.value.width,
-              ...handlers
-            }, [
-              ...cells(floor.value, layout.value, lit.value),
-              ...margin(floor.value, layout.value, lit.value),
-              ...strip(kept, layout.value),
-              ...labels(floor.value, layout.value),
-              rule(floor.value, layout.value)
-            ])]
-          : [])
-      ]))
+      return h(
+        Plate,
+        {
+          big: numbers.percent(kept.kept / kept.total),
+          readings: [
+            ['Floor', numbers.counted(floor.value)],
+            ['Kept', numbers.counted(kept.kept)],
+            ['Under the floor', numbers.counted(kept.under)],
+            ['Unrated', numbers.counted(kept.unrated)]
+          ],
+          say: omitted.floorSentence(floor.value, kept)
+        },
+        () =>
+          h('div', { class: 'grid gap-2 [--sc-data-ramp:linear-gradient(90deg,var(--sc-data-tint),var(--sc-data-ink))]' }, [
+            h(Corner, {
+              items: omitted.FLOOR_MARKS,
+              lit: lit.value,
+              'onUpdate:lit': (key: string | null) => {
+                lit.value = key
+              }
+            }),
+            h(
+              'div',
+              { class: parts.CHART, ref: chart, style: style.value },
+              sized.value ? [slider(floor.value, layout.value, lit.value, kept, handlers)] : []
+            )
+          ])
+      )
     }
   }
 })

@@ -1,14 +1,14 @@
 import { type VNode, defineComponent, h } from 'vue'
 
-import * as typing     from '../../../lib/front/typing.ts'
-import { ENTRY }       from '../../../lib/markdown/front.ts'
-import { printedOf }   from '../../../lib/front/printed.ts'
-import { Loaded }      from '../../../lib/viewer/loaded.ts'
-import methods         from '../../../../pages/methods/index.md?raw'
-import demo            from '../../../../public/matches/demo.json' with { type: 'json' }
-import type { Match }  from '../../../lib/viewer/examples.ts'
-import { Rails }       from '../overview/rails.ts'
-import * as terminal   from './terminal.ts'
+import * as typing from '../../../lib/front/typing.ts'
+import { ENTRY } from '../../../lib/markdown/front.ts'
+import { printedOf } from '../../../lib/front/printed.ts'
+import { Loaded } from '../../../lib/viewer/loaded.ts'
+import methods from '../../../../pages/methods/index.md?raw'
+import demo from '../../../../public/matches/demo.json' with { type: 'json' }
+import type { Match } from '../../../lib/viewer/examples.ts'
+import { Rails } from '../overview/rails.ts'
+import * as terminal from './terminal.ts'
 
 /**
  * How far the rails have filled in: only their tracks, the shared run, or
@@ -34,10 +34,7 @@ const REPLAY = [
 /**
  * The sentence the opening entry leads with, in the display face.
  */
-const SAID = [
-  'max-w-[54ch] font-display text-[length:clamp(1.375rem,1.2rem+1vw,1.75rem)]/[1.3]! font-normal',
-  'text-pretty text-ink'
-]
+const SAID = ['max-w-[54ch] font-display text-[length:clamp(1.375rem,1.2rem+1vw,1.75rem)]/[1.3]! font-normal', 'text-pretty text-ink']
 /**
  * The main clause of the sentence Methods opens on saying what a match is, up
  * to the clause setting out what a run is.
@@ -67,8 +64,8 @@ function linesAt(done: boolean, frame: typing.Frame): VNode[] {
   const cursor = terminal.cursor()
   return [
     prompt([MATCH.command.slice(0, frame.typed), frame.printed ? null : cursor]),
-    ...MATCH.out.slice(0, frame.printed).map(line => terminal.printed(line)),
-    ...done ? [prompt([cursor])] : []
+    ...MATCH.out.slice(0, frame.printed).map((line) => terminal.printed(line)),
+    ...(done ? [prompt([cursor])] : [])
   ]
 }
 
@@ -86,8 +83,8 @@ function prompt(text: (VNode | string | null)[]): VNode {
  */
 function stageOf(typed: typing.Typing): Stage {
   const frame = typed.frames[typed.at.value]!
-  const shown = MATCH.out.slice(0, frame.printed).map(line => line.text)
-  const said  = (word: string): boolean => shown.some(line => line.trimStart().startsWith(word))
+  const shown = MATCH.out.slice(0, frame.printed).map((line) => line.text)
+  const said = (word: string): boolean => shown.some((line) => line.trimStart().startsWith(word))
   if (!typed.playing.value || said('parts')) return 'whole'
   return said('shares') ? 'run' : 'empty'
 }
@@ -104,41 +101,46 @@ export const Opening = defineComponent({
 
   setup: () => {
     const typed = typing.useTyping([MATCH])
-    const last  = typed.frames.length - 1
+    const last = typed.frames.length - 1
 
-    return (): VNode => h('section', { 'class': [ENTRY, 'gap-8'], 'data-entry': '' }, [
-      h('p', {
-        'data-says' : '',
-        'class'     : SAID
-      }, SAYS),
-      h('div', { class: [terminal.SCREEN, 'h-auto grid-rows-[30px_1fr]'], ref: typed.root }, [
-        terminal.bar([
-          h('span', { class: 'mx-auto flex items-center gap-[7px]' }, terminal.lights()),
-          typed.moving.value
-            ? h('button', {
-              'aria-label' : 'Replay the session',
-              'disabled'   : typed.playing.value,
-              'onClick'    : typed.play,
-              'class'      : REPLAY,
-              'type'       : 'button'
-            }, 'Replay')
-            : null
-        ], false, 'justify-between'),
-        h('pre', {
-          'aria-label' : [MATCH.command, ...MATCH.out.map(line => line.text).filter(Boolean)].join('. '),
-          'class'      : [terminal.PRINTED, 'grid content-start wrap-break-word'],
-          'role'       : 'img'
-        }, [
-          h('div', { 'aria-hidden': 'true', 'class': 'invisible col-start-1 row-start-1' },
-            linesAt(true, typed.frames[last]!)),
-          h('div', { class: 'col-start-1 row-start-1' },
-            linesAt(typed.at.value === last, typed.frames[typed.at.value]!))
-        ])
-      ]),
-      h('div', {
-        'data-stage' : stageOf(typed),
-        'class'      : STAGED
-      }, h(Rails, { loaded }))
-    ])
+    return (): VNode =>
+      h('section', { class: [ENTRY, 'gap-8'], 'data-entry': '' }, [
+        h('p', { 'data-says': '', class: SAID }, SAYS),
+        h('div', { class: [terminal.SCREEN, 'h-auto grid-rows-[30px_1fr]'], ref: typed.root }, [
+          terminal.bar(
+            [
+              h('span', { class: 'mx-auto flex items-center gap-[7px]' }, terminal.lights()),
+              typed.moving.value
+                ? h(
+                    'button',
+                    {
+                      'aria-label': 'Replay the session',
+                      disabled: typed.playing.value,
+                      onClick: typed.play,
+                      class: REPLAY,
+                      type: 'button'
+                    },
+                    'Replay'
+                  )
+                : null
+            ],
+            false,
+            'justify-between'
+          ),
+          h(
+            'pre',
+            {
+              'aria-label': [MATCH.command, ...MATCH.out.map((line) => line.text).filter(Boolean)].join('. '),
+              class: [terminal.PRINTED, 'grid content-start wrap-break-word'],
+              role: 'img'
+            },
+            [
+              h('div', { 'aria-hidden': 'true', class: 'invisible col-start-1 row-start-1' }, linesAt(true, typed.frames[last]!)),
+              h('div', { class: 'col-start-1 row-start-1' }, linesAt(typed.at.value === last, typed.frames[typed.at.value]!))
+            ]
+          )
+        ]),
+        h('div', { 'data-stage': stageOf(typed), class: STAGED }, h(Rails, { loaded }))
+      ])
   }
 })

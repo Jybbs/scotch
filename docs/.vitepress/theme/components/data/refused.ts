@@ -38,9 +38,7 @@ function coded(text: string): (VNode | string)[] {
   const parts = text.split(/`([^`]+)`|(--[a-z]+(?: \d+)?)/u)
   return parts.flatMap<VNode | string>((part: string | undefined, at) => {
     if (!part) return []
-    return at % 3
-      ? [h('code', { class: NAMED }, part)]
-      : [part]
+    return at % 3 ? [h('code', { class: NAMED }, part)] : [part]
   })
 }
 
@@ -50,25 +48,42 @@ function coded(text: string): (VNode | string)[] {
  */
 function slip(at: number): VNode {
   const { check, clears, message, when } = refused[at]!
-  return h('div', {
-    'aria-label' : `Refusal ${at + 1}`,
-    'class'      : 'grid animate-unfold gap-2 rounded-[5px] border border-rule bg-raised px-3 pt-2.5 pb-3',
-    'id'         : SLIP,
-    'role'       : 'region'
-  }, [
-    h('b', { class: 'font-display text-[1rem]/[1.25] font-normal text-run' }, check),
-    h('code', {
-      class: 'bg-transparent! bg-none! p-0! font-code text-[0.82rem]/[1.5]! font-medium wrap-anywhere '
-           + 'text-alert! [font-variant-ligatures:none]'
-    }, message),
-    h('dl', {
-      class: 'm-0 grid grid-cols-[minmax(0,1fr)] gap-2.5 p-0 '
-           + '@min-[34rem]:grid-cols-[repeat(2,minmax(0,1fr))] @min-[34rem]:gap-5'
-    }, ([['When', when], ['Clears it', clears]] as const).map(([term, text]) => h('div', [
-      h('dt', { class: LABEL }, term),
-      h('dd', { class: 'mx-0 mt-0.5 mb-0 p-0 font-body text-[0.875rem]/[1.45] font-normal' }, coded(text))
-    ])))
-  ])
+  return h(
+    'div',
+    {
+      'aria-label': `Refusal ${at + 1}`,
+      class: 'grid animate-unfold gap-2 rounded-[5px] border border-rule bg-raised px-3 pt-2.5 pb-3',
+      id: SLIP,
+      role: 'region'
+    },
+    [
+      h('b', { class: 'font-display text-[1rem]/[1.25] font-normal text-run' }, check),
+      h(
+        'code',
+        {
+          class:
+            'bg-transparent! bg-none! p-0! font-code text-[0.82rem]/[1.5]! font-medium wrap-anywhere ' +
+            'text-alert! [font-variant-ligatures:none]'
+        },
+        message
+      ),
+      h(
+        'dl',
+        { class: 'm-0 grid grid-cols-[minmax(0,1fr)] gap-2.5 p-0 @min-[34rem]:grid-cols-[repeat(2,minmax(0,1fr))] @min-[34rem]:gap-5' },
+        (
+          [
+            ['When', when],
+            ['Clears it', clears]
+          ] as const
+        ).map(([term, text]) =>
+          h('div', [
+            h('dt', { class: LABEL }, term),
+            h('dd', { class: 'mx-0 mt-0.5 mb-0 p-0 font-body text-[0.875rem]/[1.45] font-normal' }, coded(text))
+          ])
+        )
+      )
+    ]
+  )
 }
 
 /**
@@ -84,24 +99,31 @@ export const Refused = defineComponent({
     const open = shallowRef<number | null>(null)
     const last = refused.length - 1
 
-    return (): VNode => h('div', { class: '@container grid gap-3.5 text-ink' }, [
-      h('p', { class: 'm-0! p-0 font-body text-[1.0625rem]/[1.9]! font-normal' }, [
-        'A match refuses a file that ',
-        ...refused.flatMap(({ phrase }, at) => [
-          h('span', { class: 'whitespace-nowrap' }, [
-            h('button', {
-              'aria-controls' : SLIP,
-              'aria-expanded' : String(open.value === at),
-              'class'         : TERM,
-              'onClick'       : () => { open.value = open.value === at ? null : at },
-              'type'          : 'button'
-            }, coded(phrase)),
-            at === last ? '.' : ','
-          ]),
-          at === last ? '' : at === last - 1 ? ' or ' : ' '
-        ])
-      ]),
-      open.value === null ? h('div', { id: SLIP }) : slip(open.value)
-    ])
+    return (): VNode =>
+      h('div', { class: '@container grid gap-3.5 text-ink' }, [
+        h('p', { class: 'm-0! p-0 font-body text-[1.0625rem]/[1.9]! font-normal' }, [
+          'A match refuses a file that ',
+          ...refused.flatMap(({ phrase }, at) => [
+            h('span', { class: 'whitespace-nowrap' }, [
+              h(
+                'button',
+                {
+                  'aria-controls': SLIP,
+                  'aria-expanded': String(open.value === at),
+                  class: TERM,
+                  onClick: () => {
+                    open.value = open.value === at ? null : at
+                  },
+                  type: 'button'
+                },
+                coded(phrase)
+              ),
+              at === last ? '.' : ','
+            ]),
+            at === last ? '' : at === last - 1 ? ' or ' : ' '
+          ])
+        ]),
+        open.value === null ? h('div', { id: SLIP }) : slip(open.value)
+      ])
   }
 })

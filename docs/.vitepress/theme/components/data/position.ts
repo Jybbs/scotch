@@ -1,33 +1,29 @@
 import { type VNode, h } from 'vue'
 
-import { piecesAt }         from '../../../lib/viewer/drawing.ts'
+import { piecesAt } from '../../../lib/viewer/drawing.ts'
 import { SQUARE, groundOf } from '../../../lib/viewer/trail.ts'
-import { SHADES }           from '../viewer/parts.ts'
+import { SHADES } from '../viewer/parts.ts'
 
 /**
  * Draws a placement on a board `size` pixels across facing White, its squares
  * shaded as the viewer's board shades them and its pieces at rest.
  */
 export function positionBoard(placement: string, label: string, size: number): VNode {
-  return h('svg', {
-    'aria-label' : label,
-    'class'      : 'overflow-hidden rounded-sm',
-    'height'     : size,
-    'role'       : 'img',
-    'viewBox'    : `0 0 ${8 * SQUARE} ${8 * SQUARE}`,
-    'width'      : size
-  }, [
-    ...groundOf().map(({ shade, x, y }) => h('rect', {
-      'class'      : SHADES[shade],
-      'data-shade' : shade,
-      'height'     : SQUARE,
-      'width'      : SQUARE,
-      'x'          : x,
-      'y'          : y
-    })),
-    ...piecesAt(placement).map(({ markup, transform }) => h('g', {
-      innerHTML : markup,
-      transform : transform
-    }))
-  ])
+  return h(
+    'svg',
+    {
+      'aria-label': label,
+      class: 'overflow-hidden rounded-sm',
+      height: size,
+      role: 'img',
+      viewBox: `0 0 ${8 * SQUARE} ${8 * SQUARE}`,
+      width: size
+    },
+    [
+      ...groundOf().map(({ shade, x, y }) =>
+        h('rect', { class: SHADES[shade], 'data-shade': shade, height: SQUARE, width: SQUARE, x: x, y: y })
+      ),
+      ...piecesAt(placement).map(({ markup, transform }) => h('g', { innerHTML: markup, transform: transform }))
+    ]
+  )
 }

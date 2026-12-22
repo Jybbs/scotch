@@ -1,15 +1,15 @@
-import fs   from 'node:fs'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import { Resvg } from '@resvg/resvg-js'
-import satori    from 'satori'
+import satori from 'satori'
 
-import { titleOf }             from '../site/pages.ts'
-import { cardOf }              from '../site/routes.ts'
+import { titleOf } from '../site/pages.ts'
+import { cardOf } from '../site/routes.ts'
 import { SECTIONS, sectionOf } from '../site/sections.ts'
-import * as draw               from './draw.ts'
-import { editionOf }           from './edition.ts'
-import { facesOf }             from './faces.ts'
+import * as draw from './draw.ts'
+import { editionOf } from './edition.ts'
+import { facesOf } from './faces.ts'
 
 /**
  * What the build hands `buildEnd` that the cards read: the folder the built
@@ -17,9 +17,9 @@ import { facesOf }             from './faces.ts'
  * under it.
  */
 interface Built {
-  outDir : string
-  pages  : readonly string[]
-  srcDir : string
+  outDir: string
+  pages: readonly string[]
+  srcDir: string
 }
 
 /**
@@ -35,12 +35,15 @@ interface Built {
 export function planCards(built: Built, metaUrl: string): Map<string, draw.Tree> {
   const edition = editionOf(metaUrl)
 
-  return new Map(['404.md', ...built.pages].map(page => {
-    const section = sectionOf(page)
-    return [cardOf(page), section
-      ? draw.pageCard(edition, { section, title: titleOf(path.join(built.srcDir, page)) }, SECTIONS)
-      : draw.siteCard(edition)]
-  }))
+  return new Map(
+    ['404.md', ...built.pages].map((page) => {
+      const section = sectionOf(page)
+      return [
+        cardOf(page),
+        section ? draw.pageCard(edition, { section, title: titleOf(path.join(built.srcDir, page)) }, SECTIONS) : draw.siteCard(edition)
+      ]
+    })
+  )
 }
 
 /**
@@ -55,13 +58,15 @@ export async function writeCards(built: Built, metaUrl: string): Promise<string[
   const fonts = facesOf(metaUrl)
   const cards = [...planCards(built, metaUrl)]
 
-  await Promise.all(cards.map(async ([card, tree]) => {
-    const svg  = await satori(tree, { fonts, height: draw.CARD.height, width: draw.CARD.width })
-    const file = path.join(built.outDir, card)
-    const png  = new Resvg(svg).render().asPng()
-    fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(file, png)
-  }))
+  await Promise.all(
+    cards.map(async ([card, tree]) => {
+      const svg = await satori(tree, { fonts, height: draw.CARD.height, width: draw.CARD.width })
+      const file = path.join(built.outDir, card)
+      const png = new Resvg(svg).render().asPng()
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(file, png)
+    })
+  )
 
   return cards.map(([card]) => card)
 }

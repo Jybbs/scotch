@@ -1,20 +1,18 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }     from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, h }       from 'vue'
+import { defineComponent, h } from 'vue'
 
-import { TRACK }            from '../../../../../docs/.vitepress/lib/methods/runs.ts'
+import { TRACK } from '../../../../../docs/.vitepress/lib/methods/runs.ts'
 import { OVERVIEW_WIDGETS } from '../../../../../docs/.vitepress/theme/components/overview/index.ts'
-import { Stops }            from '../../../../../docs/.vitepress/theme/components/overview/stops.ts'
+import { Stops } from '../../../../../docs/.vitepress/theme/components/overview/stops.ts'
 
-const picked = (wrapper: ReturnType<typeof mount>): string =>
-  wrapper.find('[aria-selected=true]').attributes('aria-label')!
+const picked = (wrapper: ReturnType<typeof mount>): string => wrapper.find('[aria-selected=true]').attributes('aria-label')!
 /**
  * Reads the text of each button naming the stop before or after the one
  * picked.
  */
-const goes = (wrapper: ReturnType<typeof mount>): string[] =>
-  wrapper.findAll('button:not([role])').map(one => one.text())
+const goes = (wrapper: ReturnType<typeof mount>): string[] => wrapper.findAll('button:not([role])').map((one) => one.text())
 
 describe('Stops as drawn', () => {
   it('opens on the stop where the demo game meets its match', () => {
@@ -30,12 +28,13 @@ describe('Stops as drawn', () => {
   })
 
   it('names the stops before and after the one picked', () => {
-    expect(goes(mount(Stops)))
-      .toEqual(['← Stop before2 · Building the Index', 'Next stop →4 · The Longest Run'])
+    expect(goes(mount(Stops))).toEqual(['← Stop before2 · Building the Index', 'Next stop →4 · The Longest Run'])
   })
 
-  it('leads the stop picked down from its station in the run\'s color', () => {
-    const leads = mount(Stops).findAll('svg.h-5 path').map(path => path.classes().includes('stroke-run'))
+  it("leads the stop picked down from its station in the run's color", () => {
+    const leads = mount(Stops)
+      .findAll('svg.h-5 path')
+      .map((path) => path.classes().includes('stroke-run'))
     expect(leads).toEqual([false, false, true, false, false])
   })
 })
@@ -55,9 +54,12 @@ describe('Stops as stepped', () => {
   })
 
   it.each([
-    ['ArrowRight', 'The Longest Run'], ['ArrowLeft', 'Building the Index'],
-    ['ArrowDown', 'The Longest Run'], ['ArrowUp', 'Building the Index'],
-    ['End', 'Matches the Rule Passes Over'], ['Home', 'Reading a Game']
+    ['ArrowRight', 'The Longest Run'],
+    ['ArrowLeft', 'Building the Index'],
+    ['ArrowDown', 'The Longest Run'],
+    ['ArrowUp', 'Building the Index'],
+    ['End', 'Matches the Rule Passes Over'],
+    ['Home', 'Reading a Game']
   ])('steps on %s to %s and moves the focus there', async (key, title) => {
     const wrapper = mount(Stops, { attachTo: document.body })
     await wrapper.find('[role=tablist]').trigger('keydown', { key })
@@ -100,7 +102,7 @@ describe('Stops at each stop', () => {
     [2, 'p11', 'translate(300%, 400%)', '4. d4'],
     [3, 'p5', 'translate(300%, 500%)', '21...b6'],
     [4, 'p5', 'translate(200%, 600%)', '22. Bc2']
-  ])('sets stop %i\'s pieces and its move at its ply', async (index, id, square, move) => {
+  ])("sets stop %i's pieces and its move at its ply", async (index, id, square, move) => {
     const wrapper = mount(Stops)
     await wrapper.findAll('[role=tab]')[index]!.trigger('click')
     const piece = wrapper.findAll('[role=img]').at(-1)!.find(`[data-id='${id}']`).element as HTMLElement

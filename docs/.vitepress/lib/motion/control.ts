@@ -1,5 +1,5 @@
 import { defaultDocument, usePreferredReducedMotion, useSessionStorage } from '@vueuse/core'
-import { type ComputedRef, computed, watchEffect }                       from 'vue'
+import { type ComputedRef, computed, watchEffect } from 'vue'
 
 type Choice = (typeof CHOICES)[number]
 
@@ -8,8 +8,8 @@ type Choice = (typeof CHOICES)[number]
  * switch makes.
  */
 export interface Motion {
-  moving : ComputedRef<boolean>
-  toggle : () => void
+  moving: ComputedRef<boolean>
+  toggle: () => void
 }
 
 /**
@@ -34,17 +34,16 @@ export const MOTION_KEY = 'scotch-motion'
  */
 export function useMotion(): Motion {
   const reduced = usePreferredReducedMotion()
-  const choice  = useSessionStorage<Choice>(MOTION_KEY, 'auto', { initOnMounted: true })
-  const moving  = computed(() =>
-    choice.value === 'auto' ? reduced.value !== 'reduce' : choice.value === 'playing')
+  const choice = useSessionStorage<Choice>(MOTION_KEY, 'auto', { initOnMounted: true })
+  const moving = computed(() => (choice.value === 'auto' ? reduced.value !== 'reduce' : choice.value === 'playing'))
 
   watchEffect(() => {
     if (defaultDocument) defaultDocument.documentElement.dataset.motion = moving.value ? 'playing' : 'paused'
   })
 
   return {
-    moving : moving,
-    toggle : () => {
+    moving: moving,
+    toggle: () => {
       choice.value = moving.value ? 'paused' : 'playing'
     }
   }

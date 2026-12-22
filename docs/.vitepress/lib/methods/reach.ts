@@ -1,7 +1,7 @@
 import { accumulated, quartiles } from '../data/numbers.ts'
-import { figureOf }               from '../markdown/figures.ts'
-import rules                      from '../rendered/rules.json' with { type: 'json' }
-import limits                     from '../../../pages/methods/limits.md?raw'
+import { figureOf } from '../markdown/figures.ts'
+import rules from '../rendered/rules.json' with { type: 'json' }
+import limits from '../../../pages/methods/limits.md?raw'
 
 /**
  * The sampled games counted by the length of their longest run, read from the
@@ -10,13 +10,13 @@ import limits                     from '../../../pages/methods/limits.md?raw'
  * half of the games, and the most games any one length holds.
  */
 export interface Spread {
-  counts  : number[]
-  games   : number
-  high    : number
-  longest : number
-  low     : number
-  median  : number
-  tallest : number
+  counts: number[]
+  games: number
+  high: number
+  longest: number
+  low: number
+  median: number
+  tallest: number
 }
 
 /**
@@ -25,18 +25,17 @@ export interface Spread {
  * the games.
  */
 export function reachOf(lengths: readonly number[], page: string): Spread {
-  const longest       = Number(figureOf(page, 'reach-longest'))
-  const counts        = Array.from({ length: longest }, (_, at) =>
-    lengths.filter(each => each === at + 1).length)
+  const longest = Number(figureOf(page, 'reach-longest'))
+  const counts = Array.from({ length: longest }, (_, at) => lengths.filter((each) => each === at + 1).length)
   const [low, , high] = quartiles(accumulated(counts))
   return {
     counts,
-    games   : lengths.length,
-    high    : high + 1,
+    games: lengths.length,
+    high: high + 1,
     longest,
-    low     : low + 1,
-    median  : Number(figureOf(page, 'reach-median')),
-    tallest : Math.max(...counts)
+    low: low + 1,
+    median: Number(figureOf(page, 'reach-median')),
+    tallest: Math.max(...counts)
   }
 }
 

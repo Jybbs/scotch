@@ -20,6 +20,8 @@
     "rules": {
         "import/extensions"           : ["error", "always", {"ignorePackages": true}],
         "import/no-unassigned-import" : ["error", {"allow": ["**/*.css"]}],
+        "max-lines"                   : ["error", {"max": 300, "skipBlankLines": true, "skipComments": true}],
+        "max-lines-per-function"      : ["error", {"max": 50, "skipBlankLines": true, "skipComments": true}],
         "vitest/no-standalone-expect" : [
             "error",
             {"additionalTestBlockFunctions": ["test", "test.each", "test.for"]}

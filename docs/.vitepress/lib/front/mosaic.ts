@@ -1,9 +1,9 @@
 import mark from '../../../assets/mark.svg?raw'
 
 import type { Piece } from '../site/pieces.ts'
-import { seeded }     from './random.ts'
+import { seeded } from './random.ts'
 
-type Box = { height: number, width: number, x: number, y: number }
+type Box = { height: number; width: number; x: number; y: number }
 
 /**
  * One cell of the mosaic, in the mark's own units: its corner and its middle,
@@ -14,19 +14,19 @@ type Box = { height: number, width: number, x: number, y: number }
  * pieces stand inside it, the white one in the part the mark fills.
  */
 export interface Cell {
-  angle    : number
-  at       : number
-  black    : Piece
-  cut      : boolean
-  drift    : number
-  left     : number
-  light    : boolean
-  top      : number
-  white    : Piece
-  x        : number
-  y        : number
-  outside? : Point
-  within?  : Point
+  angle: number
+  at: number
+  black: Piece
+  cut: boolean
+  drift: number
+  left: number
+  light: boolean
+  top: number
+  white: Piece
+  x: number
+  y: number
+  outside?: Point
+  within?: Point
 }
 
 /**
@@ -40,11 +40,11 @@ export type Filled = (x: number, y: number) => boolean
  * and the side of one cell.
  */
 export interface Mosaic {
-  box   : Box
-  cells : readonly Cell[]
-  path  : string
-  rings : readonly (readonly Point[])[]
-  size  : number
+  box: Box
+  cells: readonly Cell[]
+  path: string
+  rings: readonly (readonly Point[])[]
+  size: number
 }
 
 /**
@@ -58,16 +58,16 @@ export interface Mosaic {
  * units of height a cell's drift moves its place in the order by.
  */
 export interface MosaicTuning {
-  cell    : number
-  first   : number
-  jitter  : number
-  least   : number
-  samples : number
-  seed    : number
-  spread  : number
-  toward  : number
-  turn    : number
-  whole   : number
+  cell: number
+  first: number
+  jitter: number
+  least: number
+  samples: number
+  seed: number
+  spread: number
+  toward: number
+  turn: number
+  whole: number
 }
 
 /**
@@ -87,16 +87,16 @@ const STEPS = 8
  * The layout every reader meets, a cell 25 units on a side.
  */
 export const MOSAIC_TUNING: Readonly<MosaicTuning> = {
-  cell    : 25,
-  first   : 0.02,
-  jitter  : 30,
-  least   : 0.2,
-  samples : 6,
-  seed    : 21,
-  spread  : 0.9,
-  toward  : 0.7,
-  turn    : 1.4,
-  whole   : 0.8
+  cell: 25,
+  first: 0.02,
+  jitter: 30,
+  least: 0.2,
+  samples: 6,
+  seed: 21,
+  spread: 0.9,
+  toward: 0.7,
+  turn: 1.4,
+  whole: 0.8
 }
 
 function boxOf(svg: string): Box {
@@ -110,11 +110,14 @@ function boxOf(svg: string): Box {
  * way, in the cell's own units.
  */
 function centersOf(filled: Filled, left: number, top: number, tuning: MosaicTuning): Point[] {
-  const sums = [[0, 0, 0], [0, 0, 0]] as [number, number, number][]
+  const sums = [
+    [0, 0, 0],
+    [0, 0, 0]
+  ] as [number, number, number][]
   for (let a = 0; a < STEPS; a++) {
     for (let b = 0; b < STEPS; b++) {
-      const x   = (a + 0.5) * tuning.cell / STEPS
-      const y   = (b + 0.5) * tuning.cell / STEPS
+      const x = ((a + 0.5) * tuning.cell) / STEPS
+      const y = ((b + 0.5) * tuning.cell) / STEPS
       const sum = sums[filled(left + x, top + y) ? 0 : 1]!
       sum[0] += x
       sum[1] += y
@@ -122,14 +125,14 @@ function centersOf(filled: Filled, left: number, top: number, tuning: MosaicTuni
     }
   }
   const middle = tuning.cell / 2
-  return sums.map(([x, y, count]): Point => count
-    ? [middle + (x / count - middle) * tuning.toward, middle + (y / count - middle) * tuning.toward]
-    : [middle, middle])
+  return sums.map(([x, y, count]): Point =>
+    count ? [middle + (x / count - middle) * tuning.toward, middle + (y / count - middle) * tuning.toward] : [middle, middle]
+  )
 }
 
 function filledShare(filled: Filled, left: number, top: number, tuning: MosaicTuning): number {
   const step = tuning.cell / tuning.samples
-  let count  = 0
+  let count = 0
   for (let a = 0; a < tuning.samples; a++) {
     for (let b = 0; b < tuning.samples; b++) {
       if (filled(left + (a + 0.5) * step, top + (b + 0.5) * step)) count++
@@ -147,13 +150,13 @@ function filledShare(filled: Filled, left: number, top: number, tuning: MosaicTu
  */
 export function insideOf(rings: Mosaic['rings']): Filled {
   const rows = new Map<number, (readonly [number, number])[]>()
-  const row  = (y: number): (readonly [number, number])[] => {
+  const row = (y: number): (readonly [number, number])[] => {
     const crossings = [] as (readonly [number, number])[]
     for (const ring of rings) {
       for (const [index, [ax, ay]] of ring.entries()) {
         const [bx, by] = ring[(index + 1) % ring.length]!
-        const way      = ay <= y && by > y ? 1 : ay > y && by <= y ? -1 : 0
-        if (way) crossings.push([ax + (y - ay) / (by - ay) * (bx - ax), way])
+        const way = ay <= y && by > y ? 1 : ay > y && by <= y ? -1 : 0
+        if (way) crossings.push([ax + ((y - ay) / (by - ay)) * (bx - ax), way])
       }
     }
     rows.set(y, crossings)
@@ -179,12 +182,12 @@ export function insideOf(rings: Mosaic['rings']): Filled {
  *   tuning : How the mosaic is laid out.
  */
 export function mosaicOf(svg = mark, tuning = MOSAIC_TUNING): Mosaic {
-  const box    = boxOf(svg)
-  const path   = / d="([^"]+)"/u.exec(svg)![1]!
-  const rings  = ringsOf(path)
+  const box = boxOf(svg)
+  const path = / d="([^"]+)"/u.exec(svg)![1]!
+  const rings = ringsOf(path)
   const filled = insideOf(rings)
   const random = seeded(tuning.seed)
-  const pick   = (): Piece => KINDS[Math.floor(random() * KINDS.length)]!
+  const pick = (): Piece => KINDS[Math.floor(random() * KINDS.length)]!
   const middle = [box.x + box.width / 2, box.y + box.height / 2] as const
   const cells: Cell[] = []
 
@@ -193,13 +196,13 @@ export function mosaicOf(svg = mark, tuning = MOSAIC_TUNING): Mosaic {
       const share = filledShare(filled, left, top, tuning)
       if (share < tuning.least) continue
       const white = pick()
-      let black   = pick()
+      let black = pick()
       while (black === white) black = pick()
-      const cut   = share < tuning.whole
+      const cut = share < tuning.whole
       const light = random() < 0.5
       const drift = random()
-      const x     = left + tuning.cell / 2
-      const y     = top + tuning.cell / 2
+      const x = left + tuning.cell / 2
+      const y = top + tuning.cell / 2
       const angle = Math.atan2(y - middle[1], x - middle[0]) + (drift - 0.5) * tuning.turn
       const [within, outside] = cut ? centersOf(filled, left, top, tuning) : []
       const lower = black.toLowerCase() as Piece
@@ -209,7 +212,7 @@ export function mosaicOf(svg = mark, tuning = MOSAIC_TUNING): Mosaic {
 
   const place = (cell: Cell): number => cell.drift * tuning.jitter - cell.y
   for (const [rank, cell] of cells.toSorted((a, b) => place(a) - place(b)).entries()) {
-    cell.at = tuning.first + rank / cells.length * tuning.spread
+    cell.at = tuning.first + (rank / cells.length) * tuning.spread
   }
   return { box, cells, path, rings, size: tuning.cell }
 }
@@ -221,18 +224,22 @@ export function mosaicOf(svg = mark, tuning = MOSAIC_TUNING): Mosaic {
  */
 export function ringsOf(path: string): Point[][] {
   const rings: Point[][] = []
-  let ring: Point[]      = []
-  let at: Point          = [0, 0]
+  let ring: Point[] = []
+  let at: Point = [0, 0]
 
   for (const [, command, values] of path.matchAll(/([MLHVQZ])([^MLHVQZ]*)/gu)) {
-    const numbers = values!.trim().split(/[\s,]+/u).filter(Boolean).map(Number)
-    if (command === 'M') ring = [at = [numbers[0]!, numbers[1]!]]
-    if (command === 'L') ring.push(at = [numbers[0]!, numbers[1]!])
-    if (command === 'H') ring.push(at = [numbers[0]!, at[1]])
-    if (command === 'V') ring.push(at = [at[0], numbers[0]!])
+    const numbers = values!
+      .trim()
+      .split(/[\s,]+/u)
+      .filter(Boolean)
+      .map(Number)
+    if (command === 'M') ring = [(at = [numbers[0]!, numbers[1]!])]
+    if (command === 'L') ring.push((at = [numbers[0]!, numbers[1]!]))
+    if (command === 'H') ring.push((at = [numbers[0]!, at[1]]))
+    if (command === 'V') ring.push((at = [at[0], numbers[0]!]))
     if (command === 'Q') {
       const [cx, cy, x, y] = numbers as [number, number, number, number]
-      const [sx, sy]       = at
+      const [sx, sy] = at
       for (let step = 1; step <= STEPS; step++) {
         const t = step / STEPS
         const u = 1 - t

@@ -1,4 +1,4 @@
-import type { Match, Side }   from '../viewer/examples.ts'
+import type { Match, Side } from '../viewer/examples.ts'
 import { type Piece, Store } from './crate/scotch.js'
 import { type Game, mapped } from './readers.ts'
 
@@ -12,12 +12,19 @@ const ORIGIN = 'https://store.scotch.fyi'
 /**
  * What `scotch publish store` writes beside the file it publishes.
  */
-function manifest(value: unknown): { head: number, store: string } {
+function manifest(value: unknown): { head: number; store: string } {
   if (value && typeof value === 'object' && 'store' in value && 'head' in value) {
     const { head, store } = value
     // Magic, two 64-bit counts and a 32-bit count precede the offset tables.
-    if (typeof head === 'number' && Number.isSafeInteger(head) && head > 28 && head <= 0xffff_ffff
-      && typeof store === 'string' && /^[a-f0-9]{16}\.bin$/u.test(store)) return { head, store }
+    if (
+      typeof head === 'number' &&
+      Number.isSafeInteger(head) &&
+      head > 28 &&
+      head <= 0xffff_ffff &&
+      typeof store === 'string' &&
+      /^[a-f0-9]{16}\.bin$/u.test(store)
+    )
+      return { head, store }
   }
   throw new Error('Invalid store manifest')
 }
@@ -34,28 +41,23 @@ type Shelf = readonly Readonly<Record<string, string>>[]
  * the submitted game, whose moves are read only once it is asked for.
  */
 export interface Matches {
-  match : (place: number) => Match
-  ties  : readonly Pick<Side, 'headers'>[]
+  match: (place: number) => Match
+  ties: readonly Pick<Side, 'headers'>[]
 }
 
 /**
  * Reads the bytes of `url` from `from` to the one before `to` through a range
  * request, refusing an answer holding other than the range.
  */
-async function ranged(
-  fetch : typeof globalThis.fetch,
-  from  : bigint,
-  to    : bigint,
-  url   : string
-): Promise<Uint8Array<ArrayBuffer>> {
+async function ranged(fetch: typeof globalThis.fetch, from: bigint, to: bigint, url: string): Promise<Uint8Array<ArrayBuffer>> {
   if (from < 0n || from >= to || to - from > 0xffff_ffffn) throw new Error('Invalid store range')
   const answered = await fetch(url, { headers: { Range: `bytes=${from}-${to - 1n}` } })
   if (answered.status !== 206) throw new Error(`The store answered ${answered.status} to a range request`)
   const range = answered.headers.get('Content-Range')
   if (range !== null) {
     const [, first, last, size] = /^bytes (\d+)-(\d+)\/(\d+|\*)$/iu.exec(range) ?? []
-    if (!first || !last || !size || BigInt(first) !== from || BigInt(last) !== to - 1n
-      || (size !== '*' && BigInt(size) < to)) throw new Error('Invalid store Content-Range')
+    if (!first || !last || !size || BigInt(first) !== from || BigInt(last) !== to - 1n || (size !== '*' && BigInt(size) < to))
+      throw new Error('Invalid store Content-Range')
   }
   const bytes = new Uint8Array(await answered.arrayBuffer())
   if (BigInt(bytes.byteLength) !== to - from) throw new Error('Wrong store range length')
@@ -68,10 +70,19 @@ async function ranged(
  */
 function decoded(bytes: Uint8Array, count: number): Shelf {
   const tags: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-  if (!Array.isArray(tags) || tags.length !== count || !tags.every((record: unknown) =>
-    record !== null && typeof record === 'object' && !Array.isArray(record)
-    && Object.hasOwn(record, 'Result') && Object.values(record).every(value => typeof value === 'string')
-  )) throw new Error('Invalid store tags')
+  if (
+    !Array.isArray(tags) ||
+    tags.length !== count ||
+    !tags.every(
+      (record: unknown) =>
+        record !== null &&
+        typeof record === 'object' &&
+        !Array.isArray(record) &&
+        Object.hasOwn(record, 'Result') &&
+        Object.values(record).every((value) => typeof value === 'string')
+    )
+  )
+    throw new Error('Invalid store tags')
   return tags
 }
 
@@ -88,20 +99,20 @@ function sideOf(game: Game): Side {
  */
 export class Published {
   private static readonly opening = new WeakMap<typeof globalThis.fetch, Map<string, Promise<Published>>>()
-  private static readonly results = new FinalizationRegistry<Published>(owner => owner.release())
+  private static readonly results = new FinalizationRegistry<Published>((owner) => owner.release())
   private users = 0
+  private readonly fetch: typeof globalThis.fetch
+  private readonly head: bigint
   private readonly pending = new Map<string, Promise<void>>()
-  private readonly fetch   : typeof globalThis.fetch
-  private readonly head    : bigint
   private readonly shelves = new Map<number, Shelf>()
-  private readonly store   : Store
-  private readonly url     : string
+  private readonly store: Store
+  private readonly url: string
 
   private constructor(fetch: typeof globalThis.fetch, head: Uint8Array, url: string) {
     this.fetch = fetch
-    this.head  = BigInt(head.byteLength)
+    this.head = BigInt(head.byteLength)
     this.store = new Store(head)
-    this.url   = url
+    this.url = url
   }
 
   /**
@@ -117,20 +128,6 @@ export class Published {
     const published = await current
     published.users += 1
     return published
-  }
-
-  /** Releases a caller, lookup, or outstanding piece without invalidating other readers. */
-  release(): void {
-    this.users -= 1
-    if (this.users === 0) this.store[Symbol.dispose]()
-  }
-
-  private static async load(origin: string, fetch: typeof globalThis.fetch): Promise<Published> {
-    const answered = await fetch(`${origin}/manifest.json`, { cache: 'no-cache' })
-    if (!answered.ok) throw new Error(`The store’s manifest answered ${answered.status}`)
-    const { head, store } = manifest(await answered.json())
-    const url             = `${origin}/${store}`
-    return new Published(fetch, await ranged(fetch, 0n, BigInt(head), url), url)
   }
 
   /**
@@ -153,21 +150,31 @@ export class Published {
     }
   }
 
+  /** Releases a caller, lookup, or outstanding piece without invalidating other readers. */
+  release(): void {
+    this.users -= 1
+    if (this.users === 0) this.store[Symbol.dispose]()
+  }
+
+  private static async load(origin: string, fetch: typeof globalThis.fetch): Promise<Published> {
+    const answered = await fetch(`${origin}/manifest.json`, { cache: 'no-cache' })
+    if (!answered.ok) throw new Error(`The store’s manifest answered ${answered.status}`)
+    const { head, store } = manifest(await answered.json())
+    const url = `${origin}/${store}`
+    return new Published(fetch, await ranged(fetch, 0n, BigInt(head), url), url)
+  }
+
   private async lookup(game: Game): Promise<Matches> {
     const submitted = sideOf(game)
-    const keys      = BigUint64Array.from(game.keys)
-    using first     = await this.settled(() => this.store.best(keys, 1))
-    using more      = first.ties > 0 ? await this.settled(() => this.store.best(keys, first.ties + 1)) : undefined
-    const best      = more ?? first
-    const ties      = best.ties
-    const runs      = mapped(best.runs, run => {
+    const keys = BigUint64Array.from(game.keys)
+    using first = await this.settled(() => this.store.best(keys, 1))
+    using more = first.ties > 0 ? await this.settled(() => this.store.best(keys, first.ties + 1)) : undefined
+    const best = more ?? first
+    const ties = best.ties
+    const runs = mapped(best.runs, (run) => {
       const headers = this.shelves.get(run.piece)?.[run.place]
       if (!headers) throw new Error('Missing stored game headers')
-      return {
-        headers,
-        slot : run.slot,
-        span : { length: run.length, offset: run.offset, start: run.start }
-      }
+      return { headers, slot: run.slot, span: { length: run.length, offset: run.offset, start: run.start } }
     })
     return {
       ties: runs.map(({ headers }) => ({ headers })),
@@ -176,12 +183,7 @@ export class Published {
         const run = runs[place]
         if (!run) return { span: null, stored: null, submitted, ties: 0 }
         using side = this.store.side(run.slot)
-        return {
-          span   : run.span,
-          stored : { headers: run.headers, moves: side.moves, placements: side.placements },
-          submitted,
-          ties
-        }
+        return { span: run.span, stored: { headers: run.headers, moves: side.moves, placements: side.placements }, submitted, ties }
       }
     }
   }
@@ -213,7 +215,7 @@ export class Published {
       return
     }
     const inflated = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
-    const block    = new Uint8Array(await new Response(inflated).arrayBuffer())
+    const block = new Uint8Array(await new Response(inflated).arrayBuffer())
     if (block.length < 4) throw new Error('Missing game piece length')
     const end = 4 + new DataView(block.buffer).getUint32(0, true)
     if (end <= 4 || end >= block.length) throw new Error('Invalid game piece length')
@@ -236,7 +238,7 @@ export class Published {
         complete = true
         return answer
       }
-      await Promise.all(mapped(wanted, piece => this.fetched(piece)))
+      await Promise.all(mapped(wanted, (piece) => this.fetched(piece)))
     } finally {
       if (!complete) answer[Symbol.dispose]()
     }

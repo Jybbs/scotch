@@ -10,8 +10,8 @@ import type { MarkdownRenderer } from 'vitepress'
  *   md: The renderer VitePress builds for the site.
  */
 export function readGitHubMath(md: MarkdownRenderer): void {
-  md.core.ruler.push('scotch-math', state => {
-    for (const child of state.tokens.flatMap(token => token.children ?? [])) {
+  md.core.ruler.push('scotch-math', (state) => {
+    for (const child of state.tokens.flatMap((token) => token.children ?? [])) {
       if (child.type === 'math_inline') child.content = child.content.replace(/^`([^]*)`$/u, '$1')
     }
   })

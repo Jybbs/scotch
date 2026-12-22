@@ -21,7 +21,7 @@ export function pieceKind(piece: Piece): Lowercase<Piece> {
  * The properties of the drawing's own fills, strokes, and stroke widths, each
  * the custom property a `use` of the piece sets to paint over it.
  */
-const PAINT = { 'fill': '--rf', 'stroke': '--rs', 'stroke-width': '--rw' } as const
+const PAINT = { fill: '--rf', stroke: '--rs', 'stroke-width': '--rw' } as const
 
 const PAINT_KEYS = new Set(Object.keys(PAINT))
 
@@ -48,18 +48,17 @@ export function symbolId(piece: Piece): string {
 function paintable(drawing: string): string {
   return drawing.replaceAll(/<(g|path|circle)\b([^>]*?)(\/?)>/gu, (_, name: string, attrs: string, close: string) => {
     const styled = new Map<string, string>()
-    const kept   = [] as string[]
+    const kept = [] as string[]
     for (const [, key, value] of attrs.matchAll(/\s([\w-]+)="([^"]*)"/gu)) {
       if (key === 'style') {
-        for (const [prop, ...rest] of value!.split(';').map(part => part.split(':'))) {
+        for (const [prop, ...rest] of value!.split(';').map((part) => part.split(':'))) {
           if (rest.length > 0) styled.set(prop!.trim(), rest.join(':').trim())
         }
       } else if (PAINT_KEYS.has(key!)) styled.set(key!, value!)
       else if (key !== 'id') kept.push(` ${key}="${value}"`)
     }
-    const painted = Object.entries(PAINT).map(([prop, variable]) =>
-      `${prop}:var(${variable},${styled.get(prop) ?? 'inherit'})`)
-    const others  = [...styled].filter(([prop]) => !PAINT_KEYS.has(prop)).map(([prop, value]) => `${prop}:${value}`)
+    const painted = Object.entries(PAINT).map(([prop, variable]) => `${prop}:var(${variable},${styled.get(prop) ?? 'inherit'})`)
+    const others = [...styled].filter(([prop]) => !PAINT_KEYS.has(prop)).map(([prop, value]) => `${prop}:${value}`)
     return `<${name}${kept.join('')} style="${[...painted, ...others].join(';')}"${close}>`
   })
 }
@@ -69,8 +68,10 @@ function paintable(drawing: string): string {
  * page keeps the copyright and the notice the faces page sets out in full.
  */
 function noticeLine(notice: string): string {
-  return `<!-- The pieces are Colin M.L. Burnett's set, offered under the 3-clause BSD license. `
-       + `Copyright (c) Colin M.L. Burnett. Notice: ${notice} -->`
+  return (
+    `<!-- The pieces are Colin M.L. Burnett's set, offered under the 3-clause BSD license. ` +
+    `Copyright (c) Colin M.L. Burnett. Notice: ${notice} -->`
+  )
 }
 
 /**
@@ -82,8 +83,9 @@ function noticeLine(notice: string): string {
  *   notice : The address of the notice on the faces page.
  */
 export function symbolSet(notice: string): string {
-  const symbols = (Object.keys(DRAWINGS) as Piece[]).map(piece =>
-    `<symbol id="${symbolId(piece)}" viewBox="0 0 45 45">${paintable(DRAWINGS[piece])}</symbol>`)
+  const symbols = (Object.keys(DRAWINGS) as Piece[]).map(
+    (piece) => `<symbol id="${symbolId(piece)}" viewBox="0 0 45 45">${paintable(DRAWINGS[piece])}</symbol>`
+  )
   return `${noticeLine(notice)}${symbols.join('')}`
 }
 
@@ -118,8 +120,7 @@ export function ringed(piece: Piece, halo: string): string {
  */
 export function svgOf(body: string, pixels?: number, viewBox = '0 0 45 45'): string {
   const size = pixels === undefined ? '' : `width="${pixels}" height="${pixels}" `
-  return `<svg xmlns="http://www.w3.org/2000/svg" ${size}viewBox="${viewBox}" aria-hidden="true">`
-       + `${body}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" ${size}viewBox="${viewBox}" aria-hidden="true">${body}</svg>`
 }
 
 /**

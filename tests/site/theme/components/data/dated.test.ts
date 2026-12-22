@@ -1,19 +1,19 @@
 // @vitest-environment happy-dom
-import { mount }                    from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 
-import * as tags      from '../../../../../docs/.vitepress/lib/data/tags.ts'
+import * as tags from '../../../../../docs/.vitepress/lib/data/tags.ts'
 import { DatedBands } from '../../../../../docs/.vitepress/theme/components/data/dated.ts'
-import { pressed }    from '../../../common/keys.ts'
-import { unsized }    from '../../../common/size.ts'
+import { pressed } from '../../../common/keys.ts'
+import { unsized } from '../../../common/size.ts'
 
-vi.mock('@vueuse/core', async original => ({
-  ...await original<typeof import('@vueuse/core')>(),
+vi.mock('@vueuse/core', async (original) => ({
+  ...(await original<typeof import('@vueuse/core')>()),
   useElementSize: (await import('../../../common/size.ts')).useElementSize
 }))
 
 const decades = tags.TAGS.decades
-const layout  = tags.datedLayout(600)
+const layout = tags.datedLayout(600)
 
 describe('DatedBands', () => {
   it('draws nothing until the chart has a width', () => {
@@ -28,7 +28,7 @@ describe('DatedBands', () => {
   })
 
   it('follows the pointer and the arrow keys across the decades, answering no other key', async () => {
-    const drawn  = mount(DatedBands)
+    const drawn = mount(DatedBands)
     const slider = drawn.find('[role="slider"]')
     const clientX = layout.left + 0.5 * layout.cell
     slider.element.dispatchEvent(new PointerEvent('pointermove', { clientX }))

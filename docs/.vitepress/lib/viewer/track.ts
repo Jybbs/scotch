@@ -1,10 +1,10 @@
-import type { ROLES }                                from '../identity/roles.ts'
-import { familyOf }                                  from '../identity/sheet.ts'
-import { IDENTITY }                                  from '../identity/tokens.ts'
-import { white }                                     from '../site/pieces.ts'
+import type { ROLES } from '../identity/roles.ts'
+import { familyOf } from '../identity/sheet.ts'
+import { IDENTITY } from '../identity/tokens.ts'
+import { white } from '../site/pieces.ts'
 import { type Loaded, NOTHING, PARTIES, type Party } from './loaded.ts'
-import { standingOf }                                from './placements.ts'
-import type { Facing }                               from './trail.ts'
+import { standingOf } from './placements.ts'
+import type { Facing } from './trail.ts'
 
 /**
  * The colors the track draws in, by the role each reads.
@@ -23,16 +23,16 @@ export const TRACK = { cell: 5, column: 50, foot: 20, gap: 22, hatch: 6, top: 20
  * The role each of the track's colors reads.
  */
 export const TRACK_ROLES = {
-  glyphDark  : 'glyph_dark',
-  glyphLight : 'glyph_light',
-  ink        : 'ink',
-  page       : 'page',
-  quiet      : 'quiet',
-  rule       : 'rule',
-  run        : 'run',
-  stored     : 'stored',
-  submitted  : 'submitted',
-  tint       : 'tint'
+  glyphDark: 'glyph_dark',
+  glyphLight: 'glyph_light',
+  ink: 'ink',
+  page: 'page',
+  quiet: 'quiet',
+  rule: 'rule',
+  run: 'run',
+  stored: 'stored',
+  submitted: 'submitted',
+  tint: 'tint'
 } as const satisfies Record<string, keyof typeof ROLES>
 /**
  * The side of one glyph, eight squares of a glyph across.
@@ -43,11 +43,7 @@ export const GLYPH = TRACK.cell * 8
  * the stored game's under it past the gap, and the row of the positions the two
  * share midway between them.
  */
-export const ROWS = {
-  shared    : TRACK.top + (GLYPH + TRACK.gap) / 2,
-  stored    : TRACK.top + GLYPH + TRACK.gap,
-  submitted : TRACK.top
-} as const
+export const ROWS = { shared: TRACK.top + (GLYPH + TRACK.gap) / 2, stored: TRACK.top + GLYPH + TRACK.gap, submitted: TRACK.top } as const
 /**
  * The track's height, from the ply numbers over the submitted row to the words
  * under the stored row.
@@ -61,12 +57,12 @@ export const TRACK_HEIGHT = TRACK.top + GLYPH * 2 + TRACK.gap + TRACK.foot
  * each tenth ply.
  */
 function drawColumn(
-  context  : CanvasRenderingContext2D,
-  colors   : TrackColors,
-  cursor   : number,
-  facing   : Facing,
-  loaded   : Loaded,
-  covered? : number
+  context: CanvasRenderingContext2D,
+  colors: TrackColors,
+  cursor: number,
+  facing: Facing,
+  loaded: Loaded,
+  covered?: number
 ): void {
   const x = leftOf(cursor, loaded)
   if (covered !== undefined && cursor > covered && loaded.has('stored', cursor)) {
@@ -111,14 +107,7 @@ function drawCovered(context: CanvasRenderingContext2D, colors: TrackColors, x: 
  * filled square and a white piece a hollow one, on the glyph's own light and
  * dark squares, from Black's side where the boards face it.
  */
-function drawGlyph(
-  context   : CanvasRenderingContext2D,
-  colors    : TrackColors,
-  facing    : Facing,
-  placement : string,
-  x         : number,
-  y         : number
-): void {
+function drawGlyph(context: CanvasRenderingContext2D, colors: TrackColors, facing: Facing, placement: string, x: number, y: number): void {
   const cell = TRACK.cell
   for (let square = 0; square < 64; square++) {
     context.fillStyle = (square + Math.floor(square / 8)) % 2 ? colors.glyphLight : colors.glyphDark
@@ -126,7 +115,7 @@ function drawGlyph(
   }
   for (const [at, piece] of standingOf(placement).entries()) {
     if (!piece) continue
-    const square      = facing === 'black' ? 63 - at : at
+    const square = facing === 'black' ? 63 - at : at
     const [left, top] = [x + (square % 8) * cell, y + (7 - Math.floor(square / 8)) * cell]
     context.fillStyle = colors.ink
     context.fillRect(left + 0.5, top + 0.5, cell - 1, cell - 1)
@@ -141,16 +130,16 @@ function drawGlyph(
  * color, or a dot where the game holds no position at that ply.
  */
 function drawGlyphOf(
-  context : CanvasRenderingContext2D,
-  colors  : TrackColors,
-  cursor  : number,
-  facing  : Facing,
-  loaded  : Loaded,
-  party   : Party,
-  x       : number
+  context: CanvasRenderingContext2D,
+  colors: TrackColors,
+  cursor: number,
+  facing: Facing,
+  loaded: Loaded,
+  party: Party,
+  x: number
 ): void {
   const side = loaded.sideOf(party)
-  const y    = ROWS[party]
+  const y = ROWS[party]
   if (!side) return
   if (!loaded.has(party, cursor)) {
     context.fillStyle = colors.rule
@@ -184,22 +173,19 @@ export function columnOf(cursor: number, loaded: Loaded): number {
  * naming where the two meet and part, or a line saying nothing matched in the
  * stored row, each glyph from the side the boards face.
  */
-export function drawTrack(
-  context  : CanvasRenderingContext2D,
-  colors   : TrackColors,
-  facing   : Facing,
-  loaded   : Loaded,
-  covered? : number
-): void {
+export function drawTrack(context: CanvasRenderingContext2D, colors: TrackColors, facing: Facing, loaded: Loaded, covered?: number): void {
   context.clearRect(0, 0, trackWidth(loaded), TRACK_HEIGHT)
-  context.font         = `500 10px ${familyOf(IDENTITY.faces.code)}`
+  context.font = `500 10px ${familyOf(IDENTITY.faces.code)}`
   context.textBaseline = 'alphabetic'
   for (let cursor = loaded.first; cursor <= loaded.last; cursor++) {
     drawColumn(context, colors, cursor, facing, loaded, covered)
   }
   context.fillStyle = loaded.shared ? colors.run : colors.quiet
   if (loaded.shared) {
-    for (const [cursor, word] of [[loaded.shared.meet, 'MEET'], [loaded.partAt!, 'PART']] as const) {
+    for (const [cursor, word] of [
+      [loaded.shared.meet, 'MEET'],
+      [loaded.partAt!, 'PART']
+    ] as const) {
       context.fillText(word, leftOf(cursor, loaded), TRACK_HEIGHT - 4)
     }
     return
@@ -213,8 +199,8 @@ export function drawTrack(
  * reaching 6 past the glyphs of the rows the match fills, the submitted row's
  * alone where no stored game was matched.
  */
-export function headOf(loaded: Loaded): { height: number, top: number, width: number } {
-  const top    = ROWS.submitted - 6
+export function headOf(loaded: Loaded): { height: number; top: number; width: number } {
+  const top = ROWS.submitted - 6
   const bottom = (loaded.match.stored ? ROWS.stored : ROWS.submitted) + GLYPH + 6
   return { height: bottom - top, top, width: TRACK.column }
 }

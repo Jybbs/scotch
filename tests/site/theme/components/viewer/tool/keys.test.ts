@@ -1,15 +1,13 @@
 // @vitest-environment happy-dom
 import { describe, expect, vi } from 'vitest'
-import { shallowRef }           from 'vue'
+import { shallowRef } from 'vue'
 
 import { EXAMPLES } from '../../../../../../docs/.vitepress/lib/viewer/examples.ts'
-import { pressed }  from '../../../../common/keys.ts'
+import { pressed } from '../../../../common/keys.ts'
 import * as matches from '../../../../common/matches.ts'
-import { test }     from '../../../../common/tool.ts'
+import { test } from '../../../../common/tool.ts'
 
-vi.mock('vitepress', () => ({
-  useData: () => ({ frontmatter: shallowRef({ stats: [{ label: 'Games', value: '435,321' }] }) })
-}))
+vi.mock('vitepress', () => ({ useData: () => ({ frontmatter: shallowRef({ stats: [{ label: 'Games', value: '435,321' }] }) }) }))
 
 const stored = EXAMPLES.match.stored!
 
@@ -20,18 +18,14 @@ describe('Tool as a reader steps it', () => {
     expect(wrapper.find('p:has(> button[title])').text()).toBe(`Same position · 2 of ${matches.shared}`)
     expect(root.style.getPropertyValue('--sc-viewer-step')).not.toBe('0ms')
     expect(await pressed(root, 'Home')).toBe(true)
-    expect([wrapper.find('p:has(> button[title])').text(), root.dataset.shared])
-      .toEqual([`Different · meet at ply ${matches.meet}`, 'no'])
+    expect([wrapper.find('p:has(> button[title])').text(), root.dataset.shared]).toEqual([`Different · meet at ply ${matches.meet}`, 'no'])
     expect(await pressed(root, 'Home')).toBe(false)
   })
 
-  test('captions each board with the start mark at the starting position and with a move after it', async ({
-    tool
-  }) => {
+  test('captions each board with the start mark at the starting position and with a move after it', async ({ tool }) => {
     const { root, wrapper } = tool()
-    const captions          = (): string[] => wrapper.findAll('figcaption > span:last-child')
-      .map(move => move.text())
-    expect(captions().every(move => /^\d+\./u.test(move))).toBe(true)
+    const captions = (): string[] => wrapper.findAll('figcaption > span:last-child').map((move) => move.text())
+    expect(captions().every((move) => /^\d+\./u.test(move))).toBe(true)
     await pressed(root, 'Home')
     expect(captions()).toEqual(['Start', 'Start'])
     expect(wrapper.findAll('figcaption > span:last-child [data-start] svg')).toHaveLength(2)
@@ -63,7 +57,7 @@ describe('Tool as a reader steps it', () => {
 describe('Tool answering Up and Down', () => {
   test('goes to either end on Up and Down outside the sheets and the track', async ({ tool }) => {
     const { root, wrapper } = tool()
-    const slider            = wrapper.find('[role="slider"]')
+    const slider = wrapper.find('[role="slider"]')
     expect(await pressed(root, 'ArrowDown')).toBe(true)
     expect(slider.attributes('aria-valuenow')).toBe(String(EXAMPLES.match.submitted.moves.length))
     expect(await pressed(root, 'ArrowUp')).toBe(true)
@@ -72,14 +66,14 @@ describe('Tool answering Up and Down', () => {
 
   test('steps one ply on Up while focus sits on the track', async ({ tool }) => {
     const { wrapper } = tool()
-    const slider      = wrapper.find('[role="slider"]')
+    const slider = wrapper.find('[role="slider"]')
     expect(await pressed(slider.element, 'ArrowUp')).toBe(true)
     expect(slider.attributes('aria-valuenow')).toBe(String(matches.meet + 1))
   })
 
   test('walks the sheets a row at a time on Up and Down, focus following', async ({ tool }) => {
     const { wrapper } = tool()
-    const move        = wrapper.find('[data-party="stored"][aria-current="step"]').element as HTMLElement
+    const move = wrapper.find('[data-party="stored"][aria-current="step"]').element as HTMLElement
     move.focus()
     expect(await pressed(move, 'ArrowDown')).toBe(true)
     expect(document.activeElement?.textContent).toContain(stored.moves[matches.meet + 1])

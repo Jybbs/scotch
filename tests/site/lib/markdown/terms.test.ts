@@ -1,19 +1,15 @@
 import { createMarkdownRenderer } from 'vitepress'
-import { describe, expect, it }   from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { linkTerms } from '../../../../docs/.vitepress/lib/markdown/terms.ts'
 
-const md    = await createMarkdownRenderer('/tmp', { config: linkTerms })
-const PAGE  = { cleanUrls: true, relativePath: 'methods/runs.md' }
-const LINK  = '<a href="/reference/terms#ply" class="sc-term" data-term="ply">'
+const md = await createMarkdownRenderer('/tmp', { config: linkTerms })
+const PAGE = { cleanUrls: true, relativePath: 'methods/runs.md' }
+const LINK = '<a href="/reference/terms#ply" class="sc-term" data-term="ply">'
 
 describe('linkTerms', () => {
   it.each([
-    [
-      "links a term's first use on a page alone",
-      'One ply, then another ply.\n',
-      `One ${LINK}ply</a>, then another ply.`
-    ],
+    ["links a term's first use on a page alone", 'One ply, then another ply.\n', `One ${LINK}ply</a>, then another ply.`],
     ['keeps the casing and the form of the word it finds', 'Plies add up.\n', `${LINK}Plies</a> add up.`],
     [
       "leaves a term in a heading or a column's header to the next use",

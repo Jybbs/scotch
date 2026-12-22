@@ -3,17 +3,16 @@ import { describe, expect, it } from 'vitest'
 import * as pieces from '../../../../docs/.vitepress/lib/site/pieces.ts'
 
 describe('svgOf', () => {
-  it.each(Object.keys(pieces.DRAWINGS) as pieces.Piece[])('wraps the %s on its 45-unit square', piece => {
+  it.each(Object.keys(pieces.DRAWINGS) as pieces.Piece[])('wraps the %s on its 45-unit square', (piece) => {
     expect(pieces.svgOf(pieces.DRAWINGS[piece])).toBe(
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45" aria-hidden="true">'
-      + `${pieces.DRAWINGS[piece]}</svg>`
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 45 45" aria-hidden="true">${pieces.DRAWINGS[piece]}</svg>`
     )
   })
 
   it('declares its size and shows the part of its square a caller names', () => {
     expect(pieces.svgOf(pieces.DRAWINGS.q, 48, '3.5 2 38 38.5')).toBe(
-        '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="3.5 2 38 38.5" '
-      + `aria-hidden="true">${pieces.DRAWINGS.q}</svg>`
+      '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="3.5 2 38 38.5" ' +
+        `aria-hidden="true">${pieces.DRAWINGS.q}</svg>`
     )
   })
 })
@@ -21,13 +20,14 @@ describe('svgOf', () => {
 const paths = (drawing: string): string[] => [...drawing.matchAll(/ d="([^"]+)"/gu)].map(([, d]) => d!)
 
 const unpainted = (drawing: string): string[] =>
-  [...drawing.matchAll(/\s([\w-]+="[^"]*")/gu)].map(([, attribute]) => attribute!)
-    .filter(attribute => !/^(?:id|style|fill|stroke|stroke-width)=/u.test(attribute))
+  [...drawing.matchAll(/\s([\w-]+="[^"]*")/gu)]
+    .map(([, attribute]) => attribute!)
+    .filter((attribute) => !/^(?:id|style|fill|stroke|stroke-width)=/u.test(attribute))
 
 describe('symbolSet', () => {
   const NOTICE = 'https://scotch.fyi/identity/faces#the-pieces-license'
-  const set    = pieces.symbolSet(NOTICE)
-  const keys   = Object.keys(pieces.DRAWINGS) as pieces.Piece[]
+  const set = pieces.symbolSet(NOTICE)
+  const keys = Object.keys(pieces.DRAWINGS) as pieces.Piece[]
 
   it('opens on the copyright line and a link to the notice', () => {
     expect(set.startsWith('<!-- ')).toBe(true)
@@ -38,12 +38,12 @@ describe('symbolSet', () => {
 
   it('holds one symbol of each of the twelve drawings on its 45-unit square, under a unique id', () => {
     const ids = [...set.matchAll(/<symbol id="([^"]+)" viewBox="0 0 45 45">/gu)].map(([, id]) => id)
-    expect(ids).toEqual(keys.map(piece => pieces.symbolId(piece)))
+    expect(ids).toEqual(keys.map((piece) => pieces.symbolId(piece)))
     expect(new Set(ids).size).toBe(12)
     expect(set).not.toMatch(/ id="(?:white|black)-/u)
   })
 
-  it.each(keys)('keeps every path of the %s and sets each paint through a variable', piece => {
+  it.each(keys)('keeps every path of the %s and sets each paint through a variable', (piece) => {
     const symbol = new RegExp(`<symbol id="${pieces.symbolId(piece)}"[^>]*>(.*?)</symbol>`, 'u').exec(set)![1]!
     expect(paths(symbol)).toEqual(paths(pieces.DRAWINGS[piece]))
     for (const [, tag] of symbol.matchAll(/<(?:g|path|circle)\b([^>]*)>/gu)) {
@@ -52,7 +52,7 @@ describe('symbolSet', () => {
     }
   })
 
-  it.each(keys)('keeps every attribute of the %s that paints nothing, dropping only its id', piece => {
+  it.each(keys)('keeps every attribute of the %s that paints nothing, dropping only its id', (piece) => {
     const symbol = new RegExp(`<symbol id="${pieces.symbolId(piece)}"[^>]*>(.*?)</symbol>`, 'u').exec(set)![1]!
     expect(unpainted(symbol)).toEqual(unpainted(pieces.DRAWINGS[piece]))
   })

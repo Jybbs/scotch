@@ -1,6 +1,6 @@
-import { numbered }                 from '../viewer/games.ts'
-import type { CornerMark }          from './corner.ts'
-import * as numbers                 from './numbers.ts'
+import { numbered } from '../viewer/games.ts'
+import type { CornerMark } from './corner.ts'
+import * as numbers from './numbers.ts'
 import { type OpeningLine, SHARED } from './parting.ts'
 
 /**
@@ -9,10 +9,10 @@ import { type OpeningLine, SHARED } from './parting.ts'
  * as a share of the tree's width.
  */
 export interface Block {
-  depth : number
-  line  : OpeningLine
-  share : number
-  start : number
+  depth: number
+  line: OpeningLine
+  share: number
+  start: number
 }
 
 /**
@@ -20,11 +20,11 @@ export interface Block {
  * width.
  */
 export interface CrowdingLayout {
-  board  : number
-  height : number
-  row    : number
-  rows   : number
-  width  : number
+  board: number
+  height: number
+  row: number
+  rows: number
+  width: number
 }
 
 /**
@@ -58,15 +58,10 @@ function opens(line: OpeningLine, longer: OpeningLine): boolean {
  * Finds the block a point `x` pixels across and `y` pixels down the tree falls
  * in, or `undefined` for a point over the blank a thinner line leaves.
  */
-export function blockAt(
-  blocks : readonly Block[],
-  layout : CrowdingLayout,
-  x      : number,
-  y      : number
-): Block | undefined {
+export function blockAt(blocks: readonly Block[], layout: CrowdingLayout, x: number, y: number): Block | undefined {
   const depth = Math.floor(y / layout.row)
-  const at    = x / layout.width
-  return blocks.find(block => block.depth === depth && block.start <= at && at < block.start + block.share)
+  const at = x / layout.width
+  return blocks.find((block) => block.depth === depth && block.start <= at && at < block.start + block.share)
 }
 
 /**
@@ -87,17 +82,17 @@ export function blockName(block: Block): string {
  *   `undefined` for a key the tree does not answer.
  */
 export function blockStepped(block: Block, blocks: readonly Block[], key: string): Block | undefined {
-  const row      = blocks.filter(other => other.depth === block.depth)
-  const at       = row.indexOf(block)
-  const parent   = blocks.find(other => other.depth === block.depth - 1 && continues(block, other))
-  const children = blocks.filter(other => other.depth === block.depth + 1 && continues(other, block))
+  const row = blocks.filter((other) => other.depth === block.depth)
+  const at = row.indexOf(block)
+  const parent = blocks.find((other) => other.depth === block.depth - 1 && continues(block, other))
+  const children = blocks.filter((other) => other.depth === block.depth + 1 && continues(other, block))
   const steps: Partial<Record<string, Block | undefined>> = {
-    ArrowDown  : children.toSorted((one, other) => other.line.games - one.line.games)[0],
-    ArrowLeft  : row[at - 1],
-    ArrowRight : row[at + 1],
-    ArrowUp    : parent
+    ArrowDown: children.toSorted((one, other) => other.line.games - one.line.games)[0],
+    ArrowLeft: row[at - 1],
+    ArrowRight: row[at + 1],
+    ArrowUp: parent
   }
-  return key in steps ? steps[key] ?? block : undefined
+  return key in steps ? (steps[key] ?? block) : undefined
 }
 
 /**
@@ -108,23 +103,16 @@ export function blockStepped(block: Block, blocks: readonly Block[], key: string
  * Returns:
  *   Every block, row by row and each row from the left.
  */
-export function blocksOf(
-  rows  : number,
-  lines : readonly OpeningLine[] = SHARED.lines,
-  total : number                 = SHARED.every.games
-): Block[] {
-  const kept   = lines.filter(line => line.sans.length < rows)
-  const root   = { games: total, placement: START, reach: total, sans: [] }
+export function blocksOf(rows: number, lines: readonly OpeningLine[] = SHARED.lines, total: number = SHARED.every.games): Block[] {
+  const kept = lines.filter((line) => line.sans.length < rows)
+  const root = { games: total, placement: START, reach: total, sans: [] }
   const placed = (line: OpeningLine, start: number): Block[] => {
-    const share    = line.games / total
+    const share = line.games / total
     const children = kept
-      .filter(child => child.sans.length === line.sans.length + 1 && opens(line, child))
+      .filter((child) => child.sans.length === line.sans.length + 1 && opens(line, child))
       .toSorted((one, other) => other.games - one.games)
-    const starts   = numbers.accumulated([0, ...children.map(child => child.games / total)])
-    return [
-      { depth: line.sans.length, line, share, start },
-      ...children.flatMap((child, at) => placed(child, start + starts[at]!))
-    ]
+    const starts = numbers.accumulated([0, ...children.map((child) => child.games / total)])
+    return [{ depth: line.sans.length, line, share, start }, ...children.flatMap((child, at) => placed(child, start + starts[at]!))]
   }
   return placed(root, 0).toSorted((one, other) => one.depth - other.depth || one.start - other.start)
 }
@@ -135,8 +123,8 @@ export function blocksOf(
  */
 export function crowdingLayout(width: number): CrowdingLayout {
   const narrow = width < 480
-  const row    = narrow ? 30 : 34
-  const rows   = narrow ? 7 : 9
+  const row = narrow ? 30 : 34
+  const rows = narrow ? 7 : 9
 
   return { board: narrow ? 132 : 148, height: rows * row + 4, row, rows, width }
 }
@@ -146,16 +134,18 @@ export function crowdingLayout(width: number): CrowdingLayout {
  */
 export function crowdingSentence(block: Block, total: number = SHARED.every.games): string {
   if (!block.depth) return `Every one of the ${numbers.counted(total)} stored games opens in this position.`
-  return `After ${lineOf(block.line.sans)}, ${numbers.counted(block.line.games)} stored games still play `
-       + `the same line, ${numbers.percent(block.share, 1)} of the store, and `
-       + `${numbers.counted(block.line.reach)} reach its position by any order of moves.`
+  return (
+    `After ${lineOf(block.line.sans)}, ${numbers.counted(block.line.games)} stored games still play ` +
+    `the same line, ${numbers.percent(block.share, 1)} of the store, and ` +
+    `${numbers.counted(block.line.reach)} reach its position by any order of moves.`
+  )
 }
 
 /**
  * Writes a line's moves in SAN, each of White's behind its number.
  */
 export function lineOf(sans: readonly string[]): string {
-  return sans.map((san, at) => at % 2 ? san : numbered({ headers: {}, moves: [...sans] }, at)).join(' ')
+  return sans.map((san, at) => (at % 2 ? san : numbered({ headers: {}, moves: [...sans] }, at))).join(' ')
 }
 
 /**

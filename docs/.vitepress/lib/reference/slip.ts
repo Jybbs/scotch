@@ -21,15 +21,15 @@ const MARGIN = 12
  *   window : The window's size.
  */
 export function slipAt(
-  term   : Pick<DOMRect, 'bottom' | 'left' | 'top'>,
-  slip   : { height: number, width: number },
-  window : { height: number, width: number }
-): { above: boolean, x: number, y: number } {
+  term: Pick<DOMRect, 'bottom' | 'left' | 'top'>,
+  slip: { height: number; width: number },
+  window: { height: number; width: number }
+): { above: boolean; x: number; y: number } {
   const above = term.bottom + GAP + slip.height + MARGIN > window.height && term.top - GAP - slip.height >= MARGIN
 
   return {
-    above : above,
-    x     : clamp(term.left, MARGIN, Math.max(MARGIN, window.width - slip.width - MARGIN)),
-    y     : above ? term.top - GAP - slip.height : term.bottom + GAP
+    above: above,
+    x: clamp(term.left, MARGIN, Math.max(MARGIN, window.width - slip.width - MARGIN)),
+    y: above ? term.top - GAP - slip.height : term.bottom + GAP
   }
 }

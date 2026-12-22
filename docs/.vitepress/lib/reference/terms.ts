@@ -24,5 +24,5 @@ export function addressOf(term: Term): string {
  * Finds the term whose heading a fragment names.
  */
 export function termOf(anchor?: string): Term | undefined {
-  return TERMS.find(term => term.anchor === anchor)
+  return TERMS.find((term) => term.anchor === anchor)
 }

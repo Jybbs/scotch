@@ -1,10 +1,10 @@
 import { type Ref, shallowRef } from 'vue'
 
-import type { Matches }            from '../games/store.ts'
+import type { Matches } from '../games/store.ts'
 import { type Reading, readMatch } from './link.ts'
-import { Matcher, unreadable }     from './matcher.ts'
-import type { Tied }               from './ranks.ts'
-import type { Viewer }             from './state.ts'
+import { Matcher, unreadable } from './matcher.ts'
+import type { Tied } from './ranks.ts'
+import type { Viewer } from './state.ts'
 
 /**
  * A game submitted to the Viewer: the stored games tied on the run it shares,
@@ -12,12 +12,12 @@ import type { Viewer }             from './state.ts'
  * submit a game, take a file, and show another of the tied games.
  */
 export interface Submitting {
-  at     : Readonly<Ref<number>>
-  load   : Viewer['load']
-  show   : (at: number) => void
-  submit : (text: string, source: string) => Promise<void>
-  take   : (file: File) => Promise<void>
-  ties   : () => readonly Tied[]
+  at: Readonly<Ref<number>>
+  load: Viewer['load']
+  show: (at: number) => void
+  submit: (text: string, source: string) => Promise<void>
+  take: (file: File) => Promise<void>
+  ties: () => readonly Tied[]
 }
 
 /**
@@ -62,23 +62,19 @@ async function readingOf(file: File): Promise<Reading | { game: string }> {
  *   viewer  : The Viewer the matches load into.
  *   matcher : What a game is matched through.
  */
-export function useSubmission(
-  problem : Ref<string>,
-  viewer  : Viewer,
-  matcher : Matcher = new Matcher()
-): Submitting {
-  const tied  = shallowRef<Matches>()
-  const at    = shallowRef(0)
+export function useSubmission(problem: Ref<string>, viewer: Viewer, matcher: Matcher = new Matcher()): Submitting {
+  const tied = shallowRef<Matches>()
+  const at = shallowRef(0)
   const claim = claims()
-  const load  = (...args: Parameters<Viewer['load']>): void => {
+  const load = (...args: Parameters<Viewer['load']>): void => {
     claim()
     problem.value = ''
-    tied.value    = undefined
+    tied.value = undefined
     viewer.load(...args)
   }
   const submit = async (text: string, source: string): Promise<void> => {
-    const current    = claim()
-    problem.value    = 'Matching the game against the store …'
+    const current = claim()
+    problem.value = 'Matching the game against the store …'
     const submission = await matcher.submit(source, text)
     if (!current()) return
     if (!submission.matches) {
@@ -87,13 +83,13 @@ export function useSubmission(
     }
     load(submission.matches.match(0), source)
     tied.value = submission.matches
-    at.value   = 0
+    at.value = 0
   }
   return {
-    at     : at,
-    load   : load,
-    submit : submit,
-    ties   : () => tied.value?.ties ?? [],
+    at: at,
+    load: load,
+    submit: submit,
+    ties: () => tied.value?.ties ?? [],
 
     show: (place: number) => {
       viewer.load(tied.value!.match(place), viewer.source.value)

@@ -53,17 +53,37 @@ describe('summed', () => {
 })
 
 describe('tenth', () => {
-  it.each([[12.34, 12.3], [12.36, 12.4], [7, 7]])('rounds %d to %d', (value, rounded) => {
+  it.each([
+    [12.34, 12.3],
+    [12.36, 12.4],
+    [7, 7]
+  ])('rounds %d to %d', (value, rounded) => {
     expect(numbers.tenth(value)).toBe(rounded)
   })
 })
 
 describe('pathThrough', () => {
   it('moves to the first point and draws a line to each after it, rounding to a tenth', () => {
-    expect(numbers.pathThrough([[0, 1.04], [2.25, 3]])).toBe('M0 1L2.3 3')
+    expect(
+      numbers.pathThrough([
+        [0, 1.04],
+        [2.25, 3]
+      ])
+    ).toBe('M0 1L2.3 3')
   })
 
   it("runs on through a foot's points and closes the path where a foot is given", () => {
-    expect(numbers.pathThrough([[0, 1], [2, 3]], [[2, 4], [0, 4]])).toBe('M0 1L2 3L2 4L0 4Z')
+    expect(
+      numbers.pathThrough(
+        [
+          [0, 1],
+          [2, 3]
+        ],
+        [
+          [2, 4],
+          [0, 4]
+        ]
+      )
+    ).toBe('M0 1L2 3L2 4L0 4Z')
   })
 })

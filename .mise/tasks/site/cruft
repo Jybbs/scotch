@@ -14,5 +14,5 @@
 #MISE   "!node_modules/**"
 #MISE ]
 
-node_modules/.bin/knip "$@"
-node_modules/.bin/knip --cycles "$@"
+bun --no-orphans run ./node_modules/.bin/knip "$@"
+bun --no-orphans run ./node_modules/.bin/knip --cycles "$@"

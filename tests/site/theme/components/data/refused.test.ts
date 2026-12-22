@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { mount }                from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 
-import refused     from '../../../../../docs/.vitepress/lib/rendered/refused.json' with { type: 'json' }
+import refused from '../../../../../docs/.vitepress/lib/rendered/refused.json' with { type: 'json' }
 import { Refused } from '../../../../../docs/.vitepress/theme/components/data/refused.ts'
 
 describe('Refused', () => {

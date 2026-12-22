@@ -1,15 +1,15 @@
-import fs                from 'node:fs'
-import path              from 'node:path'
+import fs from 'node:fs'
+import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { describe, expect } from 'vitest'
 
-import * as paths         from '../../../../docs/.vitepress/lib/site/paths.ts'
+import * as paths from '../../../../docs/.vitepress/lib/site/paths.ts'
 import { MANIFEST, test } from '../../common/repo.ts'
 
 describe('the paths under the repository', () => {
   test.for<[string, string, (metaUrl: string) => string]>([
-    ['cacheDir', '.cache/vitepress', metaUrl => paths.cacheDir(metaUrl, 'vitepress')],
+    ['cacheDir', '.cache/vitepress', (metaUrl) => paths.cacheDir(metaUrl, 'vitepress')],
     ['docsDir', 'docs', paths.docsDir],
     ['pagesDir', 'docs/pages', paths.pagesDir],
     ['publicDir', 'docs/public', paths.publicDir]

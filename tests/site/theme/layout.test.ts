@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-import { mount }                    from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, ref }  from 'vue'
+import { defineComponent, h, ref } from 'vue'
 
 import { IDENTITY } from '../../../docs/.vitepress/lib/identity/tokens.ts'
-import { Notes }    from '../../../docs/.vitepress/theme/components/notes.ts'
-import { Layout }   from '../../../docs/.vitepress/theme/layout.ts'
+import { Notes } from '../../../docs/.vitepress/theme/components/notes.ts'
+import { Layout } from '../../../docs/.vitepress/theme/layout.ts'
 
 const NOTICE = 'https://scotch.fyi/identity/faces#the-pieces-license'
 
@@ -13,14 +13,20 @@ vi.mock('vitepress', () => ({ useData: () => ({ theme: ref({ notice: NOTICE }) }
 vi.mock('vitepress/theme-without-fonts', () => ({
   default: {
     Layout: defineComponent({
-      setup: (_, { slots }) => () => h('main', [
-        'home-hero-before', 'home-hero-info', 'layout-bottom', 'nav-bar-content-after', 'nav-bar-title-before'
-      ].map(name => h('section', { 'data-slot': name }, slots[name]?.())))
+      setup:
+        (_, { slots }) =>
+        () =>
+          h(
+            'main',
+            ['home-hero-before', 'home-hero-info', 'layout-bottom', 'nav-bar-content-after', 'nav-bar-title-before'].map((name) =>
+              h('section', { 'data-slot': name }, slots[name]?.())
+            )
+          )
     })
   }
 }))
-vi.mock('../../../docs/.vitepress/theme/components/colophon.ts', async importOriginal => ({
-  ...await importOriginal<object>(),
+vi.mock('../../../docs/.vitepress/theme/components/colophon.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   Colophon: defineComponent({ setup: () => () => h('footer', { id: 'colophon' }) })
 }))
 vi.mock('../../../docs/.vitepress/theme/components/front/layer.ts', () => ({

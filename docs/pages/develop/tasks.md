@@ -55,6 +55,7 @@ Every task the repository declares sits below beside its alias and its descripti
 | `py:format` | `format` | Rewrite the Python source to the house style, passing any further arguments to the formatter |
 | `py:full` |  | Run every test under pytest-testmon, exiting zero where tests fail so `py:affected` reruns them, and skipping the run while no file testmon cannot trace, and no file under `src/scotch/cli/` whose docstrings the help snapshots read, has changed since the last run that passed or failed its tests |
 | `py:test` | `test` | Run the test suite, passing any further arguments to pytest |
+| `py:wheel` |  | Install the wheel with only runtime dependencies and check the extension, public commands, and absence of repository tooling |
 
 ### `repo`
 
@@ -64,8 +65,9 @@ Every task the repository declares sits below beside its alias and its descripti
 | `repo:bump` | `bump` | Move `[project].version` to its next patch, minor, or major version and relock `uv.lock` |
 | `repo:ci` | `ci` | Run every check a pull request runs, from the lockfiles to the site's links |
 | `repo:labels` | `labels` | Create or update every label `.github/labels.toml` declares on GitHub, listing each live label it omits |
-| `repo:lint` |  | Audit every workflow and action manifest through zizmor, online wherever a GitHub token is set, as annotations under GitHub Actions |
+| `repo:lint` |  | Check TOML syntax and formatting with Taplo through hk and audit workflows and actions with zizmor, online wherever a GitHub token is set |
 | `repo:rulesets` | `rulesets` | Apply the rulesets under `.github/rulesets/` and send every setting `.github/settings.toml` declares, listing each live ruleset no file names |
+| `repo:toml` |  | Format each TOML file its arguments name, or report each formatting difference under `--check --diff` |
 
 ### `rs`
 
@@ -75,7 +77,7 @@ Every task the repository declares sits below beside its alias and its descripti
 | `rs:coverage` |  | Run the crate's tests and the Python suite under cargo-llvm-cov, write one LCOV report to `rust/target/lcov.info`, and print a summary per file |
 | `rs:format` |  | Rewrite the crate in the form rustfmt sets, passing any further arguments to `cargo fmt` |
 | `rs:mutants` |  | Report the crate's mutants no test catches, grouped by file, passing any further arguments to `cargo mutants` |
-| `rs:test` |  | Run the crate's tests, passing any further arguments to `cargo test` |
+| `rs:test` |  | Run the crate's tests with cargo-nextest and its doctests with Cargo, passing any further arguments to nextest |
 | `rs:wasm` |  | Build the crate to WebAssembly and write its wasm-bindgen module, shrunk by `wasm-opt`, into `docs/.vitepress/lib/games/crate` for the site |
 
 ### `site`
@@ -88,7 +90,7 @@ Every task the repository declares sits below beside its alias and its descripti
 | `site:draw` | `draw` | Draw the README's preview of the Viewer and its Where to Start cards from the site's own drawings into `docs/assets/readme` |
 | `site:install` |  | Install the site's packages from `docs/bun.lock`, pruning any it no longer names, remove a root `node_modules` or `package.json` link an earlier install made, leaving a real file or folder there in place, and link `tests/node_modules` to `docs/node_modules`, so the suite under `tests/site/` resolves them, skipping all of it where `docs/bun.lock` and `docs/package.json` hold the contents of the last install and both `docs/node_modules` and the `tests/node_modules` link stand |
 | `site:links` | `links` | Check every link, asset, and heading fragment in the site `site:press` built, the README, and the contributor guide with no network, passing any further arguments to lychee |
-| `site:lint` | `lint` | Lint the site's TypeScript with Oxlint, as annotations under GitHub Actions, passing any further arguments to Oxlint |
+| `site:lint` | `lint` | Check TypeScript formatting with Oxfmt through hk and lint with Oxlint, passing any further arguments to Oxlint |
 | `site:press` | `press` | Build the site and a card per page into `docs/.vitepress/dist`, failing on a link between pages that leads nowhere, and passing any further arguments to VitePress |
 | `site:serve` | `serve` | Serve the site locally, reloading a page as it is edited, and passing any further arguments to VitePress |
 | `site:test` |  | Run the site's suite, passing any further arguments to Vitest |

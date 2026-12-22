@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { ROLES }               from '../../../../docs/.vitepress/lib/identity/roles.ts'
+import { ROLES } from '../../../../docs/.vitepress/lib/identity/roles.ts'
 import { SECTIONS, sectionOf } from '../../../../docs/.vitepress/lib/site/sections.ts'
-import { pageText }            from '../../common/pages.ts'
+import { pageText } from '../../common/pages.ts'
 
 const ordered = SECTIONS.flatMap(({ slug, ...section }) =>
-  ('order' in section ? section.order : []).map(stem => ({ page: `${slug}/${stem}.md` })))
+  ('order' in section ? section.order : []).map((stem) => ({ page: `${slug}/${stem}.md` }))
+)
 
 describe('SECTIONS', () => {
   it.each(SECTIONS)('opens the $label section on an overview headed $label in $slug/', ({ label, slug }) => {
@@ -24,7 +25,7 @@ describe('SECTIONS', () => {
     expect(pageText(page)).toMatch(/^# /mu)
   })
 
-  it('accents each section in a color of its own, never the run\'s', () => {
+  it("accents each section in a color of its own, never the run's", () => {
     const colors: readonly unknown[] = SECTIONS.map(({ color }) => color)
     expect(new Set(colors).size).toBe(colors.length)
     expect(colors).not.toContain(ROLES.run.light)
@@ -32,11 +33,11 @@ describe('SECTIONS', () => {
 })
 
 describe('sectionOf', () => {
-  it.each(SECTIONS)('finds the $label section for a page in its folder', section => {
+  it.each(SECTIONS)('finds the $label section for a page in its folder', (section) => {
     expect(sectionOf(`${section.slug}/page.md`)).toBe(section)
   })
 
-  it.each(['index.md', '404.md', 'database/index.md'])('finds no section for %s', page => {
+  it.each(['index.md', '404.md', 'database/index.md'])('finds no section for %s', (page) => {
     expect(sectionOf(page)).toBeUndefined()
   })
 })

@@ -38,14 +38,12 @@ jobs:
       - name: Install the tools
         uses: $/.github/actions/provision
         with:
-          tools: bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
+          tools: lychee python
       - name: Download the site
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: site
           path: docs/.vitepress/dist
-      - name: Install the site's packages
-        run: mise run site:install
       - name: Check the site's links
         run: mise run --report-file "$RUNNER_TEMP/report.json" --skip-deps site:links
       - name: Attach the task report
@@ -66,14 +64,12 @@ jobs:
       - name: Install the tools
         uses: $/.github/actions/provision
         with:
+          browser: ${{ matrix.task == 'site:coverage' }}
           cache: ${{ matrix.cache }}
           tools: ${{ matrix.tools }}
-      - name: Install the browser
-        if: ${{ matrix.task == 'site:coverage' }}
-        run: |
-          bun install --cwd docs --frozen-lockfile
-          docs/node_modules/.bin/playwright install --with-deps chromium-headless-shell
       - name: Run the task
+        env:
+          AGENT_BROWSER_EXECUTABLE_PATH: ${{ runner.temp }}/chrome-headless-shell-linux64/chrome-headless-shell
         run: mise run --report-file "$RUNNER_TEMP/report.json" ${{ matrix.task }}
       - name: Attach the task report
         if: ${{ !cancelled() }}
@@ -102,7 +98,7 @@ jobs:
           - name: ☂️ Coverage
             cache: 'true'
             task: site:coverage
-            tools: bun github:WebAssembly/binaryen github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
+            tools: agent-browser bun github:WebAssembly/binaryen github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
           - name: 📋 Audit
             cache: 'true'
             task: repo:audit
@@ -113,11 +109,11 @@ jobs:
             tools: bun github:WebAssembly/binaryen github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
           - name: ⚓ Oxlint
             task: site:lint
-            tools: bun github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
+            tools: bun hk node
           - name: 🧷 Types
             cache: 'true'
             task: site:typecheck
-            tools: bun github:WebAssembly/binaryen github:wasm-bindgen/wasm-bindgen lychee mr-boxington node rust
+            tools: bun github:WebAssembly/binaryen github:wasm-bindgen/wasm-bindgen lychee mr-boxington node ripgrep rust
     timeout-minutes: 15
   scoresheet:
     if: ${{ always() && !github.event.pull_request.draft }}
@@ -160,6 +156,7 @@ on:
       - .mise/tasks/gha/scoresheet.py.lock
       - .mise/tasks/rs/wasm
       - .mise/tasks/site/**
+      - hk.pkl
       - LICENSE.md
       - docs/**
       - pyproject.toml

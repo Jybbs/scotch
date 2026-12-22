@@ -1,16 +1,16 @@
 import { type Piece, ringed } from '../site/pieces.ts'
-import { standingOf }         from './placements.ts'
-import * as trails            from './trail.ts'
+import { standingOf } from './placements.ts'
+import * as trails from './trail.ts'
 
 /**
  * One piece's node as a board draws it at rest: the piece, the square it stands
  * on, its drawing, and the transform standing it there.
  */
 export interface PieceDrawing {
-  markup    : string
-  piece     : Piece
-  square    : number
-  transform : string
+  markup: string
+  piece: Piece
+  square: number
+  transform: string
 }
 
 /**
@@ -34,21 +34,17 @@ export const HOP_STROKE = 3.5
  * Returns:
  *   The arrow's line and its head as SVG paths.
  */
-export function arrowOf(
-  apart  : number,
-  facing : trails.Facing,
-  hop    : { from: number, to: number }
-): { head: string, line: string } {
-  const from     = trails.cornerOf(hop.from, facing)
-  const to       = trails.cornerOf(hop.to, facing)
-  const [x, y]   = [from.x + trails.SQUARE / 2, from.y + trails.SQUARE / 2]
-  const length   = Math.hypot(to.x - from.x, to.y - from.y)
+export function arrowOf(apart: number, facing: trails.Facing, hop: { from: number; to: number }): { head: string; line: string } {
+  const from = trails.cornerOf(hop.from, facing)
+  const to = trails.cornerOf(hop.to, facing)
+  const [x, y] = [from.x + trails.SQUARE / 2, from.y + trails.SQUARE / 2]
+  const length = Math.hypot(to.x - from.x, to.y - from.y)
   const [dx, dy] = [(to.x - from.x) / length, (to.y - from.y) / length]
-  const [u, v]   = [to.x + trails.SQUARE / 2 - dy * apart, to.y + trails.SQUARE / 2 + dx * apart]
+  const [u, v] = [to.x + trails.SQUARE / 2 - dy * apart, to.y + trails.SQUARE / 2 + dx * apart]
   const [ex, ey] = [u - dx * 13, v - dy * 13]
   return {
-    head : `M${u} ${v}L${ex - dy * 9} ${ey + dx * 9}L${ex + dy * 9} ${ey - dx * 9}Z`,
-    line : `M${x + dx * 8} ${y + dy * 8}L${ex} ${ey}`
+    head: `M${u} ${v}L${ex - dy * 9} ${ey + dx * 9}L${ex + dy * 9} ${ey - dx * 9}Z`,
+    line: `M${x + dx * 8} ${y + dy * 8}L${ex} ${ey}`
   }
 }
 
@@ -65,8 +61,8 @@ export function hopAt(square: number, facing: trails.Facing): trails.Point {
  * Writes the transform standing a piece at a place on the board, grown by `s`
  * about the middle of its square.
  */
-export function matrixOf({ s, x, y }: { s: number, x: number, y: number }): string {
-  const shift = trails.SQUARE / 2 * (s - 1)
+export function matrixOf({ s, x, y }: { s: number; x: number; y: number }): string {
+  const shift = (trails.SQUARE / 2) * (s - 1)
   return `matrix(${s} 0 0 ${s} ${x - shift} ${y - shift})`
 }
 

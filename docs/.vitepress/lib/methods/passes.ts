@@ -1,7 +1,7 @@
 import { figureOf } from '../markdown/figures.ts'
-import rules        from '../rendered/rules.json' with { type: 'json' }
-import page         from '../../../pages/methods/limits.md?raw'
-import { Pair }     from './runs.ts'
+import rules from '../rendered/rules.json' with { type: 'json' }
+import page from '../../../pages/methods/limits.md?raw'
+import { Pair } from './runs.ts'
 
 type Measure = keyof typeof rules.picked
 
@@ -11,11 +11,11 @@ type Measure = keyof typeof rules.picked
  * it stands for another stored game the match does not draw.
  */
 export interface Sampled {
-  box?   : [number, number]
-  game   : number
-  other  : boolean
-  pair   : Pair
-  stored : number
+  box?: [number, number]
+  game: number
+  other: boolean
+  pair: Pair
+  stored: number
 }
 
 /**
@@ -25,12 +25,12 @@ export interface Sampled {
  * them.
  */
 export interface Passed {
-  clause : string
-  name   : string
-  named  : Sampled
-  over?  : Sampled
-  says   : string
-  share  : number
+  clause: string
+  name: string
+  named: Sampled
+  over?: Sampled
+  says: string
+  share: number
 }
 
 /**
@@ -60,42 +60,52 @@ const shareOf = (figure: string): number => Number(figureOf(page, figure).slice(
  * Reads the match the page picked for a measure, boxing the plies `box` names,
  * and standing for another stored game where `other` is set.
  */
-const sampledOf = (measure: Measure, box?: [number, number], other = false): Sampled =>
-  ({ box, game: rules.picked[measure].game, other, pair: pairOf(measure), stored: rules.picked[measure].stored })
+const sampledOf = (measure: Measure, box?: [number, number], other = false): Sampled => ({
+  box,
+  game: rules.picked[measure].game,
+  other,
+  pair: pairOf(measure),
+  stored: rules.picked[measure].stored
+})
 
 /**
  * The four measures the page counts, in its order, each with its share read
  * from the figure the page sets.
  */
-export const PASSED: readonly Passed[] = [{
-  clause : 'the longest run starts past the first position',
-  name   : 'Runs starting later',
-  named  : sampledOf('later', [0, pairOf('later').longest.start - 1]),
-  says   : 'The positions in the box come before the run, so the match reads none of them.',
-  share  : shareOf('reach-later')
-}, {
-  clause : 'another stored game shares a run as long',
-  name   : 'Ties',
-  named  : sampledOf('tied'),
-  over   : sampledOf('twin', undefined, true),
-  says   : 'Another stored game shares a run as long, which the match counts beside its own and does not draw.',
-  share  : shareOf('tied')
-}, {
-  clause : `the run lies wholly in positions over ${rules.crowd} other games reach`,
-  name   : 'Crowded positions',
-  named  : sampledOf('crowded', runOf('crowded')),
-  says   : `Every position in the box is one over ${rules.crowd} other stored games reach, so the match shows a `
-         + 'well-trodden line.',
-  share  : shareOf('crowded')
-}, {
-  clause : 'a shorter run reaches a rarer position by another order',
-  name   : 'Rarer by another order',
-  named  : sampledOf('passing'),
-  over   : sampledOf('transposed', runOf('transposed')),
-  says   : 'A shorter run with another stored game reaches, by another order of moves, a position fewer stored '
-         + 'games reach than any of the longest run.',
-  share  : shareOf('transposed')
-}]
+export const PASSED: readonly Passed[] = [
+  {
+    clause: 'the longest run starts past the first position',
+    name: 'Runs starting later',
+    named: sampledOf('later', [0, pairOf('later').longest.start - 1]),
+    says: 'The positions in the box come before the run, so the match reads none of them.',
+    share: shareOf('reach-later')
+  },
+  {
+    clause: 'another stored game shares a run as long',
+    name: 'Ties',
+    named: sampledOf('tied'),
+    over: sampledOf('twin', undefined, true),
+    says: 'Another stored game shares a run as long, which the match counts beside its own and does not draw.',
+    share: shareOf('tied')
+  },
+  {
+    clause: `the run lies wholly in positions over ${rules.crowd} other games reach`,
+    name: 'Crowded positions',
+    named: sampledOf('crowded', runOf('crowded')),
+    says: `Every position in the box is one over ${rules.crowd} other stored games reach, so the match shows a well-trodden line.`,
+    share: shareOf('crowded')
+  },
+  {
+    clause: 'a shorter run reaches a rarer position by another order',
+    name: 'Rarer by another order',
+    named: sampledOf('passing'),
+    over: sampledOf('transposed', runOf('transposed')),
+    says:
+      'A shorter run with another stored game reaches, by another order of moves, a position fewer stored ' +
+      'games reach than any of the longest run.',
+    share: shareOf('transposed')
+  }
+]
 
 /**
  * The count of sampled games each share is taken over.

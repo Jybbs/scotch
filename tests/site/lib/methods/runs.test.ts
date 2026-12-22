@@ -1,24 +1,27 @@
 import { describe, expect, it } from 'vitest'
 
 import { exampleOf } from '../../../../docs/.vitepress/lib/methods/example.ts'
-import * as runs     from '../../../../docs/.vitepress/lib/methods/runs.ts'
-import { marksAt }   from '../../../../docs/.vitepress/lib/methods/squares.ts'
+import * as runs from '../../../../docs/.vitepress/lib/methods/runs.ts'
+import { marksAt } from '../../../../docs/.vitepress/lib/methods/squares.ts'
 
 const methods = exampleOf()
-const pair    = new runs.Pair([18, 18], methods.runs)
-const plies   = [...methods.submitted.keys()]
+const pair = new runs.Pair([18, 18], methods.runs)
+const plies = [...methods.submitted.keys()]
 
 describe('runAt', () => {
   it('falls in a run exactly where no square of the two positions differs', () => {
-    const alike = plies.filter(ply => marksAt(methods, ply).every(mark => mark === undefined))
-    expect(plies.filter(ply => pair.runAt(ply))).toEqual(alike)
+    const alike = plies.filter((ply) => marksAt(methods, ply).every((mark) => mark === undefined))
+    expect(plies.filter((ply) => pair.runAt(ply))).toEqual(alike)
   })
 
   it('reads the longest run where two hold a ply', () => {
-    const nested = new runs.Pair([9, 9], [
-      { length: 2, offset: 0, start: 3 },
-      { length: 5, offset: 0, start: 2 }
-    ])
+    const nested = new runs.Pair(
+      [9, 9],
+      [
+        { length: 2, offset: 0, start: 3 },
+        { length: 5, offset: 0, start: 2 }
+      ]
+    )
     expect(nested.runAt(3)).toEqual({ length: 5, offset: 0, start: 2 })
   })
 })
@@ -30,12 +33,16 @@ describe('longestOf', () => {
 })
 
 describe('inRow', () => {
-  it.each([[0, 1], [6, 0], [7, 1], [12, 6], [17, 11], [18, 0]])(
-    'counts ply %i as %i in a row',
-    (ply, row) => {
-      expect(pair.inRow(ply)).toBe(row)
-    }
-  )
+  it.each([
+    [0, 1],
+    [6, 0],
+    [7, 1],
+    [12, 6],
+    [17, 11],
+    [18, 0]
+  ])('counts ply %i as %i in a row', (ply, row) => {
+    expect(pair.inRow(ply)).toBe(row)
+  })
 })
 
 describe('columnsOf', () => {
@@ -45,12 +52,14 @@ describe('columnsOf', () => {
 })
 
 describe('heightAt', () => {
-  it.each([[0, 6, 0], [1, 6, runs.TRACK.apart], [0, 7, runs.TRACK.apart / 2], [1, 7, runs.TRACK.apart / 2]])(
-    'stands lane %i at ply %i at %d',
-    (lane, ply, height) => {
-      expect(pair.heightAt(lane, ply)).toBe(height)
-    }
-  )
+  it.each([
+    [0, 6, 0],
+    [1, 6, runs.TRACK.apart],
+    [0, 7, runs.TRACK.apart / 2],
+    [1, 7, runs.TRACK.apart / 2]
+  ])('stands lane %i at ply %i at %d', (lane, ply, height) => {
+    expect(pair.heightAt(lane, ply)).toBe(height)
+  })
 })
 
 describe('lineOf', () => {
@@ -74,7 +83,7 @@ describe('statusAt', () => {
     expect(pair.statusAt(ply)).toBe(status)
   })
 
-  it.each(plies)('writes the status of ply %i as prose', ply => {
+  it.each(plies)('writes the status of ply %i as prose', (ply) => {
     expect(pair.statusAt(ply)).toReadAsProse()
   })
 })

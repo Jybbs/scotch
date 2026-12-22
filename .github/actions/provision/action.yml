@@ -1,14 +1,20 @@
 description: Checks out the repository and installs the tools a job runs through the mise release `.mise/config.toml` sets as its floor, restoring the tool cache and, where `cache` is on, the compiler cache, and writing both back only where asked
 inputs:
+  browser:
+    default: 'false'
+    description: Install the site's packages and the pinned Chrome headless shell
   cache:
     default: 'false'
     description: Whether to restore the compiler cache, which every job that sets this input shares
+  downloads:
+    default: restore
+    description: Restore package downloads for the requested tools, skip them for tool-only jobs, or warm them from main
   ref:
     default: ''
     description: The commit the job checks out, an empty value checking out the one the event names
   save:
     default: 'false'
-    description: Whether to write the tool cache back once the install finishes on a cache miss, and the compiler cache once a `workflow_dispatch` run ends, which only ♟️ Warm does, whereas `jdx/mr-boxington-action` writes the compiler cache after any push to `main` whatever this input holds
+    description: Whether to save the tool cache after a cache miss on main
   tools:
     description: The tools to install, a space-separated subset of the ones `.mise/config.toml` pins
     required: true
@@ -20,30 +26,133 @@ runs:
       with:
         persist-credentials: false
         ref: ${{ inputs.ref }}
-    - name: Install rustup's toolchains inside the tool cache
+    - name: Keep Cargo and rustup inside the mise tool cache
       shell: bash
       run: |
         {
           echo "CARGO_TERM_COLOR=always"
+          echo "MISE_CARGO_HOME=${LOCALAPPDATA:-$HOME/.local/share}/mise/cargo"
           echo "MISE_RUSTUP_HOME=${LOCALAPPDATA:-$HOME/.local/share}/mise/rustup"
         } >> "$GITHUB_ENV"
-    - name: Read the mise floor
+    - name: Read the mise floor and mbx pin
       id: floor
       shell: bash
       run: |
-        python3 -c 'import tomllib; print("version=" + tomllib.load(open(".mise/config.toml", "rb"))["min_version"])' >> "$GITHUB_OUTPUT"
+        python3 - >> "$GITHUB_OUTPUT" <<'PYTHON'
+        import tomllib
+        with open(".mise/config.toml", "rb") as source:
+            config = tomllib.load(source)
+        print("version=" + config["min_version"])
+        print("mbx=" + config["tools"]["mr-boxington"])
+        PYTHON
     - name: Install the tools
       uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d
       with:
         cache_max_age_days: '0'
-        cache_save: ${{ inputs.save }}
+        cache_save: ${{ inputs.save == 'true' && github.ref == 'refs/heads/main' }}
         install_args: ${{ inputs.tools }}
         version: ${{ steps.floor.outputs.version }}
     - name: Restore the compiler cache
       if: ${{ inputs.cache == 'true' }}
-      uses: jdx/mr-boxington-action@b3ef673bd77c5426927fe8836c6185cdae04c2dd
+      uses: jdx/mr-boxington-action@b150db08a5c8bee93ac1dd6a04088a542b425718
       with:
         github-cache-mode: objects
-        save-on-workflow-dispatch: ${{ inputs.save }}
+        version: ${{ steps.floor.outputs.mbx }}
         working-directory: rust
+    - name: Locate the uv cache
+      id: uv-dir
+      if: ${{ inputs.downloads != 'skip' && contains(format(' {0} ', inputs.tools), ' uv ') }}
+      run: echo "path=$(uv cache dir)" >> "$GITHUB_OUTPUT"
+      shell: bash
+    - name: Restore uv downloads
+      id: uv
+      if: ${{ steps.uv-dir.outputs.path }}
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        key: uv-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('uv.lock', '.mise/tasks/**/*.py.lock') }}
+        path: ${{ steps.uv-dir.outputs.path }}
+        restore-keys: uv-${{ runner.os }}-${{ runner.arch }}-
+    - name: Download the project and script dependencies
+      if: ${{ inputs.downloads == 'warm' && steps.uv.outputs.cache-primary-key && steps.uv.outputs.cache-hit != 'true' }}
+      shell: bash
+      run: |
+        source .mise/lib/scripts.bash
+        uv sync --locked --no-install-project
+        each_script uv sync --locked
+    - name: Save uv downloads
+      if: ${{ github.ref == 'refs/heads/main' && inputs.downloads == 'warm' && steps.uv.outputs.cache-primary-key && steps.uv.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        key: ${{ steps.uv.outputs.cache-primary-key }}
+        path: ${{ steps.uv-dir.outputs.path }}
+    - name: Locate the Bun cache
+      id: bun-dir
+      if: ${{ inputs.downloads != 'skip' && contains(format(' {0} ', inputs.tools), ' bun ') }}
+      run: echo "path=$(bun pm cache)" >> "$GITHUB_OUTPUT"
+      shell: bash
+      working-directory: docs
+    - name: Restore Bun downloads
+      id: bun
+      if: ${{ steps.bun-dir.outputs.path }}
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('docs/bun.lock') }}
+        path: ${{ steps.bun-dir.outputs.path }}
+        restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
+    - name: Install the site's packages and select Chrome for Testing
+      env:
+        CHROME_REVISION: '159.0.8154.6'
+      id: browser
+      if: ${{ inputs.browser == 'true' }}
+      shell: bash
+      run: |
+        mise run site:install
+        echo "revision=$CHROME_REVISION" >> "$GITHUB_OUTPUT"
+    - name: Save Bun downloads
+      if: ${{ github.ref == 'refs/heads/main' && inputs.downloads == 'warm' && steps.bun.outputs.cache-primary-key && steps.bun.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        key: ${{ steps.bun.outputs.cache-primary-key }}
+        path: ${{ steps.bun-dir.outputs.path }}
+    - name: Restore the browser
+      id: chromium
+      if: ${{ inputs.browser == 'true' }}
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        key: chrome-${{ runner.os }}-${{ runner.arch }}-${{ steps.browser.outputs.revision }}
+        path: .cache/chrome.zip
+    - name: Download Chrome
+      env:
+        REVISION: ${{ steps.browser.outputs.revision }}
+      if: ${{ inputs.browser == 'true' && steps.chromium.outputs.cache-hit != 'true' }}
+      shell: bash
+      run: |
+        mkdir -p .cache
+        curl -fsSL "https://storage.googleapis.com/chrome-for-testing-public/$REVISION/linux64/chrome-headless-shell-linux64.zip" -o .cache/chrome.zip
+    - name: Verify and unpack Chrome
+      env:
+        CHROME_SHA256: '77a6442fd3c8acd3bef9e1067fc26f5ef464277d22f0e8cb58dc3e4077a3e458'
+      if: ${{ inputs.browser == 'true' }}
+      shell: bash
+      run: |
+        echo "$CHROME_SHA256  .cache/chrome.zip" | sha256sum --check
+        unzip -q .cache/chrome.zip -d "$RUNNER_TEMP"
+    - name: Install Chrome's system dependencies
+      if: ${{ inputs.browser == 'true' }}
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          fonts-freefont-ttf fonts-ipafont-gothic fonts-liberation fonts-noto-color-emoji \
+          fonts-tlwg-loma-otf fonts-unifont fonts-wqy-zenhei libasound2t64 libatk-bridge2.0-0t64 \
+          libatk1.0-0t64 libatspi2.0-0t64 libcairo2 libcups2t64 libdbus-1-3 libdrm2 libfontconfig1 \
+          libfreetype6 libgbm1 libglib2.0-0t64 libnspr4 libnss3 libpango-1.0-0 libx11-6 libxcb1 \
+          libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0 libxrandr2 xfonts-cyrillic \
+          xfonts-scalable xvfb
+    - name: Save the browser
+      if: ${{ github.ref == 'refs/heads/main' && inputs.downloads == 'warm' && inputs.browser == 'true' && steps.chromium.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        key: ${{ steps.chromium.outputs.cache-primary-key }}
+        path: .cache/chrome.zip
   using: composite

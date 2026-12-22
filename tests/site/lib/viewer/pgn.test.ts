@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { EXAMPLES }      from '../../../../docs/.vitepress/lib/viewer/examples.ts'
-import { Loaded }        from '../../../../docs/.vitepress/lib/viewer/loaded.ts'
-import { pgnOf }         from '../../../../docs/.vitepress/lib/viewer/pgn.ts'
+import { EXAMPLES } from '../../../../docs/.vitepress/lib/viewer/examples.ts'
+import { Loaded } from '../../../../docs/.vitepress/lib/viewer/loaded.ts'
+import { pgnOf } from '../../../../docs/.vitepress/lib/viewer/pgn.ts'
 import { endedAt, last } from '../../common/matches.ts'
 
 describe('pgnOf', () => {
@@ -21,7 +21,7 @@ describe('pgnOf', () => {
 
   it('wraps every line of move text within 79 columns', () => {
     const moves = matched.split('\n\n')[1]!.trimEnd().split('\n')
-    expect(Math.max(...moves.map(line => line.length))).toBeLessThanOrEqual(79)
+    expect(Math.max(...moves.map((line) => line.length))).toBeLessThanOrEqual(79)
     expect(moves.length).toBeGreaterThan(5)
   })
 
@@ -30,13 +30,14 @@ describe('pgnOf', () => {
   })
 
   it('closes on the stored game’s moves as a comment where the submitted game ends with the run', () => {
-    expect(pgnOf(new Loaded(endedAt(last))).replaceAll('\n', ' '))
-      .toContain('21. Rd1 b6 {Kasparov vs. Sosonko, Tilburg 1981, continued 22. Bc2 Ba6+')
+    expect(pgnOf(new Loaded(endedAt(last))).replaceAll('\n', ' ')).toContain(
+      '21. Rd1 b6 {Kasparov vs. Sosonko, Tilburg 1981, continued 22. Bc2 Ba6+'
+    )
   })
 
   it('escapes a quote and a backslash inside a tag', () => {
     const headers = { Event: 'The "Open" \\ 1' }
-    const quoted  = { ...EXAMPLES.alone, submitted: { ...EXAMPLES.alone.submitted, headers } }
+    const quoted = { ...EXAMPLES.alone, submitted: { ...EXAMPLES.alone.submitted, headers } }
     expect(pgnOf(new Loaded(quoted))).toMatch(/^\[Event "The \\"Open\\" \\\\ 1"\]/u)
   })
 })

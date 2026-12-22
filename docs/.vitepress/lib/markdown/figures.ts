@@ -6,9 +6,9 @@
  *   Error: Where the page carries no such pair of markers.
  */
 export function figureOf(page: string, name: string): string {
-  const open  = `<!-- ${name} -->`
+  const open = `<!-- ${name} -->`
   const start = page.indexOf(open)
-  const end   = page.indexOf(`<!-- /${name} -->`, start)
+  const end = page.indexOf(`<!-- /${name} -->`, start)
   if (start === -1 || end === -1) throw new Error(`no figure ${name}`)
   return page.slice(start + open.length, end).trim()
 }

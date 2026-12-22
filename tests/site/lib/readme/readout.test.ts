@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { readoutOf }     from '../../../../docs/.vitepress/lib/readme/readout.ts'
+import { readoutOf } from '../../../../docs/.vitepress/lib/readme/readout.ts'
 import { scene, shotAt } from '../../common/shots.ts'
 
 const { part } = scene.loaded.shared!
@@ -18,7 +18,7 @@ describe('readoutOf', () => {
 
   it('swatches each game beside its row of the track', async () => {
     const shot = shotAt(0)
-    const svg  = await readoutOf(shot)
+    const svg = await readoutOf(shot)
     expect(svg).toContain(`fill="${shot.colors.submitted}" height="9"`)
     expect(svg).toContain(`fill="${shot.colors.stored}" height="9"`)
   })

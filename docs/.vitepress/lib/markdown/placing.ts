@@ -1,7 +1,7 @@
 import type { MarkdownRenderer } from 'vitepress'
 
 import * as placements from './placements.ts'
-import * as stream     from './stream.ts'
+import * as stream from './stream.ts'
 
 /**
  * Where a section's own words end, which is at the next heading or at the
@@ -29,19 +29,15 @@ function place(state: stream.Core, placement: placements.Placement): void {
  * before and, over a region, the token it takes in from, since a widget over a
  * region wraps what the region's markers enclose.
  */
-function spanOf(
-  tokens                  : stream.MarkdownToken[],
-  { after, draw, region } : placements.Placement
-): { ends: number, from?: number } {
+function spanOf(tokens: stream.MarkdownToken[], { after, draw, region }: placements.Placement): { ends: number; from?: number } {
   if (region !== undefined) {
     const marker = (name: string): number =>
-      tokens.findIndex(token => token.type === 'html_block' && token.content.trim() === `<!-- ${name} -->`)
+      tokens.findIndex((token) => token.type === 'html_block' && token.content.trim() === `<!-- ${name} -->`)
     const [opens, ends] = [marker(region), marker(`/${region}`)]
     if (opens === -1 || ends === -1) throw new Error(`no region named ${region} to place ${draw} over`)
     return { ends, from: opens + 1 }
   }
-  const heading = tokens.findIndex((token, index) =>
-    token.type === 'heading_open' && tokens[index + 1]?.content.trim() === after)
+  const heading = tokens.findIndex((token, index) => token.type === 'heading_open' && tokens[index + 1]?.content.trim() === after)
   if (heading === -1) throw new Error(`no section named ${after} to place ${draw} in`)
   return { ends: closes(tokens, heading) }
 }
@@ -59,7 +55,7 @@ function spanOf(
  *   Error: Where a page names a section or a region it no longer holds.
  */
 export function placeFigures(md: MarkdownRenderer, placed = placements.PLACED): void {
-  md.core.ruler.push('scotch-figures', state => {
+  md.core.ruler.push('scotch-figures', (state) => {
     for (const placement of placed[state.env?.relativePath as string] ?? []) place(state, placement)
   })
 }

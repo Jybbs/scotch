@@ -4,8 +4,8 @@ import type { Side } from './examples.ts'
  * A move's number and whether White plays it.
  */
 export interface Numbered {
-  no    : number
-  white : boolean
+  no: number
+  white: boolean
 }
 
 /**
@@ -41,9 +41,9 @@ export function numbered(side: Pick<Side, 'headers' | 'moves'>, index: number): 
  */
 export function numberingOf({ headers }: Pick<Side, 'headers'>): (index: number) => Numbered {
   const fields = headers.FEN?.split(' ') ?? []
-  const black  = fields[1] === 'b' ? 1 : 0
-  const first  = Number(fields[5]) || 1
-  return index => ({ no: first + Math.floor((index + black) / 2), white: (index + black) % 2 === 0 })
+  const black = fields[1] === 'b' ? 1 : 0
+  const first = Number(fields[5]) || 1
+  return (index) => ({ no: first + Math.floor((index + black) / 2), white: (index + black) % 2 === 0 })
 }
 
 /**

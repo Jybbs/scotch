@@ -6,10 +6,10 @@ import rendered from '../rendered/store.json' with { type: 'json' }
  * filed under, its file's name without the extension.
  */
 export interface Archive {
-  address : string
-  decades : Readonly<Record<string, number | undefined>>
-  games   : number
-  name    : string
+  address: string
+  decades: Readonly<Record<string, number | undefined>>
+  games: number
+  name: string
 }
 
 /**
@@ -17,9 +17,9 @@ export interface Archive {
  * the decade's name, such as `1980s`.
  */
 interface Era {
-  decade : number
-  moves  : readonly number[]
-  name   : string
+  decade: number
+  moves: readonly number[]
+  name: string
 }
 
 /**
@@ -28,10 +28,10 @@ interface Era {
  * other archive.
  */
 export interface Rank {
-  games  : number
-  held   : number
-  name   : string
-  others : boolean
+  games: number
+  held: number
+  name: string
+  others: boolean
 }
 
 /**
@@ -42,13 +42,13 @@ export interface Rank {
  * each number of moves the games ending in each result `results` names.
  */
 export interface Store {
-  eras      : readonly Era[]
-  files     : readonly Archive[]
-  games     : number
-  largest   : readonly Rank[]
-  moves     : readonly (readonly number[])[]
-  positions : number
-  results   : readonly string[]
+  eras: readonly Era[]
+  files: readonly Archive[]
+  games: number
+  largest: readonly Rank[]
+  moves: readonly (readonly number[])[]
+  positions: number
+  results: readonly string[]
 }
 
 /**

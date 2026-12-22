@@ -1,14 +1,14 @@
-import { useData }                        from 'vitepress'
+import { useData } from 'vitepress'
 import { type VNode, defineComponent, h } from 'vue'
 
-import type { Stat }              from '../../../lib/viewer/stats.ts'
-import * as drives                from '../../../lib/viewer/drive.ts'
-import type { Offer }             from '../../../lib/viewer/guesses.ts'
+import type { Stat } from '../../../lib/viewer/stats.ts'
+import * as drives from '../../../lib/viewer/drive.ts'
+import type { Offer } from '../../../lib/viewer/guesses.ts'
 import { type Viewer, useViewer } from '../../../lib/viewer/state.ts'
-import { useSubmission }          from '../../../lib/viewer/submission.ts'
-import { Band }                   from './band.ts'
-import { gameLegend }             from './legend.ts'
-import { Stage }                  from './stage.ts'
+import { useSubmission } from '../../../lib/viewer/submission.ts'
+import { Band } from './band.ts'
+import { gameLegend } from './legend.ts'
+import { Stage } from './stage.ts'
 
 /**
  * The Viewer's root: the column it fills, the pitch of a sheet's row, the
@@ -28,9 +28,10 @@ const ROOT = [
 /**
  * The name of the source the match came from, faint in the stage's corner.
  */
-const SOURCE = 'pointer-events-none absolute right-0 bottom-1.5 w-[24ch] overflow-hidden text-right '
-             + 'font-code text-[0.54rem]/[12px] font-medium tracking-[0.12em] text-ellipsis '
-             + 'whitespace-nowrap text-quiet uppercase opacity-70'
+const SOURCE =
+  'pointer-events-none absolute right-0 bottom-1.5 w-[24ch] overflow-hidden text-right ' +
+  'font-code text-[0.54rem]/[12px] font-medium tracking-[0.12em] text-ellipsis ' +
+  'whitespace-nowrap text-quiet uppercase opacity-70'
 /**
  * The stage, its parts one over the other, with the two boards side by side
  * in whole pixels on a narrow screen.
@@ -44,22 +45,24 @@ const STAGE = [
  * The strip of figures closing the Viewer, one row of them over a rule, two
  * to a row on a narrow screen.
  */
-const STATS = 'mx-auto mt-9 mb-10 flex w-fit justify-center border-t border-rule px-2 pt-3.5 max-sm:mt-7 '
-            + 'max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:gap-y-3.5'
+const STATS =
+  'mx-auto mt-9 mb-10 flex w-fit justify-center border-t border-rule px-2 pt-3.5 max-sm:mt-7 ' +
+  'max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:gap-y-3.5'
 
 /**
  * Draws the strip of figures, each figure over its label.
  */
 function drawStats(stats: readonly Stat[]): VNode {
-  return h('dl', { class: STATS }, stats.map(({ label, value }) =>
-    h('div', { class: 'grid min-w-[7.5rem] justify-items-center gap-0.5 px-3 max-sm:min-w-0' }, [
-      h('dt', {
-        class: 'font-code text-[0.62rem]/[16px] font-medium tracking-[0.14em] text-quiet uppercase'
-      }, label),
-      h('dd', {
-        class: '-order-1 m-0 font-code text-[0.94rem]/[20px] font-medium text-ink tabular-nums'
-      }, value)
-    ])))
+  return h(
+    'dl',
+    { class: STATS },
+    stats.map(({ label, value }) =>
+      h('div', { class: 'grid min-w-[7.5rem] justify-items-center gap-0.5 px-3 max-sm:min-w-0' }, [
+        h('dt', { class: 'font-code text-[0.62rem]/[16px] font-medium tracking-[0.14em] text-quiet uppercase' }, label),
+        h('dd', { class: '-order-1 m-0 font-code text-[0.94rem]/[20px] font-medium text-ink tabular-nums' }, value)
+      ])
+    )
+  )
 }
 
 /**
@@ -67,24 +70,36 @@ function drawStats(stats: readonly Stat[]): VNode {
  * reaches it through, with the legend of the two games over its track.
  */
 function drawStage(drive: drives.Drive, viewer: Viewer): VNode {
-  return h(Stage, {
-    covered : viewer.covered.value,
-    cursor  : viewer.cursor.value,
-    facing  : viewer.facing.value,
-    guesses : viewer.guesses.value,
-    loaded  : viewer.loaded.value,
-    onCover : viewer.cover,
-    onGo    : viewer.go,
-    onShow  : viewer.show,
-    onTurn  : viewer.turn,
-    parts   : drive.parts,
-    status  : viewer.status.value,
-    taking  : viewer.guess.value !== undefined,
-    verdict : viewer.verdict.value,
-    onOffer : (offer: Offer) => {
-      drive.parts.guess.value?.settle(viewer.offer(offer))
-    }
-  }, gameLegend)
+  return h(
+    Stage,
+    {
+      covered: viewer.covered.value,
+      cursor: viewer.cursor.value,
+      facing: viewer.facing.value,
+      guesses: viewer.guesses.value,
+      loaded: viewer.loaded.value,
+      onCover: viewer.cover,
+      onGo: viewer.go,
+      onShow: viewer.show,
+      onTurn: viewer.turn,
+      parts: drive.parts,
+      status: viewer.status.value,
+      taking: viewer.guess.value !== undefined,
+      verdict: viewer.verdict.value,
+      onOffer: (offer: Offer) => {
+        drive.parts.guess.value?.settle(viewer.offer(offer))
+      }
+    },
+    gameLegend
+  )
+}
+
+function statusOf(viewer: Viewer): VNode {
+  return h(
+    'p',
+    { 'aria-live': 'polite', class: 'sr-only', role: 'status' },
+    [viewer.verdict.value?.say, viewer.status.value.say].filter(Boolean).join(' ')
+  )
 }
 
 /**
@@ -102,52 +117,53 @@ export const Tool = defineComponent({
   name: 'ScotchViewer',
 
   setup: () => {
-    const viewer     = useViewer()
-    const drive      = drives.useDrive(viewer)
-    const page       = useData()
-    const stats      = (): readonly Stat[] => page.frontmatter.value.stats ?? []
-    const opened     = drives.marksOf(viewer)
+    const viewer = useViewer()
+    const drive = drives.useDrive(viewer)
+    const page = useData()
+    const stats = (): readonly Stat[] => page.frontmatter.value.stats ?? []
+    const opened = drives.marksOf(viewer)
     const submitting = useSubmission(drive.problem, viewer)
     drives.useFocus(viewer)
 
-    return () => h('div', {
-      'class'        : ROOT,
-      'data-matched' : opened.matched,
-      'data-shared'  : opened.shared,
-      'onKeydown'    : drive.answer,
-      'ref'          : drive.parts.root,
-      'style'        : { '--sc-viewer-step': '0ms' },
-      'tabindex'     : '-1'
-    }, [
-      h('section', { 'aria-label': 'The two games', 'class': STAGE }, [
-        h(Band, {
-          at       : submitting.at.value,
-          covering : viewer.covered.value && viewer.cursor.value <= (viewer.loaded.value.shared?.last ?? 0),
-          link     : drive.link,
-          loaded   : viewer.loaded.value,
-          onLoad   : submitting.load,
-          onShow   : submitting.show,
-          problem  : drive.problem.value,
-          sample   : viewer.sample.value,
-          ties     : submitting.ties(),
+    return () =>
+      h(
+        'div',
+        {
+          class: ROOT,
+          'data-matched': opened.matched,
+          'data-shared': opened.shared,
+          onKeydown: drive.answer,
+          ref: drive.parts.root,
+          style: { '--sc-viewer-step': '0ms' },
+          tabindex: '-1'
+        },
+        [
+          h('section', { 'aria-label': 'The two games', class: STAGE }, [
+            h(Band, {
+              at: submitting.at.value,
+              covering: viewer.covered.value && viewer.cursor.value <= (viewer.loaded.value.shared?.last ?? 0),
+              link: drive.link,
+              loaded: viewer.loaded.value,
+              onLoad: submitting.load,
+              onShow: submitting.show,
+              problem: drive.problem.value,
+              sample: viewer.sample.value,
+              ties: submitting.ties(),
 
-          onFile: (file: File) => {
-            void submitting.take(file)
-          },
+              onFile: (file: File) => {
+                void submitting.take(file)
+              },
 
-          onPgn: (text: string, source: string) => {
-            void submitting.submit(text, source)
-          }
-        }),
-        drawStage(drive, viewer),
-        h('span', { class: SOURCE }, viewer.source.value)
-      ]),
-      h('p', {
-        'aria-live' : 'polite',
-        'class'     : 'sr-only',
-        'role'      : 'status'
-      }, [viewer.verdict.value?.say, viewer.status.value.say].filter(Boolean).join(' ')),
-      drawStats(stats())
-    ])
+              onPgn: (text: string, source: string) => {
+                void submitting.submit(text, source)
+              }
+            }),
+            drawStage(drive, viewer),
+            h('span', { class: SOURCE }, viewer.source.value)
+          ]),
+          statusOf(viewer),
+          drawStats(stats())
+        ]
+      )
   }
 })

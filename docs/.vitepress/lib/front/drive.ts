@@ -1,5 +1,5 @@
 import { useElementVisibility, useIntervalFn, useMounted } from '@vueuse/core'
-import { type Ref, shallowRef, watch, watchEffect }        from 'vue'
+import { type Ref, shallowRef, watch, watchEffect } from 'vue'
 
 import { useMotion } from '../motion/control.ts'
 
@@ -9,9 +9,9 @@ import { useMotion } from '../motion/control.ts'
  * stands.
  */
 export interface Drive {
-  at   : Ref<number>
-  go   : (step: number) => void
-  hold : (held: boolean) => void
+  at: Ref<number>
+  go: (step: number) => void
+  hold: (held: boolean) => void
 }
 
 /**
@@ -21,11 +21,11 @@ export interface Drive {
  * drawings hold still.
  */
 export interface DriveTuning {
-  count    : number
-  interval : number
-  rest     : number
-  settle   : number
-  start    : number
+  count: number
+  interval: number
+  rest: number
+  settle: number
+  start: number
 }
 
 /**
@@ -43,19 +43,23 @@ export interface DriveTuning {
  */
 export function useDrive(panel: Ref<HTMLElement | null>, tuning: DriveTuning): Drive {
   const { moving } = useMotion()
-  const mounted    = useMounted()
-  const seen       = useElementVisibility(panel)
-  const held       = shallowRef(false)
-  const at         = shallowRef(tuning.settle)
-  let waited       = 0
+  const mounted = useMounted()
+  const seen = useElementVisibility(panel)
+  const held = shallowRef(false)
+  const at = shallowRef(tuning.settle)
+  let waited = 0
 
-  const timer = useIntervalFn(() => {
-    if (at.value < tuning.count - 1) at.value++
-    else if (++waited > tuning.rest) {
-      waited   = 0
-      at.value = tuning.start
-    }
-  }, tuning.interval, { immediate: false })
+  const timer = useIntervalFn(
+    () => {
+      if (at.value < tuning.count - 1) at.value++
+      else if (++waited > tuning.rest) {
+        waited = 0
+        at.value = tuning.start
+      }
+    },
+    tuning.interval,
+    { immediate: false }
+  )
 
   watch([moving, mounted], ([now, on]) => {
     if (on && !now) at.value = tuning.settle
@@ -68,12 +72,12 @@ export function useDrive(panel: Ref<HTMLElement | null>, tuning: DriveTuning): D
   return {
     at: at,
 
-    go: step => {
-      waited   = 0
+    go: (step) => {
+      waited = 0
       at.value = step
     },
 
-    hold: now => {
+    hold: (now) => {
       held.value = now
     }
   }

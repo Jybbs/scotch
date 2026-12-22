@@ -131,7 +131,7 @@ def test_a_lockfile_matching_its_manifest_passes(scratch: Scratch):
     assert scratch.run().returncode == 0
     assert scratch.calls == [
         "uv lock --check", CARGO,
-        "mise lock --check", "mise install --dry-run --force --locked",
+        "mise lock --check --json", "mise install --dry-run --force --locked",
         "bun install --cwd docs --dry-run --frozen-lockfile --no-summary"
     ]
     assert scratch.residue == scratch.pristine
@@ -179,7 +179,7 @@ def test_a_lockfile_matching_its_manifest_passes(scratch: Scratch):
             "exit 0",
             "echo 'python 3.15.3 has no locked entry' >&2; exit 1",
             "exit 0",
-            ["uv lock --check", CARGO, "mise lock --check"],
+            ["uv lock --check", CARGO, "mise lock --check --json"],
             "python 3.15.3 has no locked entry",
             id = "lockfile-drifting"
         ),
@@ -191,7 +191,7 @@ def test_a_lockfile_matching_its_manifest_passes(scratch: Scratch):
             "exit 0",
             [
                 "uv lock --check", CARGO,
-                "mise lock --check", "mise install --dry-run --force --locked"
+                "mise lock --check --json", "mise install --dry-run --force --locked"
             ],
             "",
             id = "tool-missing-from-the-locked-install"
@@ -204,7 +204,7 @@ def test_a_lockfile_matching_its_manifest_passes(scratch: Scratch):
             "exit 0",
             [
                 "uv lock --check", CARGO,
-                "mise lock --check", "mise install --dry-run --force --locked",
+                "mise lock --check --json", "mise install --dry-run --force --locked",
                 "bun install --cwd docs --dry-run --frozen-lockfile --no-summary"
             ],
             "",
@@ -471,7 +471,7 @@ def test_audit_fails_on_an_advisory_or_an_unreachable_service(
     scratch.add_script()
 
     assert scratch.run("audit", uv=f"exit {status}").returncode == status
-    assert scratch.calls == ["uv audit --preview-features audit-command"]
+    assert scratch.calls == ["uv audit --locked --preview-features audit-command"]
 
 
 @mark.parametrize(
@@ -594,8 +594,8 @@ def test_audit_reads_the_project_each_script_and_the_site(scratch: Scratch):
 
     assert scratch.run("audit", mise=mise()).returncode == 0
     assert scratch.calls == [
-        "uv audit --preview-features audit-command",
-        f"uv audit --preview-features audit-command --script {scratch.script}",
+        "uv audit --locked --preview-features audit-command",
+        f"uv audit --locked --preview-features audit-command --script {scratch.script}",
         DENY, "mise config ls --json", "mise ls --json --no-global",
         "mise audit --json python@3.15.3", "bun audit --cwd docs"
     ]
