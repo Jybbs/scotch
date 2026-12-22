@@ -10,7 +10,46 @@ import { type Game, mapped } from './readers.ts'
 const ORIGIN = 'https://store.scotch.fyi'
 
 /**
- * What `scotch publish store` writes beside the file it publishes.
+ * The tags of each game a game piece holds, in the order of their slots.
+ */
+type Shelf = readonly Readonly<Record<string, string>>[]
+
+/**
+ * The stored games sharing the longest run with a submitted game: the tags of
+ * each, the first beside every game tied with it in the order `scotch match
+ * game` ranks them, and the match the game at a place among them makes with
+ * the submitted game, whose moves are read only once it is asked for.
+ */
+export interface Matches {
+  match: (place: number) => Match
+  ties: readonly Pick<Side, 'headers'>[]
+}
+
+/**
+ * Reads the tags a game piece carries, refusing them unless each of its `count`
+ * records is valid, whether or not a match asked for it.
+ */
+function decoded(bytes: Uint8Array, count: number): Shelf {
+  const tags: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+  if (
+    !Array.isArray(tags) ||
+    tags.length !== count ||
+    !tags.every(
+      (record: unknown) =>
+        record !== null &&
+        typeof record === 'object' &&
+        !Array.isArray(record) &&
+        Object.hasOwn(record, 'Result') &&
+        Object.values(record).every((value) => typeof value === 'string')
+    )
+  )
+    throw new Error('Invalid store tags')
+  return tags
+}
+
+/**
+ * Reads the manifest `scotch publish store` writes beside the file it
+ * publishes, refusing one that names another file or an unreadable head.
  */
 function manifest(value: unknown): { head: number; store: string } {
   if (value && typeof value === 'object' && 'store' in value && 'head' in value) {
@@ -30,22 +69,6 @@ function manifest(value: unknown): { head: number; store: string } {
 }
 
 /**
- * The tags of each game a game piece holds, in the order of their slots.
- */
-type Shelf = readonly Readonly<Record<string, string>>[]
-
-/**
- * The stored games sharing the longest run with a submitted game: the tags of
- * each, the first beside every game tied with it in the order `scotch match
- * game` ranks them, and the match the game at a place among them makes with
- * the submitted game, whose moves are read only once it is asked for.
- */
-export interface Matches {
-  match: (place: number) => Match
-  ties: readonly Pick<Side, 'headers'>[]
-}
-
-/**
  * Reads the bytes of `url` from `from` to the one before `to` through a range
  * request, refusing an answer holding other than the range.
  */
@@ -62,28 +85,6 @@ async function ranged(fetch: typeof globalThis.fetch, from: bigint, to: bigint, 
   const bytes = new Uint8Array(await answered.arrayBuffer())
   if (BigInt(bytes.byteLength) !== to - from) throw new Error('Wrong store range length')
   return bytes
-}
-
-/**
- * Validates every record, including those a match did not ask for. The
- * binary piece becomes visible to other lookups as soon as Store.add runs.
- */
-function decoded(bytes: Uint8Array, count: number): Shelf {
-  const tags: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-  if (
-    !Array.isArray(tags) ||
-    tags.length !== count ||
-    !tags.every(
-      (record: unknown) =>
-        record !== null &&
-        typeof record === 'object' &&
-        !Array.isArray(record) &&
-        Object.hasOwn(record, 'Result') &&
-        Object.values(record).every((value) => typeof value === 'string')
-    )
-  )
-    throw new Error('Invalid store tags')
-  return tags
 }
 
 /**
@@ -139,8 +140,7 @@ export class Published {
     this.users += 1
     try {
       const found = await this.lookup(game)
-      // A returned match reads each tied game's moves lazily. It can outlive
-      // the cached store if a later submission fails and opens a new one.
+      // A returned match reads tied games lazily and can outlive the cached store.
       if (found.ties.length > 0) Published.results.register(found.match, this)
       else this.release()
       return found
@@ -150,7 +150,10 @@ export class Published {
     }
   }
 
-  /** Releases a caller, lookup, or outstanding piece without invalidating other readers. */
+  /**
+   * Releases a caller, lookup, or outstanding piece without invalidating other
+   * readers.
+   */
   release(): void {
     this.users -= 1
     if (this.users === 0) this.store[Symbol.dispose]()

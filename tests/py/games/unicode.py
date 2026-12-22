@@ -56,7 +56,7 @@ def table(name: str, values: list[int]) -> str:
 
 def test_both_readers_follow_every_python_decimal_and_printable_character():
     """
-    Checks both tables against the pinned interpreter across all code
+    Asserts that both tables match the pinned interpreter across all code
     points.
     """
     assert TABLES.read_text() == generated()

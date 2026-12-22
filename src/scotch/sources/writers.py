@@ -1,6 +1,8 @@
 """
-Writes complete files and index generations beside their destinations, and
-serializes their promotion across threads and processes.
+Holds `replaced`, `staged`, `swapped`, `recovered`, and `locked`, through
+which `scotch fetch games`, `scotch index games`, and `scotch publish store`
+write each file and folder beside its destination and move it into place
+whole, one writer at a time across threads and processes.
 """
 
 from collections.abc import Iterable, Iterator

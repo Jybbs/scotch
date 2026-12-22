@@ -1271,7 +1271,8 @@ def test_manifest_promotion_failure_rolls_back_only_the_new_store(
     tmp_path    : Path
 ):
     """
-    Interrupts the final rename after both files have been written.
+    Asserts that a publish whose final rename fails leaves the earlier store
+    and its manifest alone in the folder.
     """
     previous = index.publish(tmp_path)
     manifest = tmp_path / "manifest.json"
@@ -1319,8 +1320,8 @@ def test_republishing_retires_only_the_previously_named_store(
     tmp_path : Path
 ):
     """
-    Leaves foreign files, directories, staging, and an unreferenced digest
-    alone while retiring the previous manifest's store.
+    Asserts that a publish retires the store the previous manifest named and
+    leaves every other file and folder.
     """
     previous = index.publish(tmp_path)
     other    = tmp_path / "1234567890abcdef.bin"
@@ -1342,7 +1343,8 @@ def test_the_batch_key_includes_both_schemas_and_the_producer(
     tmp_path    : Path
 ):
     """
-    Changes each producer input independently of the PGN digest.
+    Asserts that a change of either schema or producer version gives the
+    same file another batch key.
     """
     source = declare("One.pgn")
     path   = Batch.kept("a" * 64, 0, tmp_path, source)
@@ -1375,9 +1377,8 @@ def test_the_demo_game_matches_the_game_it_follows(
 
 def test_the_first_block_is_ready_before_the_last_is_encoded(monkeypatch: MonkeyPatch):
     """
-    Streams more than one batch of headers and more pieces than the pool
-    queues, without collecting all the rows or producing every block before
-    the first can be written.
+    Asserts that the first block comes out before every piece is encoded and
+    without collecting all the rows, over more than one batch of headers.
     """
     index = PositionIndex.build([line("e4")] * 4097)
     block = PositionIndex.block
@@ -1450,8 +1451,8 @@ def test_the_manifest_names_a_complete_store_after_concurrent_publications(
     tmp_path: Path
 ):
     """
-    Publishes two different indexes together, then checks the manifest
-    against the surviving file's bytes.
+    Asserts that two publishes at once leave one store, the file the
+    manifest names, holding the bytes its name is hashed from.
     """
     indexes = [PositionIndex.build([line(move)]) for move in ("d4", "e4")]
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -1470,8 +1471,9 @@ def test_the_same_batch_can_be_written_concurrently(
     tmp_path    : Path
 ):
     """
-    Forces two writers of one digest to overlap, preserving apostrophes and
-    text resembling a diagnostic in the players' names.
+    Asserts that two overlapping writers of one digest keep one batch, whose
+    note holds apostrophes and diagnostic text in the players' names apart
+    from the error.
     """
     source = land(
         tmp_path,
@@ -1524,8 +1526,8 @@ def test_the_streamed_store_matches_the_viewer_fixture(
     tmp_path : Path
 ):
     """
-    Checks every byte against the fixture shared with the WebAssembly
-    reader.
+    Asserts that a published store matches, byte for byte, the fixture the
+    WebAssembly reader's tests read.
     """
     fixture = Path(__file__).parents[2] / "site/lib/games/fixtures"
     for name in (index.publish(tmp_path).name, "manifest.json"):

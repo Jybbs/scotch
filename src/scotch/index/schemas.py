@@ -124,17 +124,31 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     """
 
 
-class Note(BaseModel, extra="forbid", frozen=True):
+class Note(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     One diagnostic from the reader. Player names and the origin stay
     separate from the error even when they contain punctuation from it.
     """
 
-    origin  : Origin
-    players : str
-    problem : str
+    origin: Origin
+    """
+    The address of the game's file and the game's place in it.
+    """
+
+    players: str
+    """
+    The two players' names as the line prints them.
+    """
+
+    problem: str
+    """
+    The error the reader recorded for the game.
+    """
 
     def __str__(self) -> str:
+        """
+        Writes the line `scotch index games` prints for the game.
+        """
         return (
             f"Left out game {self.origin.place:,} of {self.origin.address}, "
             f"{self.players}: {self.problem}"

@@ -137,8 +137,8 @@ def games():
 
 def refresh(settings: Settings):
     """
-    Keeps other fetches and index builds out until the manifest records the
-    bytes each worker wrote.
+    Downloads each declared file into the downloads folder, records it in
+    the manifest, and prints what the run fetched.
     """
     fetcher = Fetcher(
         directory = settings.downloads,

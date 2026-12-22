@@ -694,7 +694,8 @@ def test_pardon_rename_failure_leaves_the_original_file(
     tmp_path    : Path
 ):
     """
-    Forces the final rename to fail after the complete edit was written.
+    Asserts that an exemption whose final rename fails leaves the file as it
+    stood, with nothing beside it.
     """
     file = tmp_path / "pyproject.toml"
     text = '[tool.uv]\nexclude-newer = "3 days"\n'
@@ -734,8 +735,9 @@ def test_a_pardon_preserves_quoted_keys_comments_and_script_permissions(
     tmp_path : Path
 ):
     """
-    Exercises inline and separate tables, replacing one dotted name and
-    inserting another while retaining unrelated content verbatim.
+    Asserts that replacing one dotted name and adding another keeps the
+    comments, the unrelated content, and the file's permissions, in an
+    inline table and a separate one.
     """
     content = (
         '[tool.other]\nexclude-newer = "untouched"\n'
@@ -786,7 +788,8 @@ def test_a_missing_or_invalid_pardon_target_leaves_every_byte(
     tmp_path : Path
 ):
     """
-    Rejects a target in another table or one of another type before writing.
+    Asserts that a target in another table, or one of another type, raises
+    before anything is written.
     """
     path = Path("pyproject.toml")
     (tmp_path / path).write_text(content)
@@ -803,8 +806,8 @@ def test_a_missing_or_invalid_pardon_target_leaves_every_byte(
 
 def test_python_releases_use_every_component_and_compare_prereleases():
     """
-    Checks the order of the releases uv reports and rejects empty
-    components.
+    Asserts that releases order by every component, a prerelease first, and
+    that an empty component raises.
     """
     assert release("1.2rc1") < release("1.2") == release("1.2.0") < release("1.2.0.1")
     with raises(ValueError):

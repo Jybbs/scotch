@@ -88,8 +88,7 @@ export class Matcher {
       store = await published
       return { matches: await store.matches(game) }
     } catch (error) {
-      // A file can be retired after its head was read. Refresh the manifest
-      // on retry without discarding a newer submission's store.
+      // The file may be retired, so a retry reads the manifest again.
       if (this.published === published) {
         this.published = undefined
         // Let submissions already awaiting this promise enter matches first.

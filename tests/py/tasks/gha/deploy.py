@@ -46,8 +46,8 @@ def test_the_site_requires_checks_and_the_requested_publication(
     deploy  : bool
 ):
     """
-    Evaluates the condition with GitHub's boolean operators spelled as
-    MiniJinja reads them, exposing only jobs declared under `needs`.
+    Asserts that the site deploys only where every check it needs passed and
+    the requested store published, reading only the jobs under `needs`.
     """
     workflow = root() / ".github/workflows/deploy.yml"
     job      = safe_load(workflow.read_text())["jobs"]["deploy"]

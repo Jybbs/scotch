@@ -399,8 +399,9 @@ class Pardon(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
 
     def merge(self, uv: Table):
         """
-        Updates just the target table. Keep comments and the layout of
-        multiline entries. A new inline table follows the release window.
+        Adds this exemption to the `exclude-newer-package` table of `uv`,
+        keeping its comments and the layout of a multiline table, and places
+        a table the file lacks after the release window.
         """
         key      = "exclude-newer-package"
         existing = uv.get(key)

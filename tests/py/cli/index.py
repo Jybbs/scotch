@@ -180,6 +180,28 @@ def test_a_build_removes_each_batch_no_file_reads(
     ) == (1, [code()])
 
 
+def test_a_build_removes_what_a_killed_build_left_staged(
+    data    : Path,
+    fetched : Callable[..., tuple[Source, ...]]
+):
+    """
+    Asserts that a build removes the staging folder a killed build left
+    beside the index and the one left beside a batch.
+    """
+    fetched(("players/A.pgn", b"1. e4 *\n"))
+    assert invoke("index", "games") == 0
+
+    folder = data / "batches" / code()
+    [kept] = folder.iterdir()
+    left   = [data / "index.part-killed", folder / f"{kept.name}.part-killed"]
+
+    for staging in left:
+        (staging / "index").mkdir(parents=True)
+
+    assert invoke("index", "games") == 0
+    assert not any(staging.exists() for staging in left)
+
+
 def test_a_build_retires_the_backup_and_leaves_other_staging_alone(
     data    : Path,
     fetched : Callable[..., tuple[Source, ...]]
@@ -379,8 +401,8 @@ def test_an_index_build_shares_the_download_lock_with_the_fetch_command(
     web         : RequestsMock
 ):
     """
-    Tries to start another writer between the last file and its manifest.
-    The index must never cache new bytes under an earlier file's digest.
+    Asserts that the fetch holds the downloads lock while it writes its
+    manifest, and that the build reads the manifest the fetch recorded.
     """
     serve("https://example.com/players/A.pgn", b"1. e4 *\n", web=web)
     declared("players/A.pgn")

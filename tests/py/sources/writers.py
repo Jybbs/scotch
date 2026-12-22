@@ -57,9 +57,9 @@ def test_a_swap_stopped_at_any_step_is_recovered_by_the_next_reader(
     tmp_path    : Path
 ):
     """
-    Lets `operations` renames of a swap finish, then stops it at the next
-    step, a removal stopping partway, and reads the index before swapping
-    again.
+    Asserts that a swap stopped after `operations` renames, or partway
+    through a removal, leaves a whole index for the next reader and the
+    next swap.
     """
     live = tmp_path / "index"
     generation(live, "e4", "Old")
@@ -165,7 +165,8 @@ def test_failed_promotion_restores_the_only_copy(
     tmp_path    : Path
 ):
     """
-    Fails the second rename even on the retry of an interrupted swap.
+    Asserts that a failed promotion restores the earlier index, one left
+    stranded by an interrupted swap included.
     """
     live = tmp_path / "index"
     old  = tmp_path / "index.old"
@@ -192,7 +193,8 @@ def test_failed_promotion_restores_the_only_copy(
 
 def test_an_interleaved_download_never_writes_the_other_writers_file(tmp_path: Path):
     """
-    Finishes a second download in the middle of the first one.
+    Asserts that a download finishing inside another leaves each writer's
+    file whole.
     """
     path = tmp_path / "game.pgn"
 
@@ -212,7 +214,8 @@ def test_an_interleaved_download_never_writes_the_other_writers_file(tmp_path: P
 
 def test_overlapping_promotions_leave_a_single_complete_generation(tmp_path: Path):
     """
-    Starts two promotions together, giving each a distinct game and marker.
+    Asserts that two promotions at once leave one whole generation and
+    nothing beside it.
     """
     live = tmp_path / "index"
     generation(live, "c4", "First")
@@ -236,8 +239,8 @@ def test_overlapping_promotions_leave_a_single_complete_generation(tmp_path: Pat
 
 def test_reading_recovers_a_lone_backup_and_pins_its_lazy_tables(tmp_path: Path):
     """
-    Opens a stranded generation before retrying, but waits to read its
-    headers until its paths all hold the next generation.
+    Asserts that a read recovers a stranded generation, and that an index
+    opened before a swap still reads its own headers after it.
     """
     live = tmp_path / "index"
     generation(tmp_path / "index.old", "e4", "Old")

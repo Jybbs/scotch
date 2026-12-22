@@ -333,8 +333,7 @@ def games():
     settings = Settings()
     settings.batches.mkdir(exist_ok=True, parents=True)
     settings.downloads.mkdir(exist_ok=True, parents=True)
-    # Exclude fetches replacing a file after its digest check and other
-    # builds pruning the Parquet files behind lazy scans.
+    # Fetches and other index builds wait on this lock.
     with locked(settings.downloads):
         rebuild(settings)
 
@@ -453,6 +452,10 @@ def rebuild(settings: Settings):
             unread  = batch.unread
         )
 
+    # A build stages only under the downloads lock, so these are a killed build's.
+    for left in settings.index.parent.glob(f"{settings.index.name}.part-*"):
+        rmtree(left)
+
     with staged(settings.index) as part:
         index.write(part)
         manifest.write(part)
@@ -470,7 +473,10 @@ def rebuild(settings: Settings):
                 path not in wanted
                 and not path.is_symlink()
                 and path.is_dir()
-                and fullmatch(r"[0-9a-f]{64}-[0-9a-f]{64}-[0-9]+", path.name)
+                and fullmatch(
+                    r"[0-9a-f]{64}-[0-9a-f]{64}-[0-9]+(\.part-\w+)?",
+                    path.name
+                )
             ):
                 rmtree(path)
         if group != folder and not any(group.iterdir()):

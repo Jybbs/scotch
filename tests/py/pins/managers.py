@@ -1492,8 +1492,7 @@ def test_mise_only_lifts_python_to_a_newer_release(
     tree     : Tree
 ):
     """
-    Compares the Python pin with the release mise reports before editing any
-    restatement of that pin.
+    Asserts that the Python pin lifts only to a release newer than it.
     """
     outdated(python=(current, newest))
     releases("python", {"version": newest})

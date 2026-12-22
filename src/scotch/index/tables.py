@@ -147,9 +147,11 @@ class PositionIndex:
 
     def blocks(self) -> Iterator[bytes]:
         """
-        Spools tags by game number on disk because the order of the slots
-        differs from the order of the rows. Only one batch of rows and a
-        bounded queue of blocks being deflated need to fit in memory.
+        Yields the compressed block of each game piece in order, reading its
+        tags from a database on disk keyed by game number, since the order
+        of the slots differs from the order of the rows. Only one batch
+        of rows and a bounded queue of blocks being deflated need to fit
+        in memory.
         """
         with closing(connect("")) as tagged, ThreadPoolExecutor() as pool:
             tagged.execute("CREATE TABLE games (game INTEGER PRIMARY KEY, tags BLOB)")
@@ -461,8 +463,7 @@ class PositionIndex:
                 folder / manifest.name
             )
 
-            # The manifest rename commits the generation. No other writer
-            # can retire its store between these two renames.
+            # No other writer can retire this store between the two renames.
             with locked(directory):
                 previous = (
                     loads(manifest.read_bytes()).get("store")
