@@ -2117,8 +2117,9 @@ mod tests {
         let empty = EliasFanoBuilder::new(1, 1).unwrap().build();
         let zero = EliasFanoBuilder::new(0, 1).unwrap().build();
         let repeated = ascending(&[0, 0, 1]).unwrap();
+        let late = ascending(&[1, 2, 3]).unwrap();
 
-        for bad in [&empty, &zero, &repeated] {
+        for bad in [&empty, &zero, &repeated, &late] {
             for (keys, games) in [(bad, &valid), (&valid, bad)] {
                 let mut head = Vec::new();
                 written(&mut head, [0, 0, 129], keys, games).unwrap();
@@ -2131,6 +2132,14 @@ mod tests {
         let positions = built(&[("e2e4", 0, 0, 0)]);
         assert!(positions.rehead(&[0]).is_err());
         assert!(positions.rehead(&[u64::MAX]).is_err());
+
+        let held = Positions::started(positions.head().unwrap().to_vec()).unwrap();
+        let pair = built(&[("e2e4", 0, 0, 0), ("d2d4", 0, 0, 0)]);
+        let piece = pair.part(Part::Games(0)).unwrap().to_vec();
+        assert_eq!(
+            held.add(Part::Games(0), piece).unwrap_err().kind(),
+            ErrorKind::InvalidData
+        );
     }
 
     #[test]
