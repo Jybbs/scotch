@@ -16,6 +16,17 @@ from syrupy.assertion import SnapshotAssertion
 from scotch.sources.schemas import Manifest, Source
 
 
+def test_a_downloads_folder_that_cannot_be_made_exits_naming_it(data: Path):
+    """
+    Asserts that a fetch where a file stands in the place of the downloads
+    folder exits nonzero naming the folder and the error.
+    """
+    folder = data / "downloads"
+    folder.write_bytes(b"")
+
+    assert str(invoke("fetch", "games")).startswith(f"Could not write {folder}: ")
+
+
 def test_a_failed_request_exits_naming_the_file_and_keeps_the_ones_before(
     data     : Path,
     declared : Callable[..., tuple[Source, ...]],

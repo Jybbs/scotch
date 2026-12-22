@@ -8,9 +8,10 @@ record reads as.
 
 from datetime         import UTC, date, datetime, timedelta
 from pathlib          import Path
-from pytest           import mark, param, raises
+from pytest           import MonkeyPatch, mark, param, raises
 from re               import finditer
 from syrupy.assertion import SnapshotAssertion
+from tomllib          import loads
 
 from scotch.pins.schemas import (
     Advisory,
@@ -23,6 +24,7 @@ from scotch.pins.schemas import (
     Report,
     Spelling,
     UvAdvisory,
+    numbers as tag_numbers,
     release
 )
 from scotch.repo.schemas import Package
@@ -87,7 +89,7 @@ def test_an_edit_rewrites_each_version_its_spelling_finds_beside_its_name(
 
         Spelling.REQUIREMENT: (
             "pluggy", "1.7.0",
-            'requires = ["pluggy==1.6.0", "not-pluggy==1.6.0"]\n',
+            'requires = ["pluggy==1.6.0-rc1", "not-pluggy==1.6.0"]\n',
             'requires = ["pluggy==1.7.0", "not-pluggy==1.6.0"]\n'
         )
     }[spelling]
@@ -178,7 +180,7 @@ def test_a_lift_is_major_where_it_moves_the_leftmost_nonzero_part(
         param("main", (), id="branch")
     ]
 )
-def test_release_reads_the_first_run_of_dotted_numbers(
+def test_a_tag_names_the_first_run_of_dotted_numbers(
     numbers : tuple[int, ...],
     version : str
 ):
@@ -187,7 +189,7 @@ def test_release_reads_the_first_run_of_dotted_numbers(
     of dotted numbers, and that a commit or a name carrying no number reads
     as the empty tuple standing for no release.
     """
-    assert release(version) == numbers
+    assert tag_numbers(version) == numbers
 
 
 def test_a_held_release_lifts_through_an_exemption_clearing_an_advisory():
@@ -642,6 +644,63 @@ def test_an_exact_pin_lifts_to_the_release_a_package_resolves():
             id = "uv-script"
         ),
         param(
+            Exemption.UV,
+            "pyproject.toml",
+            '[tool.uv]\nexclude-newer = "3 days"\n\n'
+            '[project]\nname = "sample"\n\n'
+            "[tool.ruff]\nline-length = 88\n",
+            ("polars", "2026-10-22T09:00:01Z"),
+            "[tool.uv]\n"
+            'exclude-newer         = "3 days"\n'
+            'exclude-newer-package = { polars = "2026-10-22T09:00:01Z" }\n\n'
+            '[project]\nname = "sample"\n\n'
+            "[tool.ruff]\nline-length = 88\n",
+            id = "uv-under-a-split-tool-table"
+        ),
+        param(
+            Exemption.UV,
+            "pyproject.toml",
+            '[tool.uv]\nexclude-newer = "3 days"\n\n'
+            "[tool.ruff]\nline-length = 88\n\n"
+            '[tool.uv.sources]\nsample = { path = "." }\n',
+            ("polars", "2026-10-22T09:00:01Z"),
+            "[tool.uv]\n"
+            'exclude-newer         = "3 days"\n'
+            'exclude-newer-package = { polars = "2026-10-22T09:00:01Z" }\n\n'
+            "[tool.ruff]\nline-length = 88\n\n"
+            '[tool.uv.sources]\nsample = { path = "." }\n',
+            id = "uv-split"
+        ),
+        param(
+            Exemption.UV,
+            "pyproject.toml",
+            '[tool.uv.sources]\nsample = { path = "." }\n\n'
+            "[tool.ruff]\nline-length = 88\n\n"
+            '[tool.uv]\nexclude-newer = "3 days"\n',
+            ("polars", "2026-10-22T09:00:01Z"),
+            '[tool.uv.sources]\nsample = { path = "." }\n\n'
+            "[tool.ruff]\nline-length = 88\n\n"
+            "[tool.uv]\n"
+            'exclude-newer         = "3 days"\n'
+            'exclude-newer-package = { polars = "2026-10-22T09:00:01Z" }\n',
+            id = "uv-split-ahead-of-its-window"
+        ),
+        param(
+            Exemption.UV,
+            "pyproject.toml",
+            '[tool.uv]\nexclude-newer = "3 days"\n\n'
+            "[tool.ruff]\nline-length = 88\n\n"
+            "[tool.uv.exclude-newer-package]\n"
+            'polars = "2026-10-22T09:00:01Z"\n',
+            ("certifi", "2026-10-23T00:00:01Z"),
+            '[tool.uv]\nexclude-newer = "3 days"\n\n'
+            "[tool.ruff]\nline-length = 88\n\n"
+            "[tool.uv.exclude-newer-package]\n"
+            'polars = "2026-10-22T09:00:01Z"\n'
+            'certifi = "2026-10-23T00:00:01Z"\n',
+            id = "uv-split-from-its-exemptions"
+        ),
+        param(
             Exemption.BUN,
             "docs/package.json",
             '{"devDependencies": {"vitest": "5.0.5"}}\n',
@@ -685,6 +744,131 @@ def test_a_pardon_writes_its_exemption_beside_the_key_it_sorts_behind(
     ).apply(tmp_path)
 
     assert (tmp_path / path).read_text() == after
+
+
+def test_pardon_rename_failure_leaves_the_original_file(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that an exemption whose final rename fails leaves the file as it
+    stood, with nothing beside it.
+    """
+    file = tmp_path / "pyproject.toml"
+    text = '[tool.uv]\nexclude-newer = "3 days"\n'
+    file.write_text(text)
+
+    def fail(path: Path, target: Path):
+        """
+        Refuses to promote the temporary file.
+        """
+        assert path != target == file
+        raise OSError("rename")
+
+    monkeypatch.setattr(Path, "replace", fail)
+    with raises(OSError, match="rename"):
+        Pardon(
+            kind  = Exemption.UV,
+            name  = "pkg",
+            path  = Path(file.name),
+            value = "new"
+        ).apply(tmp_path)
+    assert file.read_text() == text
+    assert list(tmp_path.iterdir()) == [file]
+
+
+@mark.parametrize("script", [False, True])
+@mark.parametrize(
+    "table",
+    [
+        '"exclude-newer-package" = { "a.b" = "old" } # table\n',
+        '"exclude-newer-package" = {\n  "a.b" = "old", # keep\n} # table\n',
+        '[tool.uv.exclude-newer-package] # table\n"a.b" = "old" # keep\n'
+    ]
+)
+def test_a_pardon_preserves_quoted_keys_comments_and_script_permissions(
+    script   : bool,
+    table    : str,
+    tmp_path : Path
+):
+    """
+    Asserts that replacing one dotted name and adding another keeps the
+    comments, the unrelated content, and the file's permissions, in an
+    inline table and a separate one.
+    """
+    content = (
+        '[tool.other]\nexclude-newer = "untouched"\n'
+            '[tool.uv]\n"exclude-newer" = "3 days" # age\n'
+        + table
+    )
+    path = tmp_path / ("script.py" if script else "pyproject.toml")
+    if script:
+        content = "# /// script\n" + "".join(
+            f"# {line}" for line in content.splitlines(keepends=True)
+        ) + "# ///\nprint('unchanged')\n"
+
+    path.write_text(content)
+    path.chmod(0o755)
+    for name in ("a.b", "next.pin"):
+        Pardon(
+            kind  = Exemption.UV,
+            name  = name,
+            path  = Path(path.name),
+            value = "new"
+        ).apply(tmp_path)
+
+    text = path.read_text()
+    assert '"a.b"' in text and '"next.pin"' in text
+    assert "# table" in text and "# age" in text
+    if "# keep" in table:
+        assert "# keep" in text
+    if script:
+        assert text.endswith("# ///\nprint('unchanged')\n")
+        text = "".join(
+            line.removeprefix("# ") for line in text.splitlines(keepends=True)[1:-2]
+        )
+    tool = loads(text)["tool"]
+    assert tool["other"] == {"exclude-newer": "untouched"}
+    assert tool["uv"]["exclude-newer-package"] == {"a.b": "new", "next.pin": "new"}
+    assert path.stat().st_mode & 0o777 == 0o755
+
+
+@mark.parametrize(
+    "content",
+    [
+        '[other]\nexclude-newer = "3 days"\n', '[tool.uv]\nrequired-version = "1"\n',
+        '[tool.uv]\nexclude-newer = "3 days"\nexclude-newer-package = 1\n'
+    ]
+)
+def test_a_missing_or_invalid_pardon_target_leaves_every_byte(
+    content  : str,
+    tmp_path : Path
+):
+    """
+    Asserts that a target in another table, or one of another type, raises
+    before anything is written.
+    """
+    path = Path("pyproject.toml")
+    (tmp_path / path).write_text(content)
+    with raises(ValueError):
+        Pardon(
+            kind  = Exemption.UV,
+            name  = "pkg",
+            path  = path,
+            value = "new"
+        ).apply(tmp_path)
+
+    assert (tmp_path / path).read_text() == content
+
+
+def test_python_releases_use_every_component_and_compare_prereleases():
+    """
+    Asserts that releases order by every component, a prerelease first, and
+    that an empty component raises.
+    """
+    assert release("1.2rc1") < release("1.2") == release("1.2.0") < release("1.2.0.1")
+    with raises(ValueError):
+        release("1..2")
 
 
 def test_the_table_lists_each_lift_by_file_then_name(snapshot: SnapshotAssertion):

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { Store } from '../../../../docs/.vitepress/lib/games/crate/scotch.js'
 import { loadReader } from '../../../../docs/.vitepress/lib/games/readers.ts'
 import { Matcher } from '../../../../docs/.vitepress/lib/viewer/matcher.ts'
 import { ORIGIN, bucket, module, viewer } from '../../common/store.ts'
@@ -57,6 +58,23 @@ describe('Matcher losing what it reads from', () => {
     expect((await matcher.submit('viewer.pgn', viewer)).matches?.ties).toHaveLength(1)
   })
 
+  it('reads the manifest again when the store disappears after the head request', async () => {
+    using disposed = vi.spyOn(Store.prototype, Symbol.dispose)
+    const source = bucket()
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockImplementation(source.fetch)
+      .mockImplementationOnce(source.fetch)
+      .mockImplementationOnce(source.fetch)
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    const matcher = new Matcher({ fetch, module, origin: ORIGIN })
+    const failed = await Promise.all([matcher.submit('viewer.pgn', viewer), matcher.submit('viewer.pgn', viewer)])
+    expect(failed.every((answer) => answer.problem?.includes('404'))).toBe(true)
+    expect(disposed).toHaveBeenCalledTimes(1)
+    expect((await matcher.submit('viewer.pgn', viewer)).matches?.match(0).stored?.headers.White).toBe('Kasparov, Gary')
+    expect(source.requests.filter((request) => request.endsWith('manifest.json'))).toHaveLength(2)
+  })
+
   it('reports a reader it cannot load, then loads it again on the next submission', async () => {
     const matcher = new Matcher({ fetch: bucket().fetch, module, origin: ORIGIN })
     vi.mocked(loadReader).mockRejectedValueOnce(new TypeError('Failed to fetch'))
@@ -70,5 +88,24 @@ describe('Matcher losing what it reads from', () => {
       throw new WebAssembly.RuntimeError('unreachable')
     })
     expect(await matcher.submit('viewer.pgn', viewer)).toEqual({ problem: 'Cannot read viewer.pgn: unreachable' })
+  })
+})
+
+describe('Matcher sharing an open store', () => {
+  it.each([
+    ['one matcher', 0],
+    ['two matchers', 1]
+  ] as const)('preserves lazy moves across a concurrent failure with %s', async (_, index) => {
+    const source = bucket()
+    const options = { fetch: source.fetch, module, origin: ORIGIN }
+    const matchers = [new Matcher(options), new Matcher(options)] as const
+    using best = vi.spyOn(Store.prototype, 'best').mockImplementationOnce(() => {
+      throw new Error('lost')
+    })
+    const answers = await Promise.all([matchers[0].submit('one', viewer), matchers[index].submit('two', viewer)])
+    expect(answers.filter((answer) => answer.problem?.includes('lost'))).toHaveLength(1)
+    expect(answers.find((answer) => answer.matches)?.matches?.match(0).stored?.headers.White).toBe('Kasparov, Gary')
+    expect(source.requests.filter((request) => request.endsWith('manifest.json'))).toHaveLength(1)
+    expect(best).toHaveBeenCalled()
   })
 })

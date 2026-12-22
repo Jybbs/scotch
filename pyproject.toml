@@ -10,11 +10,13 @@ dependencies = [
     "markdown-it-py",
     "mdit-py-plugins",
     "more-itertools",
+    "packaging",
     "polars",
     "pydantic",
     "pydantic-settings",
     "requests",
     "rich",
+    "tomlkit",
     "urllib3"
 ]
 description = "Finds the grandmaster game sharing the longest run of positions with a submitted chess game and shows how that game continued."

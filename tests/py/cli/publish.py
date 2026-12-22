@@ -29,7 +29,7 @@ def test_a_publish_writes_the_store_beside_a_manifest_naming_it(
     path     = data / "store" / manifest["store"]
 
     assert sorted(file.name for file in (data / "store").iterdir()) == sorted(
-        ("manifest.json", path.name)
+        ("manifest.json", path.name, "stale.bin")
     )
     assert 0 < manifest["head"] < path.stat().st_size
     assert capsys.readouterr().out == f"Published {path}\n"

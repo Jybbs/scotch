@@ -19,6 +19,7 @@ It exits nonzero on each message below.
 
 | **Message** | **When** | **Clears It** |
 |---|---|---|
+| `Could not write <downloads>: <error>` | The downloads folder cannot be created, with the reason the system gives | Free space on the disk, or make the data directory writable |
 | `Could not fetch <address>: <error>` | The server answers with an error status, a request fails once every retry has, the connection breaks while the file downloads, or the file cannot be written | Run the command again once the host answers, or raise `SCOTCH_RETRIES` or `SCOTCH_TIMEOUT_S`, or, where the error opens on the system's `[Errno <n>]`, free space on the disk or make the downloads folder writable |
 <!-- /command-fetch-games -->
 

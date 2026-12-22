@@ -663,7 +663,7 @@ def test_the_illegal_line_is_empty_where_no_game_left_out_plays_an_illegal_move(
         sources = Sources(sources=sources)
     )
 
-    assert census.illegal(tmp_path) == ""
+    assert census.illegal(tmp_path) is None
 
 
 def test_the_illegal_line_is_the_first_the_build_prints_for_an_illegal_move(
@@ -692,7 +692,7 @@ def test_the_illegal_line_is_the_first_the_build_prints_for_an_illegal_move(
         sources = Sources(sources=sources)
     )
 
-    assert census.illegal(tmp_path) == (
+    assert str(census.illegal(tmp_path)) == (
         f"Left out game 2 of {sources[1].address}, C vs. D: illegal san: 'Qxf7'"
         " in rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2"
     )
@@ -722,7 +722,7 @@ def test_the_illegal_line_passes_over_a_game_rated_below_its_files_floor(
         sources = sources
     )
 
-    assert census.illegal(tmp_path) == ""
+    assert census.illegal(tmp_path) is None
 
 
 def test_tie_lists_the_games_sharing_the_whole_line_in_match_order(census: Census):

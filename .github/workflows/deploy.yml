@@ -163,10 +163,18 @@ jobs:
           retention-days: 1
     timeout-minutes: 15
   deploy:
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.coverage.result == 'success' && needs.press.result == 'success' }}
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' &&
+          needs.order.result == 'success' &&
+          needs.coverage.result == 'success' && needs.press.result == 'success' &&
+          ((needs.publish.result == 'success' && needs.build.result == 'success') ||
+           (needs.publish.result == 'skipped' && needs.order.outputs.store == 'false' &&
+            needs.build.result == 'skipped')) }}
     name: 🚀 Deploy
     needs:
+      - build
       - coverage
+      - order
       - press
       - publish
     outputs:

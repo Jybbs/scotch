@@ -31,14 +31,16 @@ def crossing(outdated: Callable[..., None], releases: Callable[..., None]):
     """
     Answers `mise outdated` with `node` lagging `28.1.0` from the `26.11.1`
     the sample pins, and `mise ls-remote` with the releases of `node`, none
-    newer inside the major `26`, `27.2.0` and `28.1.0` dated, and `27.3.0`
-    a prerelease.
+    newer inside the major `26`, `27.2.0` and `28.1.0` dated, `27.3.0` a
+    prerelease, and one alpha mise leaves unflagged under a version PEP
+    440 refuses.
     """
     outdated(node=("26.11.1", "28.1.0"))
     releases(
         "node",
         {"version": "26.10.0"},
         {"version": "26.11.1"},
+        {"version": "27.2.0-alpha.0.4.0"},
         {"created_at": "2026-10-20T00:00:00Z", "version": "27.2.0"},
         {"prerelease": True, "version": "27.3.0"},
         {"created_at": "2026-10-21T00:00:00Z", "version": "28.1.0"}
@@ -597,11 +599,13 @@ def test_a_package_inside_the_window_is_held_or_exempted_by_its_clearing_an_advi
 
     def resolve(process: FakePopen):
         """
-        Writes the lockfile of the scratch project, its pins unmoved.
+        Writes the lockfile of the scratch project, resolving `hatchling`
+        below its pin and `setuptools` at its pinned release, spelled
+        shorter.
         """
         (target(process) / "uv.lock").write_text(
-            '[[package]]\nname = "hatchling"\nversion = "1.32.4"\n\n'
-            '[[package]]\nname = "setuptools"\nversion = "84.0.0"\n'
+            '[[package]]\nname = "hatchling"\nversion = "1.32.3"\n\n'
+            '[[package]]\nname = "setuptools"\nversion = "84.0"\n'
         )
 
     locks(resolve, upgrade)
@@ -1470,3 +1474,33 @@ def test_wasm_bindgen_lifts_with_the_requirement_the_crate_restates(
 
     assert list(PinCheck(checkout=sample.checkout).scan()) == []
     assert 'version = "=0.2.131"' in (tree.root / "rust" / "Cargo.toml").read_text()
+
+
+@mark.parametrize(
+    ("current", "newest", "expected"),
+    [
+        ("1.2", "1.2.0", False),
+        ("1.2", "1.2rc1", False),
+        ("1.1", "1.2rc1", True),
+        ("1.2rc1", "1.2", True),
+        ("1.2.0.1", "1.2.0.2", True)
+    ]
+)
+def test_mise_only_lifts_python_to_a_newer_release(
+    answered : Sample,
+    current  : str,
+    expected : bool,
+    newest   : str,
+    outdated : Callable[..., None],
+    releases : Callable[..., None],
+    tree     : Tree
+):
+    """
+    Asserts that the Python pin lifts only to a release newer than it.
+    """
+    outdated(python=(current, newest))
+    releases("python", {"version": newest})
+    lifts = list(MisePins(tree=tree).lifts())
+    assert bool(lifts) is expected
+    for lift in lifts:
+        assert {edit.version for edit in lift.edits} == {"1.2"}

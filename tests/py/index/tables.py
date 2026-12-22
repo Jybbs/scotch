@@ -7,19 +7,23 @@ file and an index merged from several keeps of a game they repeat, and what
 a published store holds.
 """
 
-from collections       import Counter
-from collections.abc   import Callable
-from common.games      import KNOWN, line
-from common.sources    import FULL, declare, fill, land
-from hashlib           import sha256
-from itertools         import product, takewhile
-from json              import loads
-from pathlib           import Path
-from polars            import DataFrame, UInt64, lit, read_parquet
-from polars.exceptions import SchemaError
-from pytest            import MonkeyPatch, mark, param, raises
-from re                import escape
-from zlib              import decompressobj
+from collections        import Counter
+from collections.abc    import Callable
+from common.games       import KNOWN, line
+from common.sources     import FULL, declare, fill, land
+from concurrent.futures import ThreadPoolExecutor
+from contextlib         import closing
+from hashlib            import sha256
+from itertools          import product, takewhile
+from json               import loads
+from pathlib            import Path
+from polars             import DataFrame, LazyFrame, UInt64, lit, read_parquet
+from polars.exceptions  import SchemaError
+from pytest             import MonkeyPatch, mark, param, raises
+from re                 import escape
+from sqlite3            import Connection
+from threading          import Barrier
+from zlib               import decompressobj
 
 from scotch.games.schemas import Game, Origin
 from scotch.index.schemas import Answer, GAMES, LEFT, ROWS, RUNS, Reply, Span
@@ -65,10 +69,7 @@ def test_a_batch_kept_reads_back_as_the_file_it_was_read_from_reads(tmp_path: Pa
         second.omitted.collect().equals(first.omitted),
         second.notes,
         sorted(path.name for path in kept.iterdir())
-    ) == (
-        True, True, first.notes,
-        [Batch.kept("a" * 64, 0, kept, source).name]
-    )
+    ) == (True, True, first.notes, [Batch.kept("a" * 64, 0, kept, source).name])
 
 
 def test_a_batch_leaves_out_each_game_with_a_problem(tmp_path: Path):
@@ -124,7 +125,7 @@ def test_a_batch_of_the_same_bytes_at_another_address_is_kept_beside_the_first(
     )
 
     assert (len(list(kept.iterdir())), one.notes != two.notes) == (2, True)
-    assert "Second.pgn" in two.notes[0]
+    assert "Second.pgn" in two.notes[0].origin.address
 
 
 def test_a_batch_read_at_another_floor_is_kept_beside_the_first(tmp_path: Path):
@@ -278,41 +279,29 @@ def test_a_game_that_leaves_a_stored_game_and_returns_matches_the_longer_run(
     assert match.span == Span(length=9, offset=-4, start=10)
 
 
-@mark.parametrize(
-    ("named", "landed"),
-    [
-        param("", False, id="store-file"),
-        param("manifest.json", True, id="manifest")
-    ]
-)
+@mark.parametrize("named", ["store", "manifest.json"])
 def test_a_publish_cut_off_partway_leaves_the_earlier_store_readable(
     index       : PositionIndex,
-    landed      : bool,
     monkeypatch : MonkeyPatch,
     named       : str,
     stored      : list[Game],
     tmp_path    : Path
 ):
     """
-    Asserts that a publish of another index whose write stops partway on
-    a full disk, at its store's file or at its manifest, raises the disk's
-    `OSError` and leaves the store published before it as it stood, its
-    manifest naming its file, beside nothing but the new file where that one
-    landed whole.
+    Asserts that neither a partial store nor a partial manifest changes the
+    published generation or leaves the writer's staging behind.
     """
     path    = index.publish(tmp_path / "store")
     smaller = PositionIndex.build(stored[:1])
-    later   = smaller.publish(tmp_path / "later")
     earlier = {file.name: file.read_bytes() for file in path.parent.iterdir()}
     fill(monkeypatch, named)
 
     with raises(OSError, match=escape(str(FULL))):
         smaller.publish(path.parent)
 
-    assert {file.name: file.read_bytes() for file in path.parent.iterdir()} == (
-        earlier | ({later.name: later.read_bytes()} if landed else {})
-    )
+    assert {file.name: file.read_bytes() for file in path.parent.iterdir()} == earlier
     assert loads((path.parent / "manifest.json").read_text())["store"] == path.name
+    assert list(tmp_path.iterdir()) == [path.parent]
 
 
 def test_a_game_two_batches_repeat_is_indexed_once_under_the_first(tmp_path: Path):
@@ -1276,6 +1265,37 @@ def test_a_merge_keeps_the_first_of_each_game_in_order(batches: list[list[Game]]
     ]
 
 
+def test_manifest_promotion_failure_rolls_back_only_the_new_store(
+    index       : PositionIndex,
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that a publish whose final rename fails leaves the earlier store
+    and its manifest alone in the folder.
+    """
+    previous = index.publish(tmp_path)
+    manifest = tmp_path / "manifest.json"
+    replace  = Path.replace
+
+    def fail(path: Path, target: Path) -> Path:
+        """
+        Refuses the final manifest rename.
+        """
+        if target == manifest:
+            raise OSError("promotion")
+        return replace(path, target)
+
+    monkeypatch.setattr(Path, "replace", fail)
+    for attempted in (PositionIndex.build([line("d4")]), index):
+        with raises(OSError, match="promotion"):
+            attempted.publish(tmp_path)
+
+        assert set(tmp_path.iterdir()) == {manifest, previous}
+        assert loads(manifest.read_bytes())["store"] == previous.name
+        assert previous.name == f"{sha256(previous.read_bytes()).hexdigest()[:16]}.bin"
+
+
 def test_reading_a_table_under_another_layout_raises_with_no_positions_file(
     stored   : list[Game],
     tmp_path : Path
@@ -1295,6 +1315,48 @@ def test_reading_a_table_under_another_layout_raises_with_no_positions_file(
         PositionIndex.read(tmp_path)
 
 
+def test_republishing_retires_only_the_previously_named_store(
+    index    : PositionIndex,
+    tmp_path : Path
+):
+    """
+    Asserts that a publish retires the store the previous manifest named and
+    leaves every other file and folder.
+    """
+    previous = index.publish(tmp_path)
+    other    = tmp_path / "1234567890abcdef.bin"
+    other.write_bytes(b"unowned")
+    staging = tmp_path / "store.part"
+    staging.mkdir()
+    (staging / "notes").write_text("keep")
+
+    latest = PositionIndex.build([line("d4")]).publish(tmp_path)
+    assert previous != latest and not previous.exists()
+    assert loads((tmp_path / "manifest.json").read_bytes())["store"] == latest.name
+    assert latest.name == f"{sha256(latest.read_bytes()).hexdigest()[:16]}.bin"
+    assert other.read_bytes() == b"unowned"
+    assert (staging / "notes").read_text() == "keep"
+
+
+def test_the_batch_key_includes_both_schemas_and_the_producer(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that a change of either schema or producer version gives the
+    same file another batch key.
+    """
+    source = declare("One.pgn")
+    path   = Batch.kept("a" * 64, 0, tmp_path, source)
+    for field in ("ROWS", "LEFT", "polars_version"):
+        with monkeypatch.context() as change:
+            change.setattr(f"scotch.index.tables.{field}", "another version")
+            assert Batch.kept("a" * 64, 0, tmp_path, source) != path
+
+    monkeypatch.setattr("scotch.index.tables.version", lambda _: "another version")
+    assert Batch.kept("a" * 64, 0, tmp_path, source) != path
+
+
 def test_the_demo_game_matches_the_game_it_follows(
     demo   : Game,
     index  : PositionIndex,
@@ -1311,6 +1373,30 @@ def test_the_demo_game_matches_the_game_it_follows(
     assert match.span == Span(length=43, offset=0, start=0)
     assert match.parting == "22. Bc2"
     assert match.ties == 0
+
+
+def test_the_first_block_is_ready_before_the_last_is_encoded(monkeypatch: MonkeyPatch):
+    """
+    Asserts that the first block comes out before every piece is encoded and
+    without collecting all the rows, over more than one batch of headers.
+    """
+    index = PositionIndex.build([line("e4")] * 4097)
+    block = PositionIndex.block
+    seen  = []
+
+    def tracked(archive: PositionIndex, at: int, tagged: Connection) -> bytes:
+        """
+        Records which pieces the pool has drawn from its input.
+        """
+        seen.append(at)
+        return block(archive, at, tagged)
+
+    monkeypatch.delattr(LazyFrame, "collect")
+    monkeypatch.setattr(PositionIndex, "block", tracked)
+    with closing(index.blocks()) as blocks:
+        assert next(blocks)
+        assert 0 < len(seen) < index.positions.pieces[1]
+        assert sum(1 for _ in blocks) + 1 == index.positions.pieces[1]
 
 
 def test_the_games_left_out_read_back_as_they_were_merged(tmp_path: Path):
@@ -1359,3 +1445,90 @@ def test_the_hashed_pieces_of_a_publish_are_yielded_whole():
 
     assert list(PositionIndex.hashed(digest, [b"ab", b"c"])) == [b"ab", b"c"]
     assert digest.hexdigest() == sha256(b"abc").hexdigest()
+
+
+def test_the_manifest_names_a_complete_store_after_concurrent_publications(
+    tmp_path: Path
+):
+    """
+    Asserts that two publishes at once leave one store, the file the
+    manifest names, holding the bytes its name is hashed from.
+    """
+    indexes = [PositionIndex.build([line(move)]) for move in ("d4", "e4")]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        paths = list(pool.map(lambda index: index.publish(tmp_path), indexes))
+
+    manifest = loads((tmp_path / "manifest.json").read_bytes())
+    current  = tmp_path / manifest["store"]
+    assert 0 < manifest["head"] < current.stat().st_size
+    assert current in paths
+    assert list(tmp_path.glob("*.bin")) == [current]
+    assert current.name == f"{sha256(current.read_bytes()).hexdigest()[:16]}.bin"
+
+
+def test_the_same_batch_can_be_written_concurrently(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that two overlapping writers of one digest keep one batch, whose
+    note holds apostrophes and diagnostic text in the players' names apart
+    from the error.
+    """
+    source = land(
+        tmp_path,
+        "Two.pgn",
+        body = (
+            b"1. d4 *\n\n"
+            b"[White \"O'Brien: illegal san: 'a5'\"]\n"
+            b'[Black "D\'Angelo"]\n\n1. e4 e4 *\n'
+        )
+    )
+    folder = tmp_path / "batches"
+    write  = DataFrame.write_parquet
+    ready  = Barrier(2, timeout=20)
+
+    def writing(frame: DataFrame, path: Path):
+        """
+        Holds the first writer until both have written their rows.
+        """
+        write(frame, path)
+        if path.name == "rows.parquet":
+            ready.wait()
+
+    monkeypatch.setattr(DataFrame, "write_parquet", writing)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        paths = list(
+            pool.map(
+                lambda digest: Batch.cached(
+                    digest,
+                    0,
+                    source,
+                    directory = tmp_path,
+                    folder    = folder
+                ),
+                ["e" * 64] * 2
+            )
+        )
+
+    assert paths[0] == paths[1]
+    assert list(folder.iterdir()) == paths[:1]
+    cached = Batch.scan(0, paths[0], source)
+    assert cached.held == 1
+    assert cached.notes == Batch.read(tmp_path, source).notes
+    assert cached.notes[0].illegal == (
+        "Two.pgn:2", "O'Brien: illegal san: 'a5' vs. D'Angelo", "1...", "e4"
+    )
+
+
+def test_the_streamed_store_matches_the_viewer_fixture(
+    index    : PositionIndex,
+    tmp_path : Path
+):
+    """
+    Asserts that a published store matches, byte for byte, the fixture the
+    WebAssembly reader's tests read.
+    """
+    fixture = Path(__file__).parents[2] / "site/lib/games/fixtures"
+    for name in (index.publish(tmp_path).name, "manifest.json"):
+        assert (tmp_path / name).read_bytes() == (fixture / name).read_bytes()

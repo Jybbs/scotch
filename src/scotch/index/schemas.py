@@ -19,11 +19,12 @@ from base64   import urlsafe_b64encode
 from pathlib  import Path
 from polars   import Binary, Enum, Int64, List, Schema, String, Struct, UInt16, UInt32, UInt64
 from pydantic import BaseModel, NonNegativeInt, PositiveInt
+from re       import fullmatch
 from typing   import Self
 from zlib     import compress
 
 from scotch.docs.project    import Project
-from scotch.games.schemas   import Game
+from scotch.games.schemas   import Game, Origin
 from scotch.sources.schemas import Download
 
 COLUMNS = {
@@ -121,6 +122,57 @@ class Holding(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     Whether a fetch since the index was built recorded other bytes for the
     files than the ones the index was read from.
     """
+
+
+class Note(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One diagnostic from the reader. Player names and the origin stay
+    separate from the error even when they contain punctuation from it.
+    """
+
+    origin: Origin
+    """
+    The address of the game's file and the game's place in it.
+    """
+
+    players: str
+    """
+    The two players' names as the line prints them.
+    """
+
+    problem: str
+    """
+    The error the reader recorded for the game.
+    """
+
+    def __str__(self) -> str:
+        """
+        Writes the line `scotch index games` prints for the game.
+        """
+        return (
+            f"Left out game {self.origin.place:,} of {self.origin.address}, "
+            f"{self.players}: {self.problem}"
+        )
+
+    @property
+    def illegal(self) -> tuple[str, str, str, str] | None:
+        """
+        Reads the illegal move and its number from the reader's error.
+        """
+        found = fullmatch(
+            r"illegal san: '(.+)' in \S+ ([wb]) \S+ \S+ \d+ (\d+)",
+            self.problem
+        )
+        if not found:
+            return None
+
+        move, side, number = found.groups()
+        return (
+            f"{self.origin.file}:{self.origin.place:,}",
+            self.players,
+            f"{number}{'.' if side == 'w' else '...'}",
+            move
+        )
 
 
 class Reply(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):

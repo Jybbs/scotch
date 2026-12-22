@@ -238,7 +238,7 @@ class Outputs(RootModel[list[Output]]):
                 Indexed(
                     Settings.model_construct().index,
                     census.sources.floors,
-                    [census.illegal(settings.downloads)],
+                    [note] if (note := census.illegal(settings.downloads)) else [],
                     {
                         ledger.section: Tally(
                             below   = ledger.below,

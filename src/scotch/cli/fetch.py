@@ -16,6 +16,7 @@ from scotch.cli.settings     import Settings
 from scotch.cli.style        import GUTTER, PALETTE, console, counted, figure, gutter
 from scotch.sources.fetchers import Fetcher
 from scotch.sources.schemas  import Download, Manifest, Source, Sources
+from scotch.sources.writers  import locked
 
 
 class Fetched:
@@ -129,7 +130,21 @@ def games():
     leaving no partial file behind.
     """
     settings = Settings()
-    fetcher  = Fetcher(
+    try:
+        settings.downloads.mkdir(exist_ok=True, parents=True)
+    except OSError as error:
+        raise SystemExit(f"Could not write {settings.downloads}: {error}")
+
+    with locked(settings.downloads):
+        refresh(settings)
+
+
+def refresh(settings: Settings):
+    """
+    Downloads each declared file into the downloads folder, records it in
+    the manifest, and prints what the run fetched.
+    """
+    fetcher = Fetcher(
         directory = settings.downloads,
         retries   = settings.retries,
         timeout_s = settings.timeout_s

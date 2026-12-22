@@ -74,6 +74,9 @@ pub struct Wanted {
     /// The number of the piece among its kind.
     #[wasm_bindgen(readonly)]
     pub at: u32,
+    /// The number of tag records required with a game piece.
+    #[wasm_bindgen(readonly)]
+    pub records: usize,
     /// The first byte of the object the piece takes.
     #[wasm_bindgen(readonly)]
     pub from: u64,
@@ -205,7 +208,14 @@ impl Store {
                     crate::Part::Games(at) => (false, at),
                 };
 
-                Some(Wanted { keys, at, from, to })
+                let records = if keys { 0 } else { self.0.shelf_size(at) };
+                Some(Wanted {
+                    keys,
+                    at,
+                    records,
+                    from,
+                    to,
+                })
             })
             .collect()
     }

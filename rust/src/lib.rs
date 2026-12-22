@@ -18,6 +18,7 @@ mod rows;
 mod sans;
 mod tags;
 mod tokens;
+mod unicode;
 #[cfg(feature = "wasm")]
 mod wasm;
 

@@ -27,10 +27,10 @@ from scotch.cli.settings    import Settings, root
 from scotch.cli.style       import (
     PALETTE, console, counted, gutter, place, sheet
 )
-from scotch.games.schemas   import Origin
+from scotch.index.schemas   import Note
 from scotch.index.tables    import Batch, PositionIndex
 from scotch.sources.schemas import Manifest, Sources
-from scotch.sources.writers import swapped
+from scotch.sources.writers import locked, staged, swapped
 
 NONE = "–"
 """
@@ -81,7 +81,7 @@ class Indexed:
         self,
         directory : Path,
         floors    : dict[str, int],
-        notes     : Sequence[str],
+        notes     : Sequence[Note],
         tallies   : dict[str, Tally]
     ):
         self.directory = directory
@@ -96,8 +96,8 @@ class Indexed:
     ) -> RenderResult:
         room     = options.max_width - 10
         total    = sum(self.tallies.values(), Tally())
-        left     = [found for note in self.notes if (found := reached(note))]
-        other    = [note for note in self.notes if not reached(note)]
+        left     = [found for note in self.notes if (found := note.illegal)]
+        other    = [str(note) for note in self.notes if not note.illegal]
         sections = self.table(total)
         narrow   = not fits(
             console    = console,
@@ -331,6 +331,17 @@ def games():
     longer holds the bytes the manifest records.
     """
     settings = Settings()
+    settings.batches.mkdir(exist_ok=True, parents=True)
+    settings.downloads.mkdir(exist_ok=True, parents=True)
+    # Fetches and other index builds wait on this lock.
+    with locked(settings.downloads):
+        rebuild(settings)
+
+
+def rebuild(settings: Settings):
+    """
+    Builds an index while the batch cache is reserved for this build.
+    """
     manifest = Manifest.read(settings.downloads)
     declared = Sources.read()
     sources  = [
@@ -411,12 +422,6 @@ def games():
                 paths[at] = path
                 progress.advance(tasks[sources[at].section])
 
-    wanted = {*paths}
-
-    for path in (*settings.batches.glob("*"), *folder.glob("*")):
-        if path not in wanted and path != folder:
-            rmtree(path) if path.is_dir() else path.unlink()
-
     batches = [
         Batch.scan(floor, path, source)
         for path, (_, floor, source) in zip(paths, rows)
@@ -447,42 +452,43 @@ def games():
             unread  = batch.unread
         )
 
-    part = settings.index.with_name(f"{settings.index.name}.part")
-    rmtree(part, ignore_errors=True)
-    index.write(part)
-    manifest.write(part)
+    # A build stages only under the downloads lock, so these are a killed build's.
+    for left in settings.index.parent.glob(f"{settings.index.name}.part-*"):
+        rmtree(left)
+
+    with staged(settings.index) as part:
+        index.write(part)
+        manifest.write(part)
+        swapped(part, settings.index)
+
+    wanted = set(paths)
+    for group in settings.batches.iterdir():
+        if group.is_symlink() or not group.is_dir() or not fullmatch(
+            r"[0-9a-f]{64}",
+            group.name
+        ):
+            continue
+        for path in group.iterdir():
+            if (
+                path not in wanted
+                and not path.is_symlink()
+                and path.is_dir()
+                and fullmatch(
+                    r"[0-9a-f]{64}-[0-9a-f]{64}-[0-9]+(\.part-\w+)?",
+                    path.name
+                )
+            ):
+                rmtree(path)
+        if group != folder and not any(group.iterdir()):
+            group.rmdir()
+
     out.print(
         Indexed(
-            swapped(part, settings.index),
+            settings.index,
             declared.floors,
             [note for batch in batches for note in batch.notes],
             tallies
         )
-    )
-
-
-def reached(note: str) -> tuple[str, str, str, str] | None:
-    """
-    Reads the place, the players, the move number, and the move out of the
-    note a batch keeps for a game left out for an illegal move, or nothing
-    where the note names another problem.
-    """
-    if not (
-        found := fullmatch(
-            r"Left out game ([\d,]+) of (\S+), (.*?): illegal san: '(.+)' in"
-            r" \S+ ([wb]) \S+ \S+ \d+ (\d+)",
-            note
-        )
-    ):
-        return None
-
-    place, address, players, move, side, number = found.groups()
-
-    return (
-        f"{Origin(address=address, place=1).file}:{place}",
-        players,
-        f"{number}{'.' if side == 'w' else '...'}",
-        move
     )
 
 

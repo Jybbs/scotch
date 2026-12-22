@@ -6,21 +6,23 @@ an attempt at a lift stops on, the `Report` printing every lift as one
 Markdown table, and the records it reads each manager's answer into.
 """
 
-from collections.abc import Collection, Iterable
-from datetime        import UTC, date, timedelta
-from enum            import StrEnum, auto
-from json            import dumps
-from more_itertools  import unique_everseen
-from operator        import attrgetter
-from pathlib         import Path
-from pydantic        import AliasPath, AwareDatetime, BaseModel, Field
-from re              import Match, escape, fullmatch, search, sub, subn
-from tomllib         import loads
-from typing          import Self, assert_never
+from collections.abc   import Collection, Iterable
+from datetime          import UTC, date, timedelta
+from enum              import StrEnum, auto
+from more_itertools    import unique_everseen
+from operator          import attrgetter
+from packaging.version import Version
+from pathlib           import Path
+from pydantic          import AliasPath, AwareDatetime, BaseModel, Field
+from re                import Match, escape, fullmatch, search, subn
+from tomlkit           import inline_table, parse, ws
+from tomlkit.items     import InlineTable, Table
+from typing            import Self, assert_never
 
-from scotch.docs.tallies import markdown
-from scotch.repo.checks  import Check
-from scotch.repo.schemas import Package, normalized
+from scotch.docs.tallies    import markdown
+from scotch.repo.checks     import Check
+from scotch.repo.schemas    import Package, normalized
+from scotch.sources.writers import replaced
 
 ALLOW_YOUNG = 'resolver.incompatible-publish-age="allow"'
 
@@ -128,6 +130,16 @@ class Outdated(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=
     The config file requesting the tool.
     """
 
+    def newer(self, name: str, version: str) -> bool:
+        """
+        Compares Python releases by PEP 440, deferring the order of other
+        tools' tags to the backend reporting them as outdated.
+        """
+        if name == "python":
+            return release(version) > release(self.requested)
+
+        return version != self.requested
+
 
 class Published(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
     """
@@ -193,7 +205,7 @@ class Spelling(StrEnum):
                 return rf"(?:/{key}/releases/download/v|/{key}@)(?P<version>[\d.]+)"
             case Spelling.REF: return rf"(?<![\w./-]){key}@(?P<version>[0-9a-f]{{40}})"
             case Spelling.REQUIREMENT:
-                return rf"(?<![\w.-]){key}==(?P<version>[\w.+!]+)"
+                return rf"(?<![\w.-]){key}==(?P<version>[\w.+!-]+)"
             case _: assert_never(self)
 
 
@@ -304,7 +316,7 @@ class Edit(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         if not count:
             raise ValueError(f"{self.path} spells no version beside {self.name}")
 
-        file.write_text(written, encoding="utf-8")
+        replaced([written.encode()], file)
 
 
 class Pardon(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -344,81 +356,106 @@ class Pardon(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
         it with the exemptions the file holds, or does nothing for Bun and
         Cargo, whose relock takes the exemption as an argument.
 
-        The key goes on the line after its anchor, the key it sorts behind,
-        and the table's keys realign on `=`, in the comment block of a task
-        script as in a TOML file.
-
         Raises:
-            ValueError: Where the file's existing exemptions span more than
-                        one line.
+            ValueError: Where the target lacks the uv release window or
+                        declares the exemptions as something other than
+                        a table.
         """
         if self.kind is not Exemption.UV:
             return
 
-        file   = root / self.path
-        lines  = file.read_text(encoding="utf-8").splitlines(keepends=True)
-        prefix = "# " if "# /// script\n" in lines else ""
-        key    = "exclude-newer-package"
-        anchor = "exclude-newer"
-
-        def literal(held: str | None) -> str:
-            """
-            Writes the key's value with this exemption merged into the value
-            `held` spells, `None` where the file holds none.
-            """
-            existing = loads(f"value = {held}")["value"] if held else None
-
-            members = sorted(((existing or {}) | {self.name: self.value}).items())
-            return "{ " + ", ".join(
-                f"{name if fullmatch(r'[\w-]+', name) else dumps(name)} "
-                f"= {dumps(value)}"
-                for name, value in members
-            ) + " }"
-
-        at = next(
-            (
-                index
-                for index, line in enumerate(lines)
-                if search(rf"^{prefix}{escape(key)}\s*=", line)
-            ),
-            None
+        file  = root / self.path
+        text  = file.read_bytes().decode()
+        block = search(
+            r"(?m)^# /// script\r?\n(?P<content>(?:#(?: [^\r\n]*)?\r?\n)+?)# ///\r?$",
+            text
         )
+        content = text
+        if block:
+            content = "".join(
+                line.removeprefix("#").removeprefix(" ")
+                for line in block["content"].splitlines(keepends=True)
+            )
 
-        if at is None:
-            at = next(
-                index
-                for index, line in enumerate(lines)
-                if search(rf"^{prefix}{escape(anchor)}\s*=", line)
-            ) + 1
-            lines.insert(at, f"{prefix}{key} = {literal(None)}\n")
+        document = parse(content)
+        parts    = [document]
+        for name in ("tool", "uv"):
+            parts = [
+                item
+                for part in parts
+                for key, item in (part.value if isinstance(part, Table) else part).body
+                if key and key.key == name and isinstance(item, Table)
+            ]
+
+        holders = {key: part for part in parts for key in part}
+        if "exclude-newer" not in holders:
+            raise ValueError(f"{self.path} lacks [tool.uv].exclude-newer")
+
+        self.merge(holders.get("exclude-newer-package", holders["exclude-newer"]))
+        written = document.as_string()
+
+        if block:
+            commented = "".join(
+                ("# " if line.strip() else "#") + line
+                for line in written.splitlines(keepends=True)
+            )
+            written = text[:block.start("content")] + commented + text[block.end(
+                "content"
+            ):]
+
+        replaced([written.encode()], file)
+
+    def merge(self, uv: Table):
+        """
+        Adds this exemption to the `exclude-newer-package` table of `uv`,
+        keeping its comments and the layout of a multiline table, and places
+        a table the file lacks after the release window.
+        """
+        key      = "exclude-newer-package"
+        existing = uv.get(key)
+
+        if existing is not None:
+            if not isinstance(existing, (InlineTable, Table)):
+                raise ValueError(f"{self.path} needs a table for {key}")
+
+            existing[self.name] = self.value
+            if isinstance(existing, Table) or "\n" in existing.as_string():
+                return
+
+        table = inline_table()
+        table.add(ws(" "))
+        if existing is None:
+            table.add(self.name, self.value)
         else:
-            held      = sub(rf"^{prefix}{escape(key)}\s*=\s*", "", lines[at]).rstrip()
-            lines[at] = f"{prefix}{key} = {literal(held)}\n"
+            members = {name.key: (
+                name, value
+            ) for name, value in existing.value.body if name}
+            for name in sorted(members):
+                table.append(*members[name])
+        table.add(ws(" "))
 
-        start = max(
-            (index for index in range(at) if lines[index].startswith(f"{prefix}[")),
-            default = 0
-        )
-        end = next(
-            (
-                index
-                for index in range(at + 1, len(lines))
-                if lines[index].startswith(f"{prefix}[")
-                or lines[index].rstrip() == "# ///"
-            ),
-            len(lines)
-        )
-        keys = {
-            index: found
-            for index in range(start, end)
-            if (found := fullmatch(rf"{prefix}([\w-]+)\s*=\s*(.*)\n?", lines[index]))
-        }
-        width = max(len(found[1]) for found in keys.values())
+        if existing is not None:
+            uv[key] = table
+            return
 
-        for index, found in keys.items():
-            lines[index] = f"{prefix}{found[1]:<{width}} = {found[2]}\n"
+        body = uv.value.body
+        at   = next(
+            i for i, (field, _) in enumerate(
+                body
+            ) if field and field.key == "exclude-newer"
+        ) + 1
+        if at == len(body):
+            uv.add(key, table)
+        else:
+            uv.value._insert_at(at, key, table)
 
-        file.write_text("".join(lines), encoding="utf-8")
+        fields = [field for field, value in body if field and not isinstance(
+            value,
+            Table
+        )]
+        width = max(len(field.as_string()) for field in fields)
+        for field in fields:
+            field.sep = " " * (width + 1 - len(field.as_string())) + "= "
 
 
 class UvAdvisory(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
@@ -543,7 +580,7 @@ class Lift(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True
         non-zero of its major, minor, and patch numbers in place, so
         `0.33.1` to `0.34.0` is major and `2026.7.0` to `2026.9.0` is not.
         """
-        current, newest = release(self.current), release(self.newest)
+        current, newest = numbers(self.current), numbers(self.newest)
 
         if not current or not newest:
             return False
@@ -796,7 +833,7 @@ def coupled(name: str) -> frozenset[str]:
     )
 
 
-def release(version: str) -> tuple[int, ...]:
+def numbers(version: str) -> tuple[int, ...]:
     """
     Reads the major, minor, and patch numbers out of the first run of dotted
     numbers in `version`, past any text such as the `v` or the name a tag
@@ -813,3 +850,11 @@ def release(version: str) -> tuple[int, ...]:
     numbers = search(r"\d+(?:\.\d+)*", version)
 
     return tuple(map(int, numbers[0].split(".")[:3])) if numbers else ()
+
+
+def release(version: str) -> Version:
+    """
+    Orders a Python release by PEP 440, including prereleases, epochs, and
+    every component of the release.
+    """
+    return Version(version)

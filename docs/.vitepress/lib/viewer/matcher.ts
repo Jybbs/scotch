@@ -81,11 +81,19 @@ export class Matcher {
     if (game.errors.length > 0) {
       return { problem: [`Found problems in the game in ${name}:`, ...game.errors].join('\n') }
     }
+    this.published ??= Published.open(this.sources.origin, this.sources.fetch)
+    const published = this.published
+    let store: Published | undefined
     try {
-      const store = await (this.published ??= Published.open(this.sources.origin, this.sources.fetch))
+      store = await published
       return { matches: await store.matches(game) }
     } catch (error) {
-      this.published = undefined
+      // The file may be retired, so a retry reads the manifest again.
+      if (this.published === published) {
+        this.published = undefined
+        // Let submissions already awaiting this promise enter matches first.
+        queueMicrotask(() => store?.release())
+      }
       return { problem: `Cannot reach the store: ${messageOf(error)}` }
     }
   }

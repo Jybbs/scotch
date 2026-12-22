@@ -315,6 +315,8 @@ def test_a_name_normalizes_as_pep_503_sets_out(expected: str, name: str):
         param(exact, "5.0", False, id="npm-short"),
         param(exact, "5.0.5 || 6.0.0", False, id="npm-either"),
         param(pinned, "hatchling==1.32.4", True, id="python-exact"),
+        param(pinned, "hatchling==1.2-rc1", True, id="python-prerelease"),
+        param(pinned, "hatchling==1..2", False, id="python-empty-component"),
         param(pinned, "trove-classifiers==2026.9.21.13", True, id="python-calendar"),
         param(pinned, "hatchling>=1.32", False, id="python-floor"),
         param(pinned, "hatchling==1.*", False, id="python-wildcard"),

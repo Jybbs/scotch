@@ -29,7 +29,7 @@ from scotch.docs.ties       import Tie, Tied
 from scotch.games           import readers
 from scotch.games.boards    import TAG_ROSTER
 from scotch.games.schemas   import Game, Origin
-from scotch.index.schemas   import REASONS, ROWS, RUNS
+from scotch.index.schemas   import Note, REASONS, ROWS, RUNS
 from scotch.index.tables    import Batch, PositionIndex
 from scotch.sources.schemas import Sources
 
@@ -631,7 +631,7 @@ class Census:
 
         return [tally.get(moves, 0) for moves in range(longest + 1)]
 
-    def illegal(self, downloads: Path) -> str:
+    def illegal(self, downloads: Path) -> Note | None:
         """
         Reads the line `scotch index games` prints for the first game it
         leaves out for a move illegal where it was played, reading the files
@@ -654,9 +654,9 @@ class Census:
                     sources[address],
                     self.sources.floor(sources[address])
                 ).notes
-                if ": illegal san" in line
+                if line.illegal
             ),
-            ""
+            None
         )
 
     def measured(self) -> Iterator[dict[str, bool | int | None]]:

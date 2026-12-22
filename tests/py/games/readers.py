@@ -424,6 +424,10 @@ def test_keys_reads_a_key_for_each_position_it_can_reach(
             id = "clocks-in-each-decimal-digit"
         ),
         param(
+            '[FEN "bad\u0378\u0604\U00013431\U00031350"]\n\n*\n',
+            id = "unassigned-format-and-printable-characters"
+        ),
+        param(
             '[FEN "4k3/8/8/8/8/8/8/4K3 w - - 4294967296 4294967296"]\n\n'
             "1. Ke2 Kd7 2. Ka1 *\n",
             id = "clocks-past-a-u32"

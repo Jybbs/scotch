@@ -144,6 +144,12 @@ message  = "These files changed on disk since their fetch, which `scotch fetch g
 when     = "A fetched file no longer holds the bytes the manifest records"
 
 [[stops]]
+clears   = "Free space on the disk, or make the data directory writable"
+commands = ["fetch games"]
+message  = "Could not write <downloads>: <error>"
+when     = "The downloads folder cannot be created, with the reason the system gives"
+
+[[stops]]
 clears   = "Run the command again once the host answers, or raise `SCOTCH_RETRIES` or `SCOTCH_TIMEOUT_S`, or, where the error opens on the system's `[Errno <n>]`, free space on the disk or make the downloads folder writable"
 commands = ["fetch games"]
 message  = "Could not fetch <address>: <error>"

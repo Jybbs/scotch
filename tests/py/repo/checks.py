@@ -1447,6 +1447,12 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             ScriptCheck,
+            [(".mise/tasks/gha/scoresheet", "minijinja==2.24.0", "minijinja==2.24")],
+            [],
+            id = "script-pin-of-an-equal-release"
+        ),
+        param(
+            ScriptCheck,
             [(
                 ".mise/tasks/gha/scoresheet", '"minijinja==2.24.0"',
                 '"minijinja==2.24.0", "rich==14.0.0"'
