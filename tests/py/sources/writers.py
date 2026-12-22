@@ -6,6 +6,8 @@ directory promotions the commands use.
 from collections.abc    import Iterator
 from common.games       import line
 from concurrent.futures import ThreadPoolExecutor
+from fcntl              import LOCK_EX, LOCK_NB, flock
+from os                 import O_RDONLY, close, open as descriptor
 from pathlib            import Path
 from pytest             import MonkeyPatch, mark, param, raises
 from threading          import Barrier
@@ -118,6 +120,42 @@ def test_a_promoted_folder_keeps_the_permissions_of_any_new_folder(tmp_path: Pat
         swapped(part, live)
 
     assert live.stat().st_mode == plain.stat().st_mode
+
+
+def test_a_swap_holds_the_folders_lock_through_both_renames(
+    monkeypatch : MonkeyPatch,
+    tmp_path    : Path
+):
+    """
+    Asserts that no second handle can lock the folder holding the index
+    while a swap renames either generation, so no reader or writer that
+    takes the lock meets the index between the two renames.
+    """
+    live = tmp_path / "index"
+    generation(live, "e4", "Old")
+    renamed = []
+    replace = Path.replace
+
+    def renaming(path: Path, target: Path) -> Path:
+        """
+        Renames only once the second handle is turned away.
+        """
+        handle = descriptor(tmp_path, O_RDONLY)
+        try:
+            with raises(BlockingIOError):
+                flock(handle, LOCK_EX | LOCK_NB)
+        finally:
+            close(handle)
+
+        renamed.append(target)
+        return replace(path, target)
+
+    with staged(live) as part:
+        generation(part, "d4", "New")
+        monkeypatch.setattr(Path, "replace", renaming)
+        swapped(part, live)
+
+    assert renamed == [tmp_path / "index.old", live]
 
 
 @mark.parametrize("stranded", [False, True])

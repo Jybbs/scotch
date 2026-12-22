@@ -17,6 +17,7 @@ from sys                import stderr
 
 from scotch.index.tables    import PositionIndex
 from scotch.sources.schemas import Manifest
+from scotch.sources.writers import recovered
 
 
 class Settings(
@@ -87,13 +88,13 @@ class Settings(
     def stale(self) -> bool:
         """
         Checks whether a fetch since the index was built recorded other
-        bytes for the files than the ones the index was read from.
+        bytes for the files than the ones the index was read from, reading
+        the index's manifest under the lock a swap of the index holds.
         """
-        indexed, fetched = (
-            Manifest.read(folder).digests for folder in (self.index, self.downloads)
-        )
+        with recovered(self.index):
+            indexed = Manifest.read(self.index).digests
 
-        return indexed != fetched
+        return indexed != Manifest.read(self.downloads).digests
 
     @property
     def warning(self) -> str:

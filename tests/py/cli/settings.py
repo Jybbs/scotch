@@ -1,16 +1,22 @@
 """
 Pins where `Settings` reads each setting from, meaning a keyword argument,
-then a `SCOTCH_` environment variable, then the `[tool.scotch]` table of
-the `pyproject.toml` at the project's root, how it finds that root, and what
-reading an index of another layout under the data directory exits on.
+then a `SCOTCH_` environment variable, then the `[tool.scotch]` table of the
+`pyproject.toml` at the project's root, how it finds that root, what reading
+an index of another layout under the data directory exits on, and that no
+swap renames the index while its manifest is read.
 """
 
-from pathlib  import Path
-from pydantic import ValidationError
-from pytest   import Config, MonkeyPatch, mark, param, raises
-from types    import SimpleNamespace
+from collections.abc import Callable
+from fcntl           import LOCK_EX, LOCK_NB, flock
+from io              import StringIO
+from os              import O_RDONLY, close, open as descriptor
+from pathlib         import Path
+from pydantic        import ValidationError
+from pytest          import Config, MonkeyPatch, mark, param, raises
+from types           import SimpleNamespace
 
-from scotch.cli.settings import Settings, root
+from scotch.cli.settings    import Settings, root
+from scotch.sources.schemas import Manifest, Source
 
 
 @mark.parametrize(
@@ -100,6 +106,53 @@ def test_an_index_holding_another_layout_exits_in_one_form(relaid: Path):
         Settings().built()
 
     assert exited.value.code == f"The index under {relaid} holds another layout"
+
+
+@mark.parametrize(
+    "step",
+    [param("is_file", id="empty-read"), param("read_bytes", id="missing-file")]
+)
+@mark.usefixtures("indexed")
+def test_a_swap_never_renames_the_index_while_its_manifest_is_read(
+    data        : Path,
+    fetched     : Callable[..., tuple[Source, ...]],
+    monkeypatch : MonkeyPatch,
+    step        : str
+):
+    """
+    Asserts that a swap starting as `opened` reaches either step of reading
+    the index's manifest is turned away by the lock, so the command writes
+    no warning for files that match and raises nothing.
+    """
+    fetched(("players/Adams.zip", b"games"))
+    Manifest.read(data / "downloads").write(data / "index")
+    manifest = data / "index" / "manifest.json"
+    original = getattr(Path, step)
+    refused  = []
+
+    def racing(path: Path) -> bool | bytes:
+        """
+        Makes a swap's first rename just before `step` reaches the index's
+        manifest, unless the swap's lock is already held.
+        """
+        if path == manifest:
+            handle = descriptor(data, O_RDONLY)
+            try:
+                flock(handle, LOCK_EX | LOCK_NB)
+                manifest.parent.rename(data / "index.old")
+            except BlockingIOError:
+                refused.append(path)
+            finally:
+                close(handle)
+
+        return original(path)
+
+    monkeypatch.setattr("scotch.cli.settings.stderr", stderr := StringIO())
+    monkeypatch.setattr(Path, step, racing)
+    Settings().opened()
+
+    assert stderr.getvalue() == ""
+    assert refused == [manifest]
 
 
 @mark.usefixtures("data")
