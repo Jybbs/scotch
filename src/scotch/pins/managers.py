@@ -732,6 +732,7 @@ class MisePins(Pins):
                     entry.version
                     for entry in listed
                     if not entry.prerelease
+                    and "-" not in entry.version
                     and numbers(entry.version)[:1] <= numbers(ceiling)[:1]
                 ),
                 default = tool.requested,

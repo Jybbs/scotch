@@ -40,9 +40,9 @@ def crossing(outdated: Callable[..., None], releases: Callable[..., None]):
         "node",
         {"version": "26.10.0"},
         {"version": "26.11.1"},
+        {"version": "27.2.0-alpha.0.4.0"},
         {"created_at": "2026-10-20T00:00:00Z", "version": "27.2.0"},
         {"prerelease": True, "version": "27.3.0"},
-        {"version": "27.0.0-alpha.0.4.0"},
         {"created_at": "2026-10-21T00:00:00Z", "version": "28.1.0"}
     )
 

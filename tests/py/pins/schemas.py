@@ -674,6 +674,20 @@ def test_an_exact_pin_lifts_to_the_release_a_package_resolves():
         param(
             Exemption.UV,
             "pyproject.toml",
+            '[tool.uv.sources]\nsample = { path = "." }\n\n'
+            "[tool.ruff]\nline-length = 88\n\n"
+            '[tool.uv]\nexclude-newer = "3 days"\n',
+            ("polars", "2026-10-22T09:00:01Z"),
+            '[tool.uv.sources]\nsample = { path = "." }\n\n'
+            "[tool.ruff]\nline-length = 88\n\n"
+            "[tool.uv]\n"
+            'exclude-newer         = "3 days"\n'
+            'exclude-newer-package = { polars = "2026-10-22T09:00:01Z" }\n',
+            id = "uv-split-ahead-of-its-window"
+        ),
+        param(
+            Exemption.UV,
+            "pyproject.toml",
             '[tool.uv]\nexclude-newer = "3 days"\n\n'
             "[tool.ruff]\nline-length = 88\n\n"
             "[tool.uv.exclude-newer-package]\n"
