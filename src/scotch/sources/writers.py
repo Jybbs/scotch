@@ -30,13 +30,16 @@ def locked(directory: Path) -> Iterator[None]:
 @contextmanager
 def staged(path: Path) -> Iterator[Path]:
     """
-    Makes a private folder on the destination filesystem and removes only
-    this writer's unfinished work when it exits.
+    Makes a folder inside a private one on the destination filesystem and
+    removes only this writer's unfinished work when it exits. The folder
+    takes the permissions of any new folder, which a move into place keeps.
     """
     path.parent.mkdir(exist_ok=True, parents=True)
 
-    with TemporaryDirectory(dir=path.parent, prefix=f"{path.name}.part-") as folder:
-        yield Path(folder)
+    with TemporaryDirectory(dir=path.parent, prefix=f"{path.name}.part-") as private:
+        folder = Path(private) / path.name
+        folder.mkdir()
+        yield folder
 
 
 def replaced(chunks: Iterable[bytes], path: Path) -> Path:

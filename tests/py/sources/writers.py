@@ -7,11 +7,18 @@ from collections.abc    import Iterator
 from common.games       import line
 from concurrent.futures import ThreadPoolExecutor
 from pathlib            import Path
-from pytest             import MonkeyPatch, mark, raises
+from pytest             import MonkeyPatch, mark, param, raises
 from threading          import Barrier
 
 from scotch.index.tables    import PositionIndex
 from scotch.sources.writers import replaced, staged, swapped
+
+
+class Stopped(BaseException):
+    """
+    Stands for the end of the writing process, after which no rename or
+    removal runs, the rollback's included.
+    """
 
 
 def game(directory: Path) -> tuple[str, str, str]:
@@ -28,6 +35,89 @@ def generation(directory: Path, move: str, player: str):
     """
     PositionIndex.build([line(move, White=player)]).write(directory)
     (directory / "manifest.json").write_text(player)
+
+
+@mark.parametrize(
+    ("stale", "operations", "move", "player"),
+    [
+        param(True, 0, "e4", "Old", id="removing-a-stale-backup"),
+        param(False, 0, "e4", "Old", id="before-the-backup"),
+        param(False, 1, "e4", "Old", id="between-the-renames"),
+        param(False, 2, "d4", "New", id="removing-the-backup")
+    ]
+)
+def test_a_swap_stopped_at_any_step_is_recovered_by_the_next_reader(
+    monkeypatch : MonkeyPatch,
+    move        : str,
+    operations  : int,
+    player      : str,
+    stale       : bool,
+    tmp_path    : Path
+):
+    """
+    Lets `operations` renames of a swap finish, then stops it at the next
+    step, a removal stopping partway, and reads the index before swapping
+    again.
+    """
+    live = tmp_path / "index"
+    generation(live, "e4", "Old")
+
+    if stale:
+        generation(tmp_path / "index.old", "c4", "Stale")
+
+    finished = []
+    replace  = Path.replace
+
+    def renaming(path: Path, target: Path) -> Path:
+        """
+        Renames until the step the swap stops at, and never after it.
+        """
+        if len(finished) >= operations:
+            raise Stopped
+
+        finished.append(path)
+        return replace(path, target)
+
+    def removing(path: Path, ignore_errors: bool = False):
+        """
+        Stops a removal after its first file.
+        """
+        next(path.iterdir()).unlink()
+        raise Stopped
+
+    with staged(live) as part:
+        generation(part, "d4", "New")
+        monkeypatch.setattr(Path, "replace", renaming)
+        monkeypatch.setattr("scotch.sources.writers.rmtree", removing)
+
+        with raises(Stopped):
+            swapped(part, live)
+
+        monkeypatch.undo()
+
+    assert game(live) == (move, player, player)
+
+    with staged(live) as part:
+        generation(part, "c4", "Next")
+        swapped(part, live)
+
+    assert game(live) == ("c4", "Next", "Next")
+    assert list(tmp_path.iterdir()) == [live]
+
+
+def test_a_promoted_folder_keeps_the_permissions_of_any_new_folder(tmp_path: Path):
+    """
+    Pins that the private staging folder's permissions never reach the
+    index.
+    """
+    live  = tmp_path / "index"
+    plain = tmp_path / "plain"
+    plain.mkdir()
+
+    with staged(live) as part:
+        swapped(part, live)
+
+    assert live.stat().st_mode == plain.stat().st_mode
 
 
 @mark.parametrize("stranded", [False, True])

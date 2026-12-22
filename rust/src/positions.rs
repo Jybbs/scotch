@@ -693,13 +693,20 @@ impl Positions {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn write(&self, path: &Path) -> io::Result<()> {
         use std::io::Write;
+        #[cfg(unix)]
+        use std::os::unix::fs::PermissionsExt;
 
         let image = self.whole()?;
         let directory = path
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty())
             .unwrap_or(Path::new("."));
-        let mut temporary = tempfile::NamedTempFile::new_in(directory)?;
+        let mut builder = tempfile::Builder::new();
+        // A temporary file is private by default, whereas the index takes the
+        // permissions of any new file, the umask applied.
+        #[cfg(unix)]
+        builder.permissions(PermissionsExt::from_mode(0o666));
+        let mut temporary = builder.tempfile_in(directory)?;
 
         temporary.write_all(image)?;
         temporary.as_file().sync_all()?;
@@ -2059,6 +2066,13 @@ mod tests {
         let next = built(&[("d2d4", 0, 0, 0)]);
 
         next.write(&path).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+
+            let mode = |file: &PathBuf| fs::metadata(file).unwrap().permissions().mode();
+            assert_eq!(mode(&path), mode(&sibling));
+        }
         assert_eq!(old.moves(0), ["e2e4"]);
         assert_eq!(Positions::read(&path).unwrap().moves(0), ["d2d4"]);
         assert!(
