@@ -31,8 +31,9 @@ def crossing(outdated: Callable[..., None], releases: Callable[..., None]):
     """
     Answers `mise outdated` with `node` lagging `28.1.0` from the `26.11.1`
     the sample pins, and `mise ls-remote` with the releases of `node`, none
-    newer inside the major `26`, `27.2.0` and `28.1.0` dated, and `27.3.0`
-    a prerelease.
+    newer inside the major `26`, `27.2.0` and `28.1.0` dated, `27.3.0` a
+    prerelease, and one alpha mise leaves unflagged under a version PEP
+    440 refuses.
     """
     outdated(node=("26.11.1", "28.1.0"))
     releases(
@@ -41,6 +42,7 @@ def crossing(outdated: Callable[..., None], releases: Callable[..., None]):
         {"version": "26.11.1"},
         {"created_at": "2026-10-20T00:00:00Z", "version": "27.2.0"},
         {"prerelease": True, "version": "27.3.0"},
+        {"version": "27.0.0-alpha.0.4.0"},
         {"created_at": "2026-10-21T00:00:00Z", "version": "28.1.0"}
     )
 
@@ -597,11 +599,13 @@ def test_a_package_inside_the_window_is_held_or_exempted_by_its_clearing_an_advi
 
     def resolve(process: FakePopen):
         """
-        Writes the lockfile of the scratch project, its pins unmoved.
+        Writes the lockfile of the scratch project, resolving `hatchling`
+        below its pin and `setuptools` at its pinned release, spelled
+        shorter.
         """
         (target(process) / "uv.lock").write_text(
-            '[[package]]\nname = "hatchling"\nversion = "1.32.4"\n\n'
-            '[[package]]\nname = "setuptools"\nversion = "84.0.0"\n'
+            '[[package]]\nname = "hatchling"\nversion = "1.32.3"\n\n'
+            '[[package]]\nname = "setuptools"\nversion = "84.0"\n'
         )
 
     locks(resolve, upgrade)

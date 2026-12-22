@@ -89,7 +89,7 @@ def test_an_edit_rewrites_each_version_its_spelling_finds_beside_its_name(
 
         Spelling.REQUIREMENT: (
             "pluggy", "1.7.0",
-            'requires = ["pluggy==1.6.0", "not-pluggy==1.6.0"]\n',
+            'requires = ["pluggy==1.6.0-rc1", "not-pluggy==1.6.0"]\n',
             'requires = ["pluggy==1.7.0", "not-pluggy==1.6.0"]\n'
         )
     }[spelling]
@@ -642,6 +642,49 @@ def test_an_exact_pin_lifts_to_the_release_a_package_resolves():
             '# exclude-newer-package = { minijinja = "2026-10-22T09:00:01Z" }\n'
             "# ///\nprint(1)\n",
             id = "uv-script"
+        ),
+        param(
+            Exemption.UV,
+            "pyproject.toml",
+            '[tool.uv]\nexclude-newer = "3 days"\n\n'
+            '[project]\nname = "sample"\n\n'
+            "[tool.ruff]\nline-length = 88\n",
+            ("polars", "2026-10-22T09:00:01Z"),
+            "[tool.uv]\n"
+            'exclude-newer         = "3 days"\n'
+            'exclude-newer-package = { polars = "2026-10-22T09:00:01Z" }\n\n'
+            '[project]\nname = "sample"\n\n'
+            "[tool.ruff]\nline-length = 88\n",
+            id = "uv-under-a-split-tool-table"
+        ),
+        param(
+            Exemption.UV,
+            "pyproject.toml",
+            '[tool.uv]\nexclude-newer = "3 days"\n\n'
+            "[tool.ruff]\nline-length = 88\n\n"
+            '[tool.uv.sources]\nsample = { path = "." }\n',
+            ("polars", "2026-10-22T09:00:01Z"),
+            "[tool.uv]\n"
+            'exclude-newer         = "3 days"\n'
+            'exclude-newer-package = { polars = "2026-10-22T09:00:01Z" }\n\n'
+            "[tool.ruff]\nline-length = 88\n\n"
+            '[tool.uv.sources]\nsample = { path = "." }\n',
+            id = "uv-split"
+        ),
+        param(
+            Exemption.UV,
+            "pyproject.toml",
+            '[tool.uv]\nexclude-newer = "3 days"\n\n'
+            "[tool.ruff]\nline-length = 88\n\n"
+            "[tool.uv.exclude-newer-package]\n"
+            'polars = "2026-10-22T09:00:01Z"\n',
+            ("certifi", "2026-10-23T00:00:01Z"),
+            '[tool.uv]\nexclude-newer = "3 days"\n\n'
+            "[tool.ruff]\nline-length = 88\n\n"
+            "[tool.uv.exclude-newer-package]\n"
+            'polars = "2026-10-22T09:00:01Z"\n'
+            'certifi = "2026-10-23T00:00:01Z"\n',
+            id = "uv-split-from-its-exemptions"
         ),
         param(
             Exemption.BUN,

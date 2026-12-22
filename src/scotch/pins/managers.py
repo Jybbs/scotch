@@ -724,18 +724,18 @@ class MisePins(Pins):
         if (
             name              == "node"
             and "@types/node" in self.tree.checkout.site.packages
-            and release(version).major > release(tool.requested).major
+            and numbers(version)[:1] > numbers(tool.requested)[:1]
         ):
-            ceiling = release(BunPins(tree=self.tree).info("version", "@types/node"))
+            ceiling = BunPins(tree=self.tree).info("version", "@types/node")
             version = max(
                 (
                     entry.version
                     for entry in listed
                     if not entry.prerelease
-                    and release(entry.version).major <= ceiling.major
+                    and numbers(entry.version)[:1] <= numbers(ceiling)[:1]
                 ),
                 default = tool.requested,
-                key     = release
+                key     = numbers
             )
 
         return next(

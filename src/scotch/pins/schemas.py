@@ -378,12 +378,20 @@ class Pardon(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             )
 
         document = parse(content)
-        tool     = document.get("tool")
-        uv       = tool.get("uv") if isinstance(tool, Table) else None
-        if not isinstance(uv, Table) or "exclude-newer" not in uv:
+        parts    = [document]
+        for name in ("tool", "uv"):
+            parts = [
+                item
+                for part in parts
+                for key, item in (part.value if isinstance(part, Table) else part).body
+                if key and key.key == name and isinstance(item, Table)
+            ]
+
+        holders = {key: part for part in parts for key in part}
+        if "exclude-newer" not in holders:
             raise ValueError(f"{self.path} lacks [tool.uv].exclude-newer")
 
-        self.merge(uv)
+        self.merge(holders.get("exclude-newer-package", holders["exclude-newer"]))
         written = document.as_string()
 
         if block:
