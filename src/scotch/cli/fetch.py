@@ -130,7 +130,11 @@ def games():
     leaving no partial file behind.
     """
     settings = Settings()
-    settings.downloads.mkdir(exist_ok=True, parents=True)
+    try:
+        settings.downloads.mkdir(exist_ok=True, parents=True)
+    except OSError as error:
+        raise SystemExit(f"Could not write {settings.downloads}: {error}")
+
     with locked(settings.downloads):
         refresh(settings)
 
