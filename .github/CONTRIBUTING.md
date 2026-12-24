@@ -70,6 +70,6 @@ A pull request runs `♟️ CI` wherever it changes a file outside the site's pa
 | `♟️ Site / 📋 Audit` | `mise run repo:audit` | The same checks the `♟️ CI` row runs, among them the regions and footnotes of each page under `docs/pages/` |
 | `♟️ Site / ✂️ Knip` | `mise cruft` | knip reports an unused file, export, or dependency in the site and its suite, or an import cycle |
 | `♟️ Site / ⚓ Oxlint` | `mise lint` | Oxfmt would reformat a TypeScript file or Oxlint reports a finding in the TypeScript of the site, `.github/scripts/`, or `tests/scripts/` |
-| `♟️ Site / 🧷 Types` | `mise typecheck` | `tsc` reports a type error in the site's TypeScript, or a single-file component appears that `tsc` cannot read |
+| `♟️ Site / 🧷 Types` | `mise typecheck` | `tsc` reports a type error in the TypeScript of the site, the scripts, or their tests, or a single-file component appears that `tsc` cannot read |
 
 Each workflow ends on a `🖋️ Scoresheet` gate that waits on every row and fails where any of them fails, and the ruleset on `main` requires that one check, on a branch up to date with `main`, so a pull request merges once every workflow it ran has passed. On a laptop, `mise ci` runs every row's task of both workflows in one go.

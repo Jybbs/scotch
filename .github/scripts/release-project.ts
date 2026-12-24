@@ -47,7 +47,7 @@ export const PROJECT: release.Project = {
     commit: (next) => `chore(build): bump version to ${next}\n\n- Move the version in \`pyproject.toml\` and \`uv.lock\` to ${next}`,
 
     sections: (next) => ({
-      'Quick Summary': `Numbers the next release \`${next}\`,so no change lands under a version already published.`,
+      'Quick Summary': `Numbers the next release \`${next}\`, so no change lands under a version already published.`,
       'Key Changes': `- \`pyproject.toml\` and \`uv.lock\` name \`${next}\`, so the next draft release carries that version.`
     })
   },

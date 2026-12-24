@@ -1,10 +1,12 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "typecheck"
 #MISE depends     = ["rs:wasm", "site:install"]
-#MISE description = "Type-check the site's TypeScript, failing on a single-file component `tsc` cannot read, and passing any further arguments to `tsc`"
+#MISE description = "Type-check the TypeScript of the site, the scripts, and their tests, failing on a single-file component `tsc` cannot read, and passing any further arguments to `tsc`"
 #MISE dir         = "docs"
 #MISE sources     = [
+#MISE   "../.github/scripts/**",
 #MISE   "../.mise/config.toml",
+#MISE   "../tests/scripts/**",
 #MISE   "../tests/site/**",
 #MISE   ".vitepress/**",
 #MISE   "bun.lock",
@@ -22,4 +24,6 @@ if [[ -n "$components" ]]; then
   printf 'tsc cannot read these single-file components:\n%s\n' "$components" >&2
   exit 1
 fi
-bun --no-orphans run ./node_modules/.bin/tsc --project .vitepress/tsconfig.json "$@"
+for project in .vitepress/tsconfig.json .vitepress/config/tsconfig.scripts.json; do
+  bun --no-orphans run ./node_modules/.bin/tsc --project "$project" "$@"
+done

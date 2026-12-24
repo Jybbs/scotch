@@ -95,5 +95,5 @@ Every task the repository declares sits below beside its alias and its descripti
 | `site:press` | `press` | Build the site and a card per page into `docs/.vitepress/dist`, failing on a link between pages that leads nowhere, and passing any further arguments to VitePress |
 | `site:serve` | `serve` | Serve the site locally, reloading a page as it is edited, and passing any further arguments to VitePress |
 | `site:test` |  | Run the site's suite, passing any further arguments to Vitest |
-| `site:typecheck` | `typecheck` | Type-check the site's TypeScript, failing on a single-file component `tsc` cannot read, and passing any further arguments to `tsc` |
+| `site:typecheck` | `typecheck` | Type-check the TypeScript of the site, the scripts, and their tests, failing on a single-file component `tsc` cannot read, and passing any further arguments to `tsc` |
 <!-- /tasks -->

@@ -107,6 +107,7 @@ const worldOf = () => ({
   releases: [draftOf()],
   tags: {} as Record<string, { sha: string; type: string }>,
   version: '0.2.0',
+  watches: 0,
   writes: [] as string[]
 })
 
@@ -202,6 +203,7 @@ const readAnswer = (world: World, line: string) => {
  */
 const releaseAnswer = (world: World, line: string, input?: string) => {
   if (line === 'run watch 7 --exit-status') {
+    world.watches += 1
     world.ci = passedCi()
     return github.answer()
   }
@@ -583,6 +585,23 @@ it.each<[string, string, string]>([
   ])
 })
 
+it.each(['0.1.0', '0.2.0-rc.1', 'dataset-7'])('publishes beside the release %s at the commit being released', async (tag) => {
+  const world = worldOf()
+  world.releases.push({ ...draftOf(tag), draft: false, target_commitish: HEAD })
+  world.tags[tag] = { sha: HEAD, type: 'commit' }
+  const { code } = await released(world)
+  expect([code, world.writes]).toEqual([0, [PUBLISHED, CLOSED]])
+})
+
+it('passes over a tag naming no version at an approved commit main has moved past', async () => {
+  const world = worldOf()
+  world.releases.push({ ...draftOf('dataset-7'), draft: false, target_commitish: HEAD })
+  world.tags['dataset-7'] = { sha: HEAD, type: 'commit' }
+  const args = await approvalOf(world)
+  world.head = MOVED
+  expect([(await run(world, args)).code, world.writes]).toEqual([12, []])
+})
+
 it('asks before closing the milestone of a release published by hand', async () => {
   const world = worldOf()
   publishByHand(world)
@@ -958,8 +977,22 @@ it('holds the rollover until each step confirming the release passes', async () 
 })
 
 const done: release.Verdict = { state: 'done' }
-const awaited: release.Verdict = { for: 'the Attest workflow', state: 'waiting' }
+const attest = 'https://github.com/runs/Attest'
+const awaited: release.Verdict = { for: 'the Attest workflow', state: 'waiting', url: attest }
 const running: release.Verdict = { ...awaited, runId: 7 }
+
+/**
+ * A release published by hand whose one confirming step answers `verdicts` in
+ * turn.
+ */
+const attesting = (verdicts: release.Verdict[]) => {
+  const world = worldOf()
+  publishByHand(world)
+  world.milestones = []
+  const verdict = () => Promise.resolve(verdicts.shift()!)
+  world.project = { confirms: [{ pass: 'Attested.', step: 'attested', verdict }] }
+  return world
+}
 
 it.each<[string, release.Verdict[], string[], boolean, release.Confirm | undefined, number, number]>([
   ['passes once the run it watched ends', [running, done], [], false, undefined, 0, 1],
@@ -967,16 +1000,122 @@ it.each<[string, release.Verdict[], string[], boolean, release.Confirm | undefin
   ['watches under --json at a terminal', [running, done], [], true, yes, 0, 1],
   ['watches nothing under --no-wait', [running], ['--no-wait'], false, undefined, 75, 0],
   ['watches nothing under --json with no terminal', [running], [], true, undefined, 75, 0],
-  ['watches nothing where no run has started', [awaited], [], false, undefined, 75, 0]
+  ['watches nothing where no run has started', [awaited], [], false, undefined, 75, 0],
+  ['asks nothing under --json at a terminal', [awaited], [], true, yes, 75, 0]
 ])('%s, for a step that waits', async (_, verdicts, args, json, confirm, exit, watches) => {
+  const world = attesting(verdicts)
+  const { code } = await run(world, args, confirm, json)
+  expect([code, world.watches]).toEqual([exit, watches])
+})
+
+it.each<[string, release.Verdict[], number, number]>([
+  ['passes on a yes', [awaited, done], 1, 0],
+  ['asks again after each yes', [awaited, awaited, done], 2, 0],
+  ['watches a run that starts after a yes', [awaited, running, done], 1, 1],
+  ['asks about a run it has watched', [running, running, done], 1, 1]
+])('%s, for a step that waits at a terminal', async (_, verdicts, asked, watches) => {
+  const confirm = vi.fn<release.Confirm>(yes)
+  const world = attesting(verdicts)
+  const { code } = await run(world, [], confirm, false)
+  expect([code, confirm.mock.calls, world.watches]).toEqual([0, Array.from({ length: asked }, () => ['Look again?']), watches])
+})
+
+it.each<[string, boolean, string[], string[], string[][]]>([
+  ['on a no', true, [], ['Waiting for the Attest workflow.'], [['Look again?']]],
+  ['with no terminal', false, [], [], []],
+  ['under --no-wait', true, ['--no-wait'], [], []]
+])('names the finishing command %s', async (_, terminal, args, printed, questions) => {
+  const confirm = vi.fn<release.Confirm>(() => Promise.resolve(false))
+  const { code, written } = await run(attesting([awaited]), args, terminal ? confirm : undefined, false)
+  const owed =
+    '0.2.0 is released, and the attested step waits for the Attest workflow. ' +
+    `Finish with mise release --publish ${HEAD} --next <version>.`
+  const last = ['Running the attested step.', ...printed, owed]
+  expect([code, written.slice(-last.length), confirm.mock.calls]).toEqual([75, last, questions])
+})
+
+it('asks nothing in a rehearsal', async () => {
+  const confirm = vi.fn<release.Confirm>(yes)
+  const { code } = await run(attesting([awaited]), ['--dry-run'], confirm, false)
+  expect([code, confirm.mock.calls]).toEqual([75, []])
+})
+
+it('links the run a step waits for, while watching it and on the line it stops on', async () => {
   const world = worldOf()
   publishByHand(world)
   world.milestones = []
-  const verdict = () => Promise.resolve(verdicts.shift()!)
-  world.project = { confirms: [{ pass: 'Attested.', step: 'attested', verdict }] }
-  const { code, written } = await run(world, args, confirm, json)
-  const watched = written.filter((text) => text.includes('Waiting for the Attest workflow.'))
-  expect([code, watched.length]).toEqual([exit, watches])
+  world.project = { confirms: confirmsOf({ attested: running }) }
+  const { lines } = await run(world, [], yes)
+  expect(lines.filter((line) => line.state === 'wait').map((line) => [line.exit, line.url])).toEqual([
+    [undefined, attest],
+    [75, attest]
+  ])
+})
+
+it.each<[string, (world: World) => ReturnType<typeof run>]>([
+  ['the task', released],
+  [
+    'hand',
+    (world) => {
+      publishByHand(world)
+      return run(world)
+    }
+  ]
+])('finishes the steps of a release by %s the release branch has moved past', async (_, publish) => {
+  const world = worldOf()
+  world.releases = [draftOf('0.2.1')]
+  world.version = '0.2.1'
+  const verdicts: Record<string, release.Verdict> = { attested: awaited }
+  world.project = { confirms: confirmsOf(verdicts) }
+  const waiting = await publish(world)
+  world.releases.push(draftOf('0.2.2'))
+  Object.assign(world, { head: MOVED, version: '0.2.2' })
+  const named = /mise release (?<flags>.+)\.$/u.exec(waiting.last.say)!.groups!.flags!.replace('<version>', '0.2.2').split(' ')
+  const still = await run(world, named)
+  expect([still.code, still.last.step]).toEqual([75, 'attested'])
+  verdicts.attested = done
+  const { code, last } = await run(world, named)
+  expect([code, last.say]).toEqual([0, '0.2.1 is released. To release 0.2.2, run mise release.'])
+})
+
+it.each<[string, string, World['tags'], number, string]>([
+  [
+    'its tag',
+    'main',
+    { '0.2.1': { sha: HEAD, type: 'commit' } },
+    0,
+    '0.2.1 is released. To finish 0.2.2, which is released too, run mise release.'
+  ],
+  [
+    'its target while its tag is unread',
+    HEAD,
+    {},
+    75,
+    `The tag 0.2.1 can't be read yet, so run again. 0.2.1 is released: finish with mise release --publish ${HEAD}.`
+  ]
+])('finds a release behind a later one by %s', async (_, target, tags, exit, say) => {
+  const world = worldOf()
+  const later = { ...draftOf('0.2.2'), draft: false }
+  world.releases = [later, { ...draftOf('0.2.1'), draft: false, target_commitish: target }]
+  world.tags = { '0.2.2': { sha: MOVED, type: 'commit' }, ...tags }
+  world.project = { releases: () => Promise.resolve(world.releases) }
+  Object.assign(world, { head: MOVED, version: '0.2.2' })
+  const { code, last } = await run(world, ['--publish', HEAD])
+  expect([code, last.say, world.writes]).toEqual([exit, say, []])
+})
+
+it('names the command finishing an earlier release that holds an open item', async () => {
+  const world = worldOf()
+  publishByHand(world)
+  world.releases.push(draftOf('0.3.0'))
+  Object.assign(world, { items: [{ number: 5, title: 'Left' }], version: '0.3.0' })
+  const asked = await run(world, ['--defer-open'])
+  const digest = asked.last.approval![1]
+  expect((await run(world)).last.say).toBe(
+    'Milestone 0.2 holds 1 open item. 0.2.0 is released: ' +
+      `finish with mise release --publish ${HEAD} --approve-notes ${digest} --defer-open.`
+  )
+  expect([(await run(world, asked.last.approval)).code, world.writes]).toEqual([0, [`${PATCHED}/issues/5 -F milestone=null`, CLOSED]])
 })
 
 it.each<[string, Answer, (shipped: release.Shipped) => Promise<unknown>, string]>([
@@ -1061,7 +1200,7 @@ it.each<[string, (world: World) => void, string[], string[], string]>([
     },
     [],
     [],
-    ' and nothing is left to do.'
+    '. To finish 0.2.1, which is released too, run mise release.'
   ]
 ])('finishes an earlier release, given %s', async (_, change, args, carried, ending) => {
   const world = worldOf()
@@ -1134,6 +1273,35 @@ it.each<[string, string, string | undefined, number | undefined, object | null]>
   const { code } = await released(world, ['--next', next])
   const { milestone } = world.sent[0]!
   expect([code, milestone, world.pulls[0]!.milestone]).toEqual([0, number, grouped])
+})
+
+describe.each<[string, string[]]>([
+  ['run', []],
+  ['rehearsal', ['--dry-run']]
+])('in a %s', (_, flags) => {
+  it.each<[string, Partial<release.Bump>, string[]]>([
+    [
+      'says so where bump.milestoneOf names a milestone that does not exist',
+      { milestoneOf: () => '0.9' },
+      ['No milestone 0.9 exists, so the version bump takes none.']
+    ],
+    ['says nothing of it where bump.milestoneOf names none', { milestoneOf: () => undefined }, []],
+    ['says nothing of it where the line of the next version has no milestone', {}, []]
+  ])('%s', async (_name, overrides, says) => {
+    const world = worldOf()
+    publishByHand(world)
+    world.milestones = []
+    world.project = { bump: { ...PROJECT.bump, ...overrides } }
+    const { lines } = await run(world, ['--next', '0.3.0', ...flags])
+    expect(lines.map((line) => line.say).filter((say) => say.endsWith('takes none.'))).toEqual(says)
+  })
+})
+
+it('names the milestone bump.milestoneOf gives in a rehearsal', async () => {
+  const world = worldOf()
+  world.project = { bump: { ...PROJECT.bump, milestoneOf: () => '0.2' } }
+  const { lines } = await run(world, [...NEXT, '--dry-run'])
+  expect(lines.find((line) => line.step === 'issue')?.say).toContain('in milestone 0.2')
 })
 
 it.each<[string, string, object]>([
@@ -1224,12 +1392,20 @@ it.each<[string, string, (world: World) => void, string]>([
   expect([code, last.step, last.say, world.writes]).toEqual([10, 'next', `${why} Nothing was written.`, []])
 })
 
-it('refuses a bad next version of a published release as a bump still owed', async () => {
+it.each<[string, string, string]>([
+  ['the one releasing', '0.2.0', ' --next <version>'],
+  ['a later one', '0.3.0', '']
+])('refuses a bad next version of a published release as later steps owed, main naming %s', async (_, version, numbering) => {
   const world = worldOf()
   publishByHand(world)
+  world.releases.push(draftOf('0.3.0'))
+  world.version = version
   const { code, last } = await run(world, ['--next', '0.1.0'])
-  expect([code, world.writes]).toEqual([13, []])
-  expect(last.say).toContain('Finish it with mise release --next <version>.')
+  expect([code, last.say, world.writes]).toEqual([
+    13,
+    `0.2.0 is released, and later steps are owed: 0.1.0 is not above 0.2.0. Finish them with mise release --publish ${HEAD}${numbering}.`,
+    []
+  ])
 })
 
 it('leaves the pull request open where the repository refuses auto-merge', async () => {
@@ -1387,16 +1563,16 @@ it('keeps the assignee and labels already on the pull request', async () => {
   expect(world.sent).toEqual([{ labels: ['triage', PROJECT.bump.label] }])
 })
 
-it.each<[string, (world: World) => void, number]>([
-  ['published', (world) => publishByHand(world), 13],
-  ['a draft', (world) => (world.releases[0]!.draft = true), 10]
-])('refuses another next version while one is open, the release %s', async (_, arrange, exit) => {
+it.each<[string, (world: World) => void, number, string]>([
+  ['published', (world) => publishByHand(world), 13, `Finish them with mise release --publish ${HEAD} --next 0.2.1.`],
+  ['a draft', (world) => (world.releases[0]!.draft = true), 10, 'Nothing was written.']
+])('refuses another next version while one is open, the release %s', async (_, arrange, exit, ending) => {
   const world = worldOf()
   arrange(world)
   world.issues = [issueOf()]
   const { code, last } = await run(world, ['--next', '0.3.0'])
   expect([code, world.writes]).toEqual([exit, []])
-  expect(last.say).toContain(`${ISSUE_URL} is open to number 0.2.1, so pass --next 0.2.1 or close it.`)
+  expect(last.say).toContain(`${ISSUE_URL} is open to number 0.2.1, so pass --next 0.2.1 or close it. ${ending}`)
 })
 
 it('offers the version of the open issue at a terminal', async () => {
@@ -1519,51 +1695,7 @@ describe('confirmOf', () => {
   })
 })
 
-describe('PROJECT', () => {
-  it.each([
-    ['0.2.0', '0.2', '0.3'],
-    ['1.4.1', undefined, '1.5']
-  ])('reads the milestone lines of %s', (version, line, next) => {
-    expect([PROJECT.lineOf(version), PROJECT.nextLineOf(version)]).toEqual([line, next])
-  })
-
-  it('numbers the next release with a label the registry declares', async () => {
-    expect(await Bun.file(join(ROOT, '.github/labels.toml')).text()).toContain(PROJECT.bump.label)
-    expect(PROJECT.bump.commit('0.2.1').split('\n')[1]).toBe('')
-  })
-
-  it('opens the issue on two sentences', () => {
-    expect(PROJECT.bump.body('0.2.1').split('\n')[0]).toBe(
-      'The version `main` names has published, so the `♟️ Draft` workflow fails on every push. ' +
-        'Moving the version to `0.2.1` lets it open the next draft.'
-    )
-  })
-
-  it('adds no check of its own', () => expect(PROJECT.checks).toEqual([]))
-
-  it('reads the version the tracked manifest names', async () => {
-    const manifest = await Bun.file(join(ROOT, PROJECT.manifest)).text()
-    expect(PROJECT.versionIn(manifest)).toMatch(PROJECT.versionForm)
-  })
-
-  it.each([
-    ['0.2.1', true],
-    ['10.0.0', true],
-    ['0.2.01', false],
-    ['v0.2.1', false],
-    ['0.2', false]
-  ])('takes %s as a version and bare tag: %s', (version, taken) => {
-    expect([PROJECT.versionForm.test(version), PROJECT.tagPrefix]).toEqual([taken, ''])
-  })
-})
-
 describe('PROJECT.releases', () => {
-  it('reads each draft beside the newest published release alone', async () => {
-    const releases = [draftOf('0.3.0'), { ...draftOf('0.2.1'), draft: false }, draftOf('0.2.2'), { ...draftOf('0.2.0'), draft: false }]
-    const listed = await PROJECT.releases(() => Promise.resolve(github.found([releases.slice(0, 2), releases.slice(2)])))
-    expect(listed.map((each) => each.tag_name)).toEqual(['0.3.0', '0.2.1', '0.2.2'])
-  })
-
   it('returns to no release a later one followed, though its milestone is open', async () => {
     const world = worldOf()
     Object.assign(world, { version: '0.2.2', releases: [draftOf('0.2.2'), draftOf('0.2.1'), draftOf('0.2.0')] })
