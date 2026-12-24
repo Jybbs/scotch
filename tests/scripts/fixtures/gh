@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+printf '%s\n' "$*" >> "$GH_CALLS"
+
+listed='api --paginate --slurp repos/{owner}/{repo}'
+run='{"conclusion":"success","databaseId":7,"status":"completed","url":"https://github.com/runs/7","workflowName":"Draft"}'
+
+case "$*" in
+  "$listed/releases") echo '[[{"body":"Notes","draft":true,"html_url":"https://github.com/releases/0.2.0","tag_name":"0.2.0","target_commitish":"main"}]]' ;;
+  "$listed/milestones?state=all") echo '[[{"number":2,"state":"open","title":"0.2"}]]' ;;
+  "$listed/dependabot/alerts?state=open" | "$listed/issues?"* | "$listed/pulls?"*) echo '[[]]' ;;
+  'api repos/{owner}/{repo}/commits/main --jq .sha') git rev-parse HEAD ;;
+  *'/contents/pyproject.toml?ref='*) printf '[project]\nversion = "0.2.0"\n' ;;
+  'run list '*) echo "[$run]" ;;
+  *'/git/ref/tags/'*)
+    echo 'gh: Not Found (HTTP 404)' >&2
+    exit 1
+    ;;
+  *)
+    echo "No stand-in for gh $*" >&2
+    exit 1
+    ;;
+esac

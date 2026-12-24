@@ -35,9 +35,9 @@ The repository holds one draft release for the version `pyproject.toml` names. E
 
 Each rerun picks up where the last one stopped. A rerun that finds the newest release already published moves no item and closes no milestone until a person answers yes or `--publish <commit>` names its commit, where moving items also takes `--approve-notes <digest>`. It never returns to a release a later one followed. `--defer-open` moves the milestone's open items to the next minor line's milestone, or out of every milestone where none is open, `--no-wait` exits rather than waiting on a workflow run, and `--dry-run` rehearses, sending nothing.
 
-`--next <version>` numbers the next release once this one is out, and at a terminal a run without it asks, offering the next patch. A version that is not above the one releasing, or that a release or tag already holds, is refused before anything publishes. The run then files the issue that numbers the release, assigned to whoever `gh` is signed in as, pushes a branch holding `mise bump <version>` from a temporary checkout of `main`, opens the pull request that closes the issue, and turns on [auto-merge](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/automatically-merging-a-pull-request) for it, so it merges once its checks pass and the next draft opens. A rerun with the same `--next` makes only the writes that are missing, and merges `main` into the branch where it has fallen behind. Without `--next` and with no terminal, the run ends by naming the bump still owed.
+`--next <version>` numbers the next release once this one is out, and at a terminal a run without it asks, offering the next patch. A version that is not above the one releasing, or that a release or tag already holds, is refused before anything publishes. The run then files the issue that numbers the release, assigned to whoever `gh` is signed in as, pushes a branch holding `mise bump <version>` from a temporary checkout of `main`, opens the pull request that closes the issue, and turns on [auto-merge](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/automatically-merging-a-pull-request) for it, so it merges once its checks pass and the next draft opens. A rerun with the same `--next` makes only the writes that are missing, and merges `main` into the branch where it has fallen behind. Without `--next` and with no terminal, the run ends with `0` once the release is out, naming the bump still owed.
 
-`--json` writes one [JSON line](https://jsonlines.org/) a step. The exit code is `0` when done, `1` on an error, `2` on bad usage, `10` when blocked, `11` awaiting approval, `12` when `main` moved, `13` when the release is out and later steps, such as the version bump, are still owed, and `75` while waiting or after a rehearsal that passes.
+`--json` writes one [JSON line](https://jsonlines.org/) a step. The exit code is `0` when done, including a run with no `--next` and no terminal that names the bump still owed, `1` on an error, `2` on bad usage, `10` when blocked, `11` awaiting approval, `12` when `main` moved, `13` only when a later step fails after the release is out, or a `--next` is refused for a published release, and `75` while waiting or after a rehearsal that passes.
 
 ## 🪻 Code Style
 
@@ -47,7 +47,7 @@ Each rerun picks up where the last one stopped. A rerun that finds the newest re
 
 After `mise run site:install`, run `mise x -- hk install` to check staged files before each commit. The hook checks for conflict markers and large files, checks TOML syntax and formatting with `taplo`, checks Python with Prose, and checks TypeScript with Oxfmt and Oxlint. Run `mise x -- hk check --all` to check every tracked file. To format TOML, run `mise x -- hk fix --all --step taplo --no-stage`. To format TypeScript, run `mise x -- hk fix --all --step oxfmt --no-stage`.
 
-No TypeScript or Vue file under `docs/.vitepress/` or `tests/site/` carries an `eslint-disable` or `oxlint-disable` comment or a `@ts-ignore`, `@ts-expect-error`, or `@ts-nocheck` directive, and `mise run repo:audit` fails at the line of each one, whereas a lint rule is set aside for the whole site in `docs/.vitepress/config/.oxlintrc.json` and a compiler check in `docs/.vitepress/tsconfig.json`.
+No TypeScript or Vue file under `.github/scripts/`, `docs/.vitepress/`, `tests/scripts/`, or `tests/site/` carries an `eslint-disable` or `oxlint-disable` comment or a `@ts-ignore`, `@ts-expect-error`, or `@ts-nocheck` directive, and `mise run repo:audit` fails at the line of each one, whereas a lint rule is set aside for all of them in `docs/.vitepress/config/.oxlintrc.json` and a compiler check for the site in `docs/.vitepress/tsconfig.json`.
 
 ## ⏱️ Checks
 
@@ -66,10 +66,10 @@ A pull request runs `♟️ CI` wherever it changes a file outside the site's pa
 | `♟️ CI / 🦀 Crate` | `mise run rs:test` | A test under cargo-nextest or a doctest under `cargo test --doc` fails |
 | `♟️ Site / 📰 Press` | `mise press` | VitePress fails to build a page, or a link between pages leads nowhere |
 | `♟️ Site / 🔗 Links` | `mise links` | A link, an asset, or a heading fragment in the site the `📰 Press` row built, the README, or this guide names nothing the build wrote |
-| `♟️ Site / ☂️ Coverage` | `mise run site:coverage` | A site test fails under coverage, or the site's coverage falls below 95% on statements, branches, functions, or lines |
+| `♟️ Site / ☂️ Coverage` | `mise run site:coverage` | A test under `tests/site/` or `tests/scripts/` fails, or the site's coverage falls below 95% on statements, branches, functions, or lines |
 | `♟️ Site / 📋 Audit` | `mise run repo:audit` | The same checks the `♟️ CI` row runs, among them the regions and footnotes of each page under `docs/pages/` |
 | `♟️ Site / ✂️ Knip` | `mise cruft` | knip reports an unused file, export, or dependency in the site and its suite, or an import cycle |
-| `♟️ Site / ⚓ Oxlint` | `mise lint` | Oxfmt would reformat a TypeScript file or Oxlint reports a finding in the site's TypeScript |
+| `♟️ Site / ⚓ Oxlint` | `mise lint` | Oxfmt would reformat a TypeScript file or Oxlint reports a finding in the TypeScript of the site, `.github/scripts/`, or `tests/scripts/` |
 | `♟️ Site / 🧷 Types` | `mise typecheck` | `tsc` reports a type error in the site's TypeScript, or a single-file component appears that `tsc` cannot read |
 
 Each workflow ends on a `🖋️ Scoresheet` gate that waits on every row and fails where any of them fails, and the ruleset on `main` requires that one check, on a branch up to date with `main`, so a pull request merges once every workflow it ran has passed. On a laptop, `mise ci` runs every row's task of both workflows in one go.

@@ -5,6 +5,15 @@
 
 case "$1" in
   major | minor | patch) set -- --bump "$1" ;;
+  *)
+    present="$(uv version --short)"
+    plain='(0|[1-9][0-9]*)'
+    if [[ ! $1 =~ ^$plain\.$plain\.$plain$ || $1 == "$present" ]] ||
+      [[ "$(printf '%s\n' "$present" "$1" | sort -V | tail -n 1)" != "$1" ]]; then
+      echo "\`$1\` is not three numbers without leading zeros above $present." >&2
+      exit 2
+    fi
+    ;;
 esac
 
 uv version "$@" --no-locked --no-sync

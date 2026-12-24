@@ -14,7 +14,8 @@ export default defineConfig({
       '**/.github/PULL_REQUEST_TEMPLATE.md',
       '**/.github/labels.toml',
       '**/.mise/tasks/repo/release',
-      '**/pyproject.toml'
+      '**/pyproject.toml',
+      '**/tests/scripts/fixtures/**'
     ],
     include: ['tests/scripts/**/*.test.ts'],
     pool: 'threads',

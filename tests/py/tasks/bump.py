@@ -22,6 +22,8 @@ from tomllib          import loads
         ("major", ["--bump", "major"]),
         ("minor", ["--bump", "minor"]),
         ("patch", ["--bump", "patch"]),
+        ("0.2.3", ["0.2.3"]),
+        ("0.10.0", ["0.10.0"]),
         ("1.4.0", ["1.4.0"])
     ]
 )
@@ -33,10 +35,10 @@ def test_the_bump_moves_to_the_version_it_names_and_relocks(
 ):
     """
     Asserts that `repo:bump` hands `uv version` a part through `--bump`
-    and an exact version as it is, beside `--no-locked` so the write to
-    `uv.lock` lands, and exits as `uv` does.
+    and an exact version above the present one as it is, beside
+    `--no-locked` so the write to `uv.lock` lands, and exits as `uv` does.
     """
-    uv     = stand_in("uv")
+    uv     = stand_in("uv", "echo 0.2.2")
     result = uv.start(
         [pytestconfig.rootpath / ".mise" / "tasks" / "repo" / "bump", version],
         pytestconfig.rootpath
@@ -44,6 +46,35 @@ def test_the_bump_moves_to_the_version_it_names_and_relocks(
 
     assert result.returncode == 0
     assert uv.arguments == ["version", *given, "--no-locked", "--no-sync"]
+
+
+@mark.parametrize(
+    "version",
+    [
+        "0.2.1", "0.2.2", "0.2", "0.2.3a1", "v0.2.3", "0.3.01", "0.3.0.1"
+    ]
+)
+def test_the_bump_refuses_a_version_it_cannot_move_to(
+    pytestconfig : Config,
+    stand_in     : Callable[..., StandIn],
+    version      : str
+):
+    """
+    Asserts that `repo:bump` exits 2 with a sentence, and asks `uv` for
+    nothing past the present version, where the exact version it is given is
+    not three numbers without leading zeros above that one.
+    """
+    uv     = stand_in("uv", "echo 0.2.2")
+    result = uv.start(
+        [pytestconfig.rootpath / ".mise" / "tasks" / "repo" / "bump", version],
+        pytestconfig.rootpath
+    )
+
+    assert result.returncode == 2
+    assert result.stderr == (
+        f"`{version}` is not three numbers without leading zeros above 0.2.2.\n"
+    )
+    assert uv.arguments == ["version", "--short"]
 
 
 def test_a_failing_bump_fails_the_task(
