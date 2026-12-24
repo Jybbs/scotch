@@ -9,7 +9,7 @@
         "target"                     : "esnext",
         "verbatimModuleSyntax"       : true,
         "lib"   : ["ESNext"],
-        "types" : ["bun"]
+        "types" : ["bun-types"]
     },
     "include"         : ["../../../.github/scripts/**/*.ts", "../../../tests/scripts/**/*.ts"]
 }

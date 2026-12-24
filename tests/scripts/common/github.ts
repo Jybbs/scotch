@@ -4,7 +4,7 @@ import { delimiter, join } from 'node:path'
 import { vi } from 'vitest'
 
 import type { Answer, Gh } from '../../../.github/scripts/gh.ts'
-import { scratchOf }       from './scratch.ts'
+import { scratchOf } from './scratch.ts'
 
 /**
  * The answer of one `gh` call.

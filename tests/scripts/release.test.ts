@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 
-import { describe, expect, it, vi } from 'vitest'
+import { type Mock, describe, expect, it, vi } from 'vitest'
 
 import { type Answer, type Gh, outputOf } from '../../.github/scripts/gh.ts'
 import { PROJECT } from '../../.github/scripts/release-project.ts'
@@ -351,6 +351,8 @@ const publishByHand = (world: World, sha = HEAD) => {
 const held = (lines: release.Line[]) => lines.filter((line) => line.state === 'block' || line.state === 'wait').map((line) => line.step)
 
 const isWhole = ({ say, stage, state, step, v }: release.Line) => Boolean(say && stage && state && step) && v === 1
+
+const no = () => Promise.resolve(false)
 
 const yes = () => Promise.resolve(true)
 
@@ -1020,18 +1022,17 @@ it.each<[string, release.Verdict[], number, number]>([
   expect([code, confirm.mock.calls, world.watches]).toEqual([0, Array.from({ length: asked }, () => ['Look again?']), watches])
 })
 
-it.each<[string, boolean, string[], string[], string[][]]>([
-  ['on a no', true, [], ['Waiting for the Attest workflow.'], [['Look again?']]],
-  ['with no terminal', false, [], [], []],
-  ['under --no-wait', true, ['--no-wait'], [], []]
-])('names the finishing command %s', async (_, terminal, args, printed, questions) => {
-  const confirm = vi.fn<release.Confirm>(() => Promise.resolve(false))
-  const { code, written } = await run(attesting([awaited]), args, terminal ? confirm : undefined, false)
+it.each<[string, Mock<release.Confirm> | undefined, string[], string[], string[][] | undefined]>([
+  ['on a no', vi.fn<release.Confirm>(no), [], ['Waiting for the Attest workflow.'], [['Look again?']]],
+  ['with no terminal', undefined, [], [], undefined],
+  ['under --no-wait', vi.fn<release.Confirm>(no), ['--no-wait'], [], []]
+])('names the finishing command %s', async (_, confirm, args, printed, questions) => {
+  const { code, written } = await run(attesting([awaited]), args, confirm, false)
   const owed =
     '0.2.0 is released, and the attested step waits for the Attest workflow. ' +
     `Finish with mise release --publish ${HEAD} --next <version>.`
   const last = ['Running the attested step.', ...printed, owed]
-  expect([code, written.slice(-last.length), confirm.mock.calls]).toEqual([75, last, questions])
+  expect([code, written.slice(-last.length), confirm?.mock.calls]).toEqual([75, last, questions])
 })
 
 it('asks nothing in a rehearsal', async () => {
@@ -1285,7 +1286,7 @@ describe.each<[string, string[]]>([
       { milestoneOf: () => '0.9' },
       ['No milestone 0.9 exists, so the version bump takes none.']
     ],
-    ['says nothing of it where bump.milestoneOf names none', { milestoneOf: () => undefined }, []],
+    ['says nothing of it where bump.milestoneOf names none', { milestoneOf: vi.fn<NonNullable<release.Bump['milestoneOf']>>() }, []],
     ['says nothing of it where the line of the next version has no milestone', {}, []]
   ])('%s', async (_name, overrides, says) => {
     const world = worldOf()

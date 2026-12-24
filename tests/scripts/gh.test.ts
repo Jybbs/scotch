@@ -1,11 +1,11 @@
 import { join } from 'node:path'
 
-import { $ }                        from 'bun'
+import { $ } from 'bun'
 import { describe, expect, it, vi } from 'vitest'
 
 import { type Gh, answerOf, ghOf, jsonOf, outputOf, stdoutOf } from '../../.github/scripts/gh.ts'
-import * as github                                             from './common/github.ts'
-import { ROOT }                                                from './common/root.ts'
+import * as github from './common/github.ts'
+import { ROOT } from './common/root.ts'
 
 describe('answerOf', () => {
   it('reads the exit status and both streams of a shell command as text', async () => {
@@ -52,7 +52,7 @@ describe('stdoutOf', () => {
 
 describe('jsonOf', () => {
   it('parses the standard output of a call that succeeded', async () => {
-    const gh = () => Promise.resolve(github.found([{ headSha: 'a' }]))
-    expect(await jsonOf(gh, ['run', 'list'])).toEqual([{ headSha: 'a' }])
+    const listed = await jsonOf(github.answered(0, '[{"headSha":"a"}]'), ['run', 'list'])
+    expect(listed).toEqual([{ headSha: 'a' }])
   })
 })

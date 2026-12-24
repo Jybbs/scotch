@@ -2,11 +2,11 @@ import { join } from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import type { Gh }     from '../../.github/scripts/gh.ts'
-import { PROJECT }     from '../../.github/scripts/release-project.ts'
+import type { Gh } from '../../.github/scripts/gh.ts'
+import { PROJECT } from '../../.github/scripts/release-project.ts'
 import type * as release from '../../.github/scripts/release.ts'
-import * as github     from './common/github.ts'
-import { ROOT }        from './common/root.ts'
+import * as github from './common/github.ts'
+import { ROOT } from './common/root.ts'
 
 const textOf = (path: string) => Bun.file(join(ROOT, path)).text()
 
