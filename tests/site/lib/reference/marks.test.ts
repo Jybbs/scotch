@@ -61,13 +61,13 @@ function stopNamed(name: string): (typeof MARKS.stops)[number] {
 
 describe('the nameplate', () => {
   it('draws the count of games the README states', () => {
-    const [, games] = /<!-- games -->(.+?)<!-- \/games -->/.exec(read('.github/README.md'))!
+    const [, games] = /<!-- games -->(.+?)<!-- \/games -->/u.exec(read('.github/README.md'))!
     expect(read('docs/assets/nameplate.svg')).toContain(`data-games="${games}"`)
   })
 
   it('stands in the README at its own width, under its label', () => {
     const drawn = read('docs/assets/nameplate.svg')
-    const [, width, label] = /^<svg [^>]*\swidth="(\d+)"[^>]*\saria-label="([^"]+)"/.exec(drawn)!
+    const [, width, label] = /^<svg [^>]*\swidth="(\d+)"[^>]*\saria-label="([^"]+)"/u.exec(drawn)!
     const tag = `<img src="../docs/assets/nameplate.svg" alt="${label}" width="${width}">`
     expect(read('.github/README.md')).toContain(tag)
   })
