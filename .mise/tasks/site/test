@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE depends     = ["rs:wasm", "site:install"]
-#MISE description = "Run the site's suite, passing any further arguments to Vitest"
+#MISE description = "Run the site's and the scripts' suites, passing any further arguments to Vitest"
 #MISE dir         = "docs"
 #MISE sources     = [
 #MISE   "**",

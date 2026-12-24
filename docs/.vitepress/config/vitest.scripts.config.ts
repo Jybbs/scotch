@@ -2,7 +2,9 @@ import { configDefaults, defineConfig } from 'vitest/config'
 
 import { cacheDir, repoRoot } from '../lib/site/paths.ts'
 
-/** The suite of the scripts under `.github/scripts/`, which runs under Bun. */
+/**
+ * The suite of the scripts under `.github/scripts/`, which runs under Bun.
+ */
 export default defineConfig({
   cacheDir: cacheDir(import.meta.url, 'vitest-scripts'),
   test: {

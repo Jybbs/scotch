@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE depends     = ["rs:wasm", "site:install"]
-#MISE description = "Run the site's suite under coverage, failing where statements, branches, functions, or lines fall below the `fail_under` that `pyproject.toml` sets, writing the HTML report, and passing any further arguments to Vitest"
+#MISE description = "Run the site's suite under coverage and then the scripts' suite, failing where the site's statements, branches, functions, or lines fall below the `fail_under` that `pyproject.toml` sets, writing the HTML report, and passing any further arguments to Vitest"
 #MISE dir         = "docs"
 #MISE outputs     = { auto = true }
 #MISE sources     = [

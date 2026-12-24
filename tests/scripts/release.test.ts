@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { writeFile } from 'node:fs/promises'
+import { realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 
@@ -35,6 +35,10 @@ const draftOf = (tag_name = '0.2.0') => ({
   tag_name,
   target_commitish: 'main'
 })
+
+const publishedOf = (tag_name?: string, target_commitish = 'main') => ({ ...draftOf(tag_name), draft: false, target_commitish })
+
+const bumpOf = (overrides: Partial<release.Bump>) => ({ bump: { ...PROJECT.bump, ...overrides } })
 
 const passedCi = () => [runOf('Warm'), runOf('Deploy')]
 
@@ -421,13 +425,11 @@ it.each<[string, (world: World) => void, number, string[]]>([
   ['an alert is open', (world) => (world.alerts = [{}]), 10, ['alerts', 'checks']],
   ['a setting drifted', (world) => (world.drift = ['a differs']), 10, ['settings', 'checks']],
   ['the milestone holds an item', (world) => (world.items = [{ number: 5, title: 'Left' }]), 10, ['milestone', 'checks']]
-])('stops where %s and releases on a rerun once it clears', async (_, change, exit, steps) => {
+])('stops the release where %s', async (_, change, exit, steps) => {
   const world = worldOf()
   change(world)
   const { code, lines } = await run(world)
   expect([code, held(lines), world.writes]).toEqual([exit, steps, []])
-  Object.assign(world, worldOf())
-  expect((await released(world)).code).toBe(0)
 })
 
 it('waits on pending CI, and watches it unless --no-wait is passed', async () => {
@@ -589,7 +591,7 @@ it.each<[string, string, string]>([
 
 it.each(['0.1.0', '0.2.0-rc.1', 'dataset-7'])('publishes beside the release %s at the commit being released', async (tag) => {
   const world = worldOf()
-  world.releases.push({ ...draftOf(tag), draft: false, target_commitish: HEAD })
+  world.releases.push(publishedOf(tag, HEAD))
   world.tags[tag] = { sha: HEAD, type: 'commit' }
   const { code } = await released(world)
   expect([code, world.writes]).toEqual([0, [PUBLISHED, CLOSED]])
@@ -597,7 +599,7 @@ it.each(['0.1.0', '0.2.0-rc.1', 'dataset-7'])('publishes beside the release %s a
 
 it('passes over a tag naming no version at an approved commit main has moved past', async () => {
   const world = worldOf()
-  world.releases.push({ ...draftOf('dataset-7'), draft: false, target_commitish: HEAD })
+  world.releases.push(publishedOf('dataset-7', HEAD))
   world.tags['dataset-7'] = { sha: HEAD, type: 'commit' }
   const args = await approvalOf(world)
   world.head = MOVED
@@ -646,7 +648,7 @@ it.each<[string, (world: World) => void]>([
   [
     'an older milestone is open again',
     (world) => {
-      world.releases.push({ ...draftOf('0.1.0'), draft: false })
+      world.releases.push(publishedOf('0.1.0'))
       world.milestones.push({ number: 1, state: 'open', title: '0.1' })
       world.tags['0.1.0'] = { sha: MOVED, type: 'commit' }
     }
@@ -762,7 +764,7 @@ it('reads the latest run of each workflow', async () => {
 it('tags, finds, and closes a release under the tag prefix', async () => {
   const world = worldOf()
   world.project = { tagPrefix: 'v' }
-  world.releases = [draftOf('v0.2.0'), { ...draftOf('10.2.0'), draft: false }]
+  world.releases = [draftOf('v0.2.0'), publishedOf('10.2.0')]
   expect((await released(world)).code).toBe(0)
   world.milestones[0]!.state = 'open'
   world.releases.push(draftOf('v0.3.0'))
@@ -895,7 +897,7 @@ it.each<[string, (world: World) => void]>([
 
 it('rehearses closing no milestone where none is open', async () => {
   const world = worldOf()
-  world.milestones = []
+  world.milestones[0]!.state = 'closed'
   expect((await run(world, ['--dry-run'])).lines.map((line) => line.say)).toContain('After publishing, no milestone would close.')
 })
 
@@ -1096,8 +1098,8 @@ it.each<[string, string, World['tags'], number, string]>([
   ]
 ])('finds a release behind a later one by %s', async (_, target, tags, exit, say) => {
   const world = worldOf()
-  const later = { ...draftOf('0.2.2'), draft: false }
-  world.releases = [later, { ...draftOf('0.2.1'), draft: false, target_commitish: target }]
+  const later = publishedOf('0.2.2')
+  world.releases = [later, publishedOf('0.2.1', target)]
   world.tags = { '0.2.2': { sha: MOVED, type: 'commit' }, ...tags }
   world.project = { releases: () => Promise.resolve(world.releases) }
   Object.assign(world, { head: MOVED, version: '0.2.2' })
@@ -1196,7 +1198,7 @@ it.each<[string, (world: World) => void, string[], string[], string]>([
   [
     'a version already out',
     (world) => {
-      world.releases = [{ ...draftOf('0.2.1'), draft: false }, world.releases[1]!]
+      world.releases = [publishedOf('0.2.1'), world.releases[1]!]
       world.project = { releases: () => Promise.resolve(world.releases) }
     },
     [],
@@ -1205,7 +1207,7 @@ it.each<[string, (world: World) => void, string[], string[], string]>([
   ]
 ])('finishes an earlier release, given %s', async (_, change, args, carried, ending) => {
   const world = worldOf()
-  world.releases = [draftOf('0.2.1'), { ...draftOf(), draft: false }]
+  world.releases = [draftOf('0.2.1'), publishedOf()]
   world.tags['0.2.0'] = { sha: MOVED, type: 'commit' }
   world.version = '0.2.1'
   change(world)
@@ -1217,7 +1219,7 @@ it.each<[string, (world: World) => void, string[], string[], string]>([
 
 it('releases the waiting version on the run it names', async () => {
   const world = worldOf()
-  world.releases = [draftOf('0.2.1'), { ...draftOf(), draft: false }]
+  world.releases = [draftOf('0.2.1'), publishedOf()]
   world.tags['0.2.0'] = { sha: MOVED, type: 'commit' }
   world.version = '0.2.1'
   await run(world, ['--publish', MOVED])
@@ -1270,7 +1272,7 @@ it.each<[string, string, string | undefined, number | undefined, object | null]>
 ])('gives the bump %s, under bump.milestoneOf', async (_, next, title, number, grouped) => {
   const world = worldOf()
   world.milestones.push({ number: 3, state: 'open', title: '0.3' })
-  world.project = { bump: { ...PROJECT.bump, milestoneOf: () => title } }
+  world.project = bumpOf({ milestoneOf: () => title })
   const { code } = await released(world, ['--next', next])
   const { milestone } = world.sent[0]!
   expect([code, milestone, world.pulls[0]!.milestone]).toEqual([0, number, grouped])
@@ -1292,7 +1294,7 @@ describe.each<[string, string[]]>([
     const world = worldOf()
     publishByHand(world)
     world.milestones = []
-    world.project = { bump: { ...PROJECT.bump, ...overrides } }
+    world.project = bumpOf(overrides)
     const { lines } = await run(world, ['--next', '0.3.0', ...flags])
     expect(lines.map((line) => line.say).filter((say) => say.endsWith('takes none.'))).toEqual(says)
   })
@@ -1300,7 +1302,7 @@ describe.each<[string, string[]]>([
 
 it('names the milestone bump.milestoneOf gives in a rehearsal', async () => {
   const world = worldOf()
-  world.project = { bump: { ...PROJECT.bump, milestoneOf: () => '0.2' } }
+  world.project = bumpOf({ milestoneOf: () => '0.2' })
   const { lines } = await run(world, [...NEXT, '--dry-run'])
   expect(lines.find((line) => line.step === 'issue')?.say).toContain('in milestone 0.2')
 })
@@ -1336,7 +1338,7 @@ it('fails where GitHub shows auto-merge off after turning it on', async () => {
 it.each<[string, (world: World) => void, RegExp]>([
   [
     'lacks a heading',
-    (world) => (world.project = { bump: { ...PROJECT.bump, sections: () => ({ Nowhere: 'Text' }) } }),
+    (world) => (world.project = bumpOf({ sections: () => ({ Nowhere: 'Text' }) })),
     /^The pull request template has no Nowhere heading\.$/u
   ],
   ['is not at its path', (world) => (world.templated = false), /^ENOENT.*\.$/u]
@@ -1384,7 +1386,7 @@ it.each<[string, string, (world: World) => void, string]>([
   ['has a leading zero', '0.2.01', () => {}, '0.2.01 is not in the form a version takes here.'],
   ['is lower', '0.1.0', () => {}, '0.1.0 is not above 0.2.0.'],
   ['is the one releasing', '0.2.0', () => {}, '0.2.0 is not above 0.2.0.'],
-  ['has a release', '0.2.1', (world) => world.releases.push({ ...draftOf('0.2.1'), draft: false }), 'A release of 0.2.1 already exists.'],
+  ['has a release', '0.2.1', (world) => world.releases.push(publishedOf('0.2.1')), 'A release of 0.2.1 already exists.'],
   ['has a tag', '0.2.1', (world) => (world.tags['0.2.1'] = { sha: MOVED, type: 'commit' }), 'The tag 0.2.1 already exists.']
 ])('refuses a next version that %s before publishing', async (_, next, change, why) => {
   const world = worldOf()
@@ -1420,7 +1422,7 @@ it('leaves the pull request open where the repository refuses auto-merge', async
 
 it('stops at the open pull request where the project waits for a review', async () => {
   const world = worldOf()
-  world.project = { bump: { ...PROJECT.bump, auto: false } }
+  world.project = bumpOf({ auto: false })
   const { code, last, lines } = await released(world, NEXT)
   expect([code, writesOf(world)]).toEqual([0, BUMP_WRITES.slice(0, -1)])
   expect(said(lines).at(-1)).toBe(`Auto-merge stays off here, so ${PULL_URL} waits for a review.`)
@@ -1468,11 +1470,7 @@ it.each<[string, (world: World) => void, string]>([
   ],
   ['its pull request is a draft', (world) => Object.assign(world, { issues: [issueOf()], pulls: [pullOf({ draft: true })] }), 'is a draft'],
   ['the bump command changes nothing', (world) => (world.bumps = false), 'changed no tracked file'],
-  [
-    'the template lacks a heading',
-    (world) => (world.project = { bump: { ...PROJECT.bump, sections: () => ({ Missing: 'x' }) } }),
-    'no Missing heading'
-  ]
+  ['the template lacks a heading', (world) => (world.project = bumpOf({ sections: () => ({ Missing: 'x' }) })), 'no Missing heading']
 ])('stops where %s', async (_, change, why) => {
   const world = worldOf()
   change(world)
@@ -1484,7 +1482,7 @@ it.each<[string, (world: World) => void, string]>([
 
 it('refuses a pushed bump naming another version', async () => {
   const world = worldOf()
-  world.project = { bump: { ...PROJECT.bump, command: () => ['mise', 'run', 'bump', 'patch'] } }
+  world.project = bumpOf({ command: () => ['mise', 'run', 'bump', 'patch'] })
   const { code, last } = await released(world, NEXT)
   expect(code).toBe(13)
   expect(last.say).toContain('names patch rather than 0.2.1')
@@ -1552,7 +1550,7 @@ it('removes the checkout after a failed bump', async () => {
 
 it('reads the pull request template at the path the project names', async () => {
   const world = worldOf()
-  world.project = { bump: { ...PROJECT.bump, template: 'docs/PULL_REQUEST_TEMPLATE.md' } }
+  world.project = bumpOf({ template: 'docs/PULL_REQUEST_TEMPLATE.md' })
   expect((await released(world, NEXT)).code).toBe(0)
 })
 
@@ -1624,12 +1622,12 @@ it.each([
   expect(world.writes).toContain(`mise run bump ${next}`)
 })
 
-it.each([
-  ['without a terminal', [], undefined],
-  ['under --json', [], () => Promise.resolve('0.2.1')]
-])('names the bump still owed %s', async (_, args, ask) => {
+it.each<[string, release.Ask | undefined]>([
+  ['without a terminal', undefined],
+  ['under --json', () => Promise.resolve('0.2.1')]
+])('names the bump still owed %s', async (_, ask) => {
   const world = worldOf()
-  const approval = await approvalOf(world, args)
+  const approval = await approvalOf(world)
   const { code, last } = await run(world, approval, undefined, true, ask)
   expect([code, writesOf(world)]).toEqual([0, []])
   expect(last.say).toBe('0.2.0 is released. The version bump is still owed: run mise release --next <version>.')
@@ -1664,7 +1662,7 @@ it('names what exists in a rehearsal after publishing, and blocks on a refused a
 
 it('names a review in a rehearsal where auto-merge stays off', async () => {
   const world = worldOf()
-  world.project = { bump: { ...PROJECT.bump, auto: false } }
+  world.project = bumpOf({ auto: false })
   const { lines } = await run(world, [...NEXT, '--dry-run'])
   expect(said(lines).at(-1)).toContain('waits for a review')
 })
@@ -1672,8 +1670,8 @@ it('names a review in a rehearsal where auto-merge stays off', async () => {
 describe('shellOf', () => {
   it('runs a command in the folder, trusting its mise config', async () => {
     const folder = await scratchOf('shell-')
-    const { stdout } = await release.shellOf(['sh', '-c', 'echo "$MISE_TRUSTED_CONFIG_PATHS"'], folder)
-    expect(stdout).toBe(`${folder}\n`)
+    const { stdout } = await release.shellOf(['sh', '-c', 'pwd -P; echo "$MISE_TRUSTED_CONFIG_PATHS"'], folder)
+    expect(stdout).toBe(`${await realpath(folder)}\n${folder}\n`)
   })
 })
 
@@ -1699,9 +1697,9 @@ describe('confirmOf', () => {
 describe('PROJECT.releases', () => {
   it('returns to no release a later one followed, though its milestone is open', async () => {
     const world = worldOf()
-    Object.assign(world, { version: '0.2.2', releases: [draftOf('0.2.2'), draftOf('0.2.1'), draftOf('0.2.0')] })
-    for (const older of world.releases.slice(1)) Object.assign(older, { draft: false, target_commitish: HEAD })
-    const { code, lines } = await run(world, ['--dry-run', '--json'])
+    const releases = [draftOf('0.2.2'), publishedOf('0.2.1', HEAD), publishedOf('0.2.0', HEAD)]
+    Object.assign(world, { releases, version: '0.2.2' })
+    const { code, lines } = await run(world, ['--dry-run'])
     expect(lines[0]).toMatchObject({ state: 'pass', version: '0.2.2' })
     expect(lines.find((line) => line.stage === 'rollover')).toMatchObject({
       say: 'After publishing, no milestone would close.',

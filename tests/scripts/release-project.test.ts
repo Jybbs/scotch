@@ -74,7 +74,7 @@ describe('the bump', () => {
     expect(PROJECT.bump.command('0.2.1')).toEqual(['mise', 'run', 'bump', '0.2.1'])
   })
 
-  it('takes the milestone of its line, so a patch takes none', () => {
+  it('names no milestone of its own', () => {
     expect(PROJECT.bump.milestoneOf).toBeUndefined()
   })
 

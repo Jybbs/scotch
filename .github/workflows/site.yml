@@ -150,9 +150,11 @@ on:
       - .github/actions/provision/action.yml
       - .github/labels.toml
       - .github/scripts/**
+      - .github/workflows/draft.yml
       - .github/workflows/site.yml
       - .mise/bin/**
       - .mise/config.toml
+      - .mise/lib/**
       - .mise/mise.lock
       - .mise/tasks/gha/scoresheet.py
       - .mise/tasks/gha/scoresheet.py.lock
