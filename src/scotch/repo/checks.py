@@ -24,7 +24,8 @@ from ast             import (
 from collections.abc    import Iterator
 from datetime           import UTC, datetime, timedelta
 from functools          import cached_property
-from importlib.metadata import metadata, packages_distributions
+from importlib.metadata import distributions, metadata, packages_distributions
+from importlib.util     import find_spec
 from io                 import StringIO
 from itertools          import chain, combinations
 from math               import dist
@@ -550,42 +551,55 @@ class GateCheck(Check):
 class ImportCheck(Check):
     """
     Fails where a Python task script imports a module its shebang's
-    environment does not hold, meaning one outside the standard library
-    that no package in its inline metadata provides. The metadata counts
-    only under a `--script` shebang, and a script whose shebang is `uv run
-    --exact --locked` syncs the project environment itself and passes.
+    environment does not hold. That environment is the standard library,
+    joined under a `--script` shebang by the packages of the inline
+    metadata, and under `uv run --exact --locked` by the project
+    environment, which the audit runs in. uv reads the inline metadata of
+    a `.py` file under either shebang, so such a file takes its metadata's
+    packages. A module that no installed package names passes where the
+    metadata declares a package not installed beside the audit, since its
+    import name is unknown there.
     """
 
     def scan(self) -> Iterator[Finding]:
         """
         Yields a finding at the line of each such import.
         """
+        installed = {normalized(package.name) for package in distributions()}
         providers = packages_distributions()
 
         for path in (task.file for task in self.checkout.tasks if task.file):
             source  = path.read_text(encoding="utf-8")
             shebang = source.partition("\n")[0]
 
-            if not search(r"\bpython|\buv run\b", shebang) or shebang.endswith(
-                "uv run --exact --locked"
-            ):
+            if not search(r"\bpython|\buv run\b", shebang):
                 continue
 
-            script = Script.read(path) if shebang.endswith("--script") else None
-            held   = {
+            synced = shebang.endswith("uv run --exact --locked")
+            script = (
+                Script.read(path)
+                if shebang.endswith("--script") or (synced and path.suffix == ".py")
+                else None
+            )
+            held = {
                 normalized(Requirement(dependency).name)
                 for dependency in (script.dependencies if script else ())
             }
 
             for line, module in imported(parse(source)):
-                if module not in stdlib_module_names and held.isdisjoint(
-                    map(normalized, providers.get(module, [module]))
+                if (
+                    module not in stdlib_module_names
+                    and not (synced and script is None and find_spec(module))
+                    and held.isdisjoint(
+                        map(normalized, providers.get(module, [module]))
+                    )
+                    and (module in providers or held <= installed)
                 ):
                     yield Finding(
                         line    = line,
                         message = (
-                            f"`{module}` is imported, which neither the standard "
-                            "library nor the script's inline metadata provides"
+                            f"`{module}` is imported, which the script's "
+                            "environment does not hold"
                         ),
                         path = path
                     )
