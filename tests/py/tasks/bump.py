@@ -4,8 +4,8 @@ it moves and for an exact version, which writes it into `pyproject.toml` and
 relocks `uv.lock` with `UV_LOCKED` lifted.
 
 Each case runs the task through its own shebang, either from the worktree
-root with a stand-in `uv` first on `PATH` that logs each argument it receives,
-or from a scratch project with `uv` itself.
+root with a stand-in `uv` first on `PATH` that logs each argument it
+receives, or from a scratch project with `uv` itself.
 """
 
 from collections.abc  import Callable
@@ -32,9 +32,9 @@ def test_the_bump_moves_to_the_version_it_names_and_relocks(
     version      : str
 ):
     """
-    Asserts that `repo:bump` hands `uv version` a part through `--bump` and an
-    exact version as it is, beside `--no-locked` so the write to `uv.lock`
-    lands, and exits as `uv` does.
+    Asserts that `repo:bump` hands `uv version` a part through `--bump`
+    and an exact version as it is, beside `--no-locked` so the write to
+    `uv.lock` lands, and exits as `uv` does.
     """
     uv     = stand_in("uv")
     result = uv.start(
@@ -44,6 +44,20 @@ def test_the_bump_moves_to_the_version_it_names_and_relocks(
 
     assert result.returncode == 0
     assert uv.arguments == ["version", *given, "--no-locked", "--no-sync"]
+
+
+def test_a_failing_bump_fails_the_task(
+    pytestconfig : Config,
+    stand_in     : Callable[..., StandIn]
+):
+    """
+    Asserts that `repo:bump` exits nonzero where `uv version` does, so a
+    bump `uv` refuses never reads as done.
+    """
+    assert stand_in("uv", "exit 2").start(
+        [pytestconfig.rootpath / ".mise" / "tasks" / "repo" / "bump", "patch"],
+        pytestconfig.rootpath
+    ).returncode == 2
 
 
 def test_an_exact_version_moves_the_manifest_and_the_lockfile(
@@ -70,17 +84,3 @@ def test_an_exact_version_moves_the_manifest_and_the_lockfile(
 
     assert loads(manifest.read_text())["project"]["version"] == "0.3.1"
     assert [package["version"] for package in locked] == ["0.3.1"]
-
-
-def test_a_failing_bump_fails_the_task(
-    pytestconfig : Config,
-    stand_in     : Callable[..., StandIn]
-):
-    """
-    Asserts that `repo:bump` exits nonzero where `uv version` does, so a
-    bump `uv` refuses never reads as done.
-    """
-    assert stand_in("uv", "exit 2").start(
-        [pytestconfig.rootpath / ".mise" / "tasks" / "repo" / "bump", "patch"],
-        pytestconfig.rootpath
-    ).returncode == 2

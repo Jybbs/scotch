@@ -23,7 +23,7 @@ export const PROJECT: release.Project = {
   readsAlerts: true,
   repository: REPOSITORY,
   tagPrefix: '',
-  versionForm: /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/,
+  versionForm: /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u,
   versionIn: (manifest) => (Bun.TOML.parse(manifest) as { project: { version: string } }).project.version,
 
   bump: {
