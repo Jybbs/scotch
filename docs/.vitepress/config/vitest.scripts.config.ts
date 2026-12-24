@@ -22,6 +22,7 @@ export default defineConfig({
     ],
     include: ['tests/scripts/**/*.test.ts'],
     pool: 'threads',
+    reporters: process.env.GITHUB_ACTIONS ? ['default', ['github-actions', { jobSummary: { enabled: false } }]] : ['default'],
     restoreMocks: true,
     unstubEnvs: true,
     unstubGlobals: true
