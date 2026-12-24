@@ -1,8 +1,5 @@
 <div align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../docs/assets/lockup-dark.svg">
-  <img src="../docs/assets/lockup-light.svg" alt="scotch. Find the grandmaster game closest to yours." width="560">
-</picture>
+<img src="../docs/assets/nameplate.svg" alt="scotch. Find the grandmaster game closest to yours." width="900">
 
 <!-- badges -->
 [![Python](../docs/assets/badges/python.svg)![3.15+](https://img.shields.io/badge/3.15+-764017?style=for-the-badge)](https://www.python.org/)

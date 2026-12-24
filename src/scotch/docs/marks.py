@@ -423,7 +423,7 @@ class Marks(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                     height   = lockup.height(560),
                     name     = "Lockup",
                     sentence = (
-                        "The README sets the lockup at 560 pixels wide, with the "
+                        "The drawing shows the lockup at 560 pixels wide, with the "
                         "tagline set under the wordmark and within its width."
                     ),
                     width = 560

@@ -67,10 +67,9 @@ describe('the stops', () => {
     expect(MARKS.stops.at(-1)!.name).toBe('Lockup')
   })
 
-  it('state the sizes the site and the README set each drawing at', () => {
+  it('state the sizes the site sets each drawing at', () => {
     const layout = read('docs/.vitepress/theme/layout.ts')
     expect(layout).toContain(` h-${stopNamed('Nav mark').height / 4} `)
     expect(layout).toContain(`w-[min(${stopNamed('Wordmark').width / 16}rem`)
-    expect(read('.github/README.md')).toContain(`width="${stopNamed('Lockup').width}"`)
   })
 })
