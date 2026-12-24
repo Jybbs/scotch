@@ -839,37 +839,45 @@ class MisePins(Pins):
 
 class UvPins(Pins):
     """
-    Every Python package the repository pins, meaning each package `uv.lock`
-    resolves, each requirement a task script pins inline, and the build
-    requirement and the build constraints of `pyproject.toml`, whose
-    newest releases `uv lock --upgrade` over a copy of the manifest and its
-    lockfile, with the window lifted, and `uv lock` over a scratch project
-    depending on each exact pin's package, resolve, and whose cleared
-    advisories `uv audit` reports.
+    Every Python package the repository pins, meaning each package
+    `uv.lock` resolves, each requirement and build constraint a task script
+    pins inline, and the build requirement and the build constraints of
+    `pyproject.toml`, whose newest releases `uv lock --upgrade` over a copy
+    of the manifest and its lockfile, with the window lifted, and `uv lock`
+    over a scratch project depending on each exact pin's package, resolve,
+    and whose cleared advisories `uv audit` reports.
     """
 
     @property
     def exact(self) -> list[Exact]:
         """
         Lists each exact pin of the build requirement, the build
-        constraints, and the task scripts, a task script's pin of a
-        package `uv.lock` resolves following `uv.lock`, as `ScriptCheck` in
-        `scotch.repo.checks` holds it to.
+        constraints, and the task scripts, a task script's dependency on
+        a package `uv.lock` resolves following `uv.lock` and its build
+        constraint moving as the manifest's does, as `ScriptCheck` in
+        `scotch.repo.checks` holds each.
         """
         checkout = self.tree.checkout
         manifest = checkout.pyproject
 
         return [
             Exact(
-                follows = path != manifest.path
+                follows = locked
                 and checkout.lock.package(normalized(pin["name"])) is not None,
                 path    = self.tree.relative(path),
                 spelled = pin["name"],
                 version = pin["version"]
             )
-            for path, requirements in (
-                (manifest.path, manifest.build_requirements),
-                *((script.path, script.dependencies) for script in checkout.scripts)
+            for path, requirements, locked in (
+                (manifest.path, manifest.build_requirements, False),
+                *(
+                    (script.path, requirements, locked)
+                    for script in checkout.scripts
+                    for requirements, locked in (
+                        (script.constraints, False),
+                        (script.dependencies, True)
+                    )
+                )
             )
             for requirement in requirements
             if (pin := pinned(requirement))

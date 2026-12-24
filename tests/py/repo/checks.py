@@ -28,6 +28,7 @@ from scotch.repo.checks  import (
     ExactPinCheck,
     FilterCheck,
     GateCheck,
+    ImportCheck,
     InputCheck,
     KitCheck,
     LabelCheck,
@@ -762,6 +763,106 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
             )
         ],
         param(
+            ImportCheck,
+            [(
+                ".mise/tasks/gha/scoresheet", "from os import environ\n",
+                "from os import environ\nfrom yaml.loader import SafeLoader\n"
+            )],
+            [(
+                ".mise/tasks/gha/scoresheet",
+                10,
+                "`yaml` is imported, which no package declared for the script "
+                "provides"
+            )],
+            id = "script-import-undeclared"
+        ),
+        param(
+            ImportCheck,
+            [
+                (
+                    ".mise/tasks/gha/scoresheet", '"minijinja==2.24.0"',
+                    '"minijinja==2.24.0", "PyYAML==6.0.3"'
+                ),
+                (
+                    ".mise/tasks/gha/scoresheet", "from os import environ\n",
+                    "from os import environ\nimport os.path\nimport yaml\n"
+                )
+            ],
+            [],
+            id = "script-import-declared"
+        ),
+        param(
+            ImportCheck,
+            [
+                (
+                    ".mise/tasks/gha/scoresheet", "uv run --exact --locked --script",
+                    "python3"
+                ),
+                (
+                    ".mise/tasks/gha/scoresheet", "from os import environ\n",
+                    "from os import environ\nimport minijinja\n"
+                )
+            ],
+            [(
+                ".mise/tasks/gha/scoresheet",
+                10,
+                "`minijinja` is imported, which no package declared for the script "
+                "provides"
+            )],
+            id = "script-import-outside-script-mode"
+        ),
+        param(
+            ImportCheck,
+            [
+                (".mise/tasks/gha/scoresheet", "--locked --script", "--locked"),
+                (
+                    ".mise/tasks/gha/scoresheet", "from os import environ\n",
+                    "from os import environ\nimport minijinja\n"
+                )
+            ],
+            [(
+                ".mise/tasks/gha/scoresheet",
+                10,
+                "`minijinja` is imported, which no package declared for the script "
+                "provides"
+            )],
+            id = "script-import-synced-without-a-py-suffix"
+        ),
+        param(
+            ImportCheck,
+            [(
+                ".mise/tasks/gha/scoresheet", "from os import environ\n",
+                "from os import environ\nimport flask\n"
+            )],
+            [(
+                ".mise/tasks/gha/scoresheet",
+                10,
+                "`flask` is imported, which no package declared for the script "
+                "provides"
+            )],
+            id = "script-import-no-installed-package-names"
+        ),
+        param(
+            ImportCheck,
+            [
+                (
+                    ".mise/tasks/gha/scoresheet", '"minijinja==2.24.0"',
+                    '"minijinja==2.24.0", "beautifulsoup4==4.14.3"'
+                ),
+                (
+                    ".mise/tasks/gha/scoresheet", "from os import environ\n",
+                    "from os import environ\nfrom bs4 import Tag\nimport yaml\n"
+                )
+            ],
+            [(
+                ".mise/tasks/gha/scoresheet",
+                11,
+                "`yaml` is imported, which no package declared for the script "
+                "provides"
+            )],
+            id = "script-import-beside-an-uninstalled-dependency"
+        ),
+        param(
             InputCheck,
             [
                 (
@@ -1434,6 +1535,24 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             ScriptCheck,
+            [(
+                ".mise/tasks/gha/scoresheet",
+                "# [tool.uv]\n",
+                (
+                    "# [tool.uv]\n# build-constraint-dependencies = "
+                    '["setuptools==83.0.0"]\n'
+                )
+            )],
+            [(
+                ".mise/tasks/gha/scoresheet",
+                None,
+                "`setuptools==83.0.0` is a build constraint the manifest does not "
+                "declare"
+            )],
+            id = "script-constraint"
+        ),
+        param(
+            ScriptCheck,
             [(".mise/tasks/gha/scoresheet", "minijinja==2.24.0", "minijinja==2.23.0")],
             [
                 (
@@ -1996,6 +2115,49 @@ def test_a_name_quoted_before_the_alias_leaves_the_finding_at_the_alias(
         Path(".mise/tasks/py/test"),
         3, "`mise audit` runs mise's own `audit` command rather than `py:test`"
     )]
+
+
+@mark.parametrize(
+    ("metadata", "refused"),
+    [
+        param(
+            '# /// script\n# dependencies = ["minijinja==2.24.0"]\n# ///\n',
+            [5, 7],
+            id = "with-inline-metadata"
+        ),
+        param("", [4], id="without-inline-metadata")
+    ]
+)
+def test_a_synced_py_file_takes_its_metadata_or_the_project(
+    fp       : FakeProcess,
+    metadata : str,
+    refused  : list[int],
+    sample   : Sample
+):
+    """
+    Asserts that a `.py` task on the synced-project shebang is held to the
+    packages its inline metadata names, which uv runs it on, and to the
+    project's own where it has no metadata.
+    """
+    (file := sample.root / ".mise" / "tasks" / "gha" / "cut.py").write_text(
+        "#!/usr/bin/env -S uv run --exact --locked\n"
+        f"{metadata}"
+        "import minijinja, yaml\n"
+        "def read():\n"
+        "    import flask\n"
+    )
+    sample.answer(
+        fp,
+        listed = [{
+            "name"    : "gha:cut",
+            "dir"     : str(sample.root),
+            "file"    : str(file),
+            "depends" : [],
+            "source"  : str(file)
+        }]
+    )
+
+    assert [line for _, line, _ in scan(ImportCheck, sample)] == refused
 
 
 @mark.parametrize(
