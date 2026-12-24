@@ -1,8 +1,10 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "bump"
-#MISE description = "Move `[project].version` to its next patch, minor, or major version and relock `uv.lock`"
-#USAGE arg "<part>" help="The part of the version to move" {
-#USAGE   choices "major" "minor" "patch"
-#USAGE }
+#MISE description = "Move `[project].version` to its next patch, minor, or major version, or to the version given, and relock `uv.lock`"
+#USAGE arg "<version>" help="`major`, `minor`, `patch`, or the exact version to move to"
 
-uv version --bump "$1" --no-locked
+case "$1" in
+  major | minor | patch) set -- --bump "$1" ;;
+esac
+
+uv version "$@" --no-locked --no-sync

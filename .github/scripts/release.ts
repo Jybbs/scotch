@@ -5,9 +5,15 @@
  * `gh`, and a run walks the stages from the first, reading from GitHub what an
  * earlier run finished. The draft publishes only where a person approves its
  * notes and its commit, at a terminal or through `--approve-notes` and
- * `--publish`. What one repository sets for itself arrives as a `Project`.
+ * `--publish`. Given the next version, the run then files the issue that
+ * numbers it, opens the pull request that closes it from a checkout of its own,
+ * and turns on auto-merge where the project allows it, asking before each write
+ * whether an earlier run made it. What one repository sets for itself arrives
+ * as a `Project`.
  */
 import { closeSync, mkdirSync, openSync } from 'node:fs'
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { parseArgs } from 'node:util'
@@ -16,6 +22,51 @@ import { dlopen } from 'bun:ffi'
 import { $ } from 'bun'
 
 import { type Answer, type Gh, answerOf, jsonOf, notFound, outputOf, stdoutOf } from './gh.ts'
+
+/**
+ * Puts `question` to the person at the terminal and returns what they typed.
+ */
+export type Ask = (question: string) => Promise<string>
+
+/**
+ * What one repository sets for the pull request numbering its next release,
+ * whose version each call takes as `next`.
+ */
+export interface Bump {
+  /**
+   * Whether the pull request merges on its own once its checks pass.
+   */
+  auto: boolean
+  /**
+   * The body of the issue: what it is for, then its requirements.
+   */
+  body: (next: string) => string
+  /**
+   * The command moving every manifest and lockfile to exactly `next`.
+   */
+  command: (next: string) => string[]
+  commit: (next: string) => string
+  /**
+   * The label of the issue and of the pull request.
+   */
+  label: string
+  /**
+   * The text under each heading of the pull request template, by heading.
+   */
+  sections: (next: string) => Record<string, string>
+  /**
+   * The path of the pull request template.
+   */
+  template: string
+}
+
+/**
+ * What GitHub's comparison of a branch with another answers.
+ */
+interface Comparison {
+  behind_by: number
+  commits: { commit: { message: string }; parents: object[] }[]
+}
 
 /**
  * A preflight check of the project's own, which passes where `problems`
@@ -40,6 +91,23 @@ interface Found {
   named: string
   version: string
   published?: ListedRelease
+}
+
+/**
+ * What a run reaches the person and other programs through, beside `gh` and
+ * `git`.
+ */
+export interface Hands {
+  ask?: Ask
+  shell?: Shell
+}
+
+interface Issue {
+  html_url: string
+  number: number
+  state: string
+  title: string
+  pull_request?: object
 }
 
 interface Item {
@@ -76,6 +144,7 @@ interface Options {
   deferOpen?: boolean
   dryRun?: boolean
   json?: boolean
+  next?: string
   noWait?: boolean
   publish?: string
 }
@@ -85,7 +154,7 @@ interface Options {
  */
 export interface Project {
   branch: string
-  bumpNote: (version: string) => string
+  bump: Bump
   checks: readonly Check[]
   draftName: string
   draftWorkflow: string
@@ -96,8 +165,23 @@ export interface Project {
   releases: (gh: Gh) => Promise<ListedRelease[]>
   repository: string
   tagPrefix: string
-  version: (gh: Gh, ref: string) => Promise<string>
   versionForm: RegExp
+  /**
+   * The version the text of the manifest names.
+   */
+  versionIn: (manifest: string) => string
+}
+
+interface Pull {
+  assignees: { login: string }[]
+  auto_merge: object | null
+  draft: boolean
+  html_url: string
+  labels: { name: string }[]
+  merged_at: string | null
+  milestone: { number: number } | null
+  number: number
+  state: string
 }
 
 interface Run {
@@ -107,6 +191,11 @@ interface Run {
   url: string
   workflowName: string
 }
+
+/**
+ * Runs `command` in `folder`.
+ */
+export type Shell = (command: string[], folder: string) => Promise<Answer>
 
 type Stage = 'init' | (typeof STAGES)[number] | 'done'
 
@@ -127,12 +216,20 @@ interface Step {
   version?: string
 }
 
+/**
+ * The words ending the name of the branch a bump is made on, after its issue.
+ */
+const BUMP_SLUG = 'number-next-release'
+/**
+ * `owed` ends a run whose release is out while a later step is not finished.
+ */
 const EXITS = {
   asking: 11,
   blocked: 10,
   done: 0,
   error: 1,
   moved: 12,
+  owed: 13,
   usage: 2,
   waiting: 75
 } as const
@@ -154,8 +251,48 @@ const SHA = /^[0-9a-f]{40}$/
  */
 export const STAGES = ['preflight', 'review', 'publish', 'confirm', 'rollover'] as const
 
+/**
+ * The body of a pull request closing `issue`: each block of `template` whose
+ * heading `sections` names, holding that text, and the block that closes an
+ * issue, throwing where the template lacks a named heading.
+ */
+const bodyOf = (template: string, sections: Record<string, string>, issue: number) => {
+  const unused = new Map(Object.entries(sections))
+  const closes = `- Closes #${issue}`
+  const blocks = template
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .split(/^---$/m)
+    .flatMap(block => {
+      const heading = block.split('\n').find(line => line.startsWith('#'))
+      if (block.includes('Closes #')) return [[heading, closes].filter(Boolean).join('\n\n')]
+      const [name, text] = [...unused].find(([name]) => heading?.includes(name)) ?? []
+      if (name === undefined) return []
+      unused.delete(name)
+      return [`${heading}\n\n${text}`]
+    })
+  if (unused.size) throw new Error(`The pull request template has no ${[...unused.keys()].join(', ')} heading.`)
+  if (!blocks.some(block => block.includes(closes))) blocks.push(closes)
+  return `${blocks.join('\n\n---\n\n')}\n`
+}
+
 const digestOf = (...approved: string[]) =>
   new Bun.CryptoHasher('sha256').update(JSON.stringify(approved)).digest('hex')
+
+/**
+ * The fields the bump's pull request lacks, keeping the labels and any assignee
+ * it has, or nothing where it lacks none.
+ */
+const lackingOf = (label: string, login: string, pull: Pull, milestone?: Milestone) => {
+  const labels = (pull.labels ?? []).map(({ name }) => name)
+  const assigned = Boolean(pull.assignees?.length)
+  const grouped = !milestone || pull.milestone?.number === milestone.number
+  if (labels.includes(label) && assigned && grouped) return
+  return {
+    assignees: assigned ? undefined : [login],
+    labels: [...new Set([...labels, label])],
+    milestone: milestone?.number
+  }
+}
 
 const listOf = (items: Item[]) => items.map(({ number, title }) => `- #${number} ${title}`).join('\n')
 
@@ -172,6 +309,7 @@ const optionsOf = (args: string[]): Options => {
       'defer-open': { type: 'boolean' },
       'dry-run': { type: 'boolean' },
       json: { type: 'boolean' },
+      next: { type: 'string' },
       'no-wait': { type: 'boolean' },
       publish: { type: 'string' }
     }
@@ -185,14 +323,35 @@ const optionsOf = (args: string[]): Options => {
     deferOpen: values['defer-open'],
     dryRun: values['dry-run'],
     json: values.json,
+    next: values.next,
     noWait: values['no-wait'],
     publish: values.publish
   }
 }
 
+/**
+ * The patch release after `version`.
+ */
+const patchOf = (version: string) => version.replace(/\d+$/, patch => String(Number(patch) + 1))
+
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? '' : 's'}`
 
 const shortOf = (sha: string) => sha.slice(0, 7)
+
+const sentenceOf = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`)
+
+/**
+ * Why the bump cannot go on from its issue and pull request, or nothing where
+ * it can.
+ */
+const stuckOf = (issue?: Issue, pull?: Pull) => {
+  if (pull?.merged_at) return
+  if (issue && issue.state !== 'open') {
+    return `${issue.html_url} is closed with no merged pull request, so reopen it.`
+  }
+  if (pull && pull.state !== 'open') return `${pull.html_url} is closed, so reopen it.`
+  if (pull?.draft) return `${pull.html_url} is a draft, so mark it ready.`
+}
 
 /**
  * The text a person reads for `line`.
@@ -206,21 +365,29 @@ const textOf = ({ approval, offers = [], say, show = [] }: Line) =>
   ].join('\n')
 
 /**
- * A `confirm` asking through `output` and reading `input`, or none where either
+ * An `ask` writing through `output` and reading `input`, or none where either
  * is not a terminal, so piped text never answers.
  */
-export const confirmOf = (
+export const askOf = (
   input: NodeJS.ReadableStream & { isTTY?: boolean } = process.stdin,
   output: NodeJS.WritableStream & { isTTY?: boolean } = process.stdout
-): Confirm | undefined =>
+): Ask | undefined =>
   input.isTTY && output.isTTY
     ? async question => {
         const terminal = createInterface({ input, output })
-        const answer = await terminal.question(`${question} [y/N] `)
+        const answer = await terminal.question(`${question} `)
         terminal.close()
-        return /^y(es)?$/i.test(answer.trim())
+        return answer.trim()
       }
     : undefined
+
+/**
+ * A `confirm` asking a yes or no question as `askOf` does.
+ */
+export const confirmOf = (...terminal: Parameters<typeof askOf>): Confirm | undefined => {
+  const ask = askOf(...terminal)
+  return ask && (async question => /^y(es)?$/i.test(await ask(`${question} [y/N]`)))
+}
 
 /**
  * Runs `git` with `args` in the folder `root`, never throwing on a failed call.
@@ -229,6 +396,19 @@ export const gitOf =
   (root: string): Gh =>
   async args =>
     answerOf(await $`git ${args}`.cwd(root).nothrow().quiet())
+
+/**
+ * Runs `command` in `folder`, never throwing on a failed call, and has mise
+ * trust the config of that folder, a fresh checkout no one has trusted.
+ */
+export const shellOf: Shell = async ([program = '', ...args], folder) =>
+  answerOf(
+    await $`${program} ${args}`
+      .cwd(folder)
+      .env({ ...process.env, MISE_TRUSTED_CONFIG_PATHS: folder })
+      .nothrow()
+      .quiet()
+  )
 
 /**
  * Takes the lock at `path` for this process and returns the call that frees it,
@@ -249,8 +429,13 @@ export const lockOf = (path: string) => {
  * rehearsal.
  */
 class Release {
+  private approved?: string
+  private body = ''
   private deferred = ''
   private failed?: { say: string; stderr: string }
+  private filing = false
+  private next?: string
+  private released?: { head: string; named: string; version: string }
   private running?: string
   private stage: Stage = 'init'
 
@@ -261,7 +446,8 @@ class Release {
     readonly write: (line: Line) => void,
     readonly project: Project,
     readonly root: string,
-    readonly confirm?: Confirm
+    readonly confirm?: Confirm,
+    readonly hands: Hands = {}
   ) {}
 
   /**
@@ -285,12 +471,48 @@ class Release {
       : this.passed('preflight', 'alerts', 'No Dependabot alert is open.')
   }
 
+  /**
+   * Why a branch holding a commit of its own takes no bump, naming the pull
+   * request at `url` where one is open from it.
+   */
+  private besideOf(branch: string, url?: string) {
+    const why = `${url ?? branch} holds commits beside the bump, so merge it by hand.`
+    if (!url) return why
+    const off = `gh pr merge ${url} --disable-auto`
+    return `${why} Auto-merge from an earlier run may still be on, so turn it off with ${off}.`
+  }
+
   private blocked(stage: Stage, step: string, say: string): Step {
     return { say, stage, state: 'block', step }
   }
 
   private blockedEnd(stage: Stage, step: string, say: string): End {
     return { ...this.blocked(stage, step, say), exit: EXITS.blocked }
+  }
+
+  private async branchHead(branch: string): Promise<string | undefined> {
+    const args = ['api', `${this.project.repository}/git/ref/heads/${branch}`]
+    const answer = await this.called(args)
+    if (answer.code && notFound(answer.stderr)) return
+    return JSON.parse(outputOf(answer, ['gh', ...args])).object.sha
+  }
+
+  /**
+   * The issue numbering `next`, an open one before a closed one.
+   */
+  private async bumpIssue(next: string): Promise<Issue | undefined> {
+    const listed = await this.paged<Issue>('issues?state=all')
+    const found = listed.filter(issue => !issue.pull_request && issue.title === this.titleOf(next))
+    return found.find(issue => issue.state === 'open') ?? found[0]
+  }
+
+  /**
+   * The pull request from `branch`, an open one before a merged one, and either
+   * before a closed one.
+   */
+  private async bumpPull(branch: string): Promise<Pull | undefined> {
+    const found = await this.paged<Pull>(`pulls?state=all&head={owner}:${branch}`)
+    return found.find(pull => pull.state === 'open') ?? found.find(pull => pull.merged_at) ?? found[0]
   }
 
   /**
@@ -379,14 +601,102 @@ class Release {
 
   private failure(error: unknown): End {
     const message = messageOf(error)
-    const say = this.failed && message.includes(this.failed.stderr) ? this.failed.say : message
+    const cause = (this.failed && message.includes(this.failed.stderr) ? this.failed.say : message)
+      .trim()
+      .replace(/\s*\n\s*/g, '; ')
+    const { filing, next, released } = this
+    const later = () =>
+      `${released!.version} is released, and later steps are owed: ${sentenceOf(cause)} ` +
+      `Finish them with ${this.command()}.`
     return {
-      exit: EXITS.error,
-      say: say.trim().replace(/\s*\n\s*/g, '; '),
+      exit: released ? EXITS.owed : EXITS.error,
+      say: !released ? cause : filing ? this.owed(released.version, cause, next!) : later(),
       stage: this.stage,
       state: 'fail',
       step: this.running ?? 'error'
     }
+  }
+
+  /**
+   * Files the issue numbering `next`, pushes the bump, opens the pull request
+   * closing the issue, and turns on its auto-merge, leaving out each write an
+   * earlier run made.
+   */
+  private async file(version: string, next: string): Promise<End> {
+    const { bump, repository } = this.project
+    const title = this.titleOf(next)
+    const milestone = await this.openMilestoneOf(next)
+
+    this.running = 'issue'
+    this.filing = true
+    let issue = await this.bumpIssue(next)
+    const filed = !issue
+    const login = await stdoutOf(this.called, ['api', 'user', '--jq', '.login'])
+    issue ??= await this.send<Issue>('POST', 'issues', {
+      assignees: [login],
+      body: bump.body(next),
+      labels: [bump.label],
+      milestone: milestone?.number,
+      title
+    })
+    const branch = `${issue.number}/${BUMP_SLUG}`
+    let pull = await this.bumpPull(branch)
+    const stuck = stuckOf(issue, pull)
+    if (stuck) throw new Error(stuck)
+    const verb = filed ? 'Filed' : 'Found'
+    this.emit({
+      ...this.passed('rollover', 'issue', `${verb} the issue at ${issue.html_url}.`),
+      url: issue.html_url
+    })
+    if (pull?.merged_at) return this.numbered(version, next, pull)
+
+    this.running = 'branch'
+    const head = await this.pushed(branch, next, pull?.html_url)
+
+    this.running = 'pull-request'
+    const opened = !pull
+    pull ??= await this.send<Pull>('POST', 'pulls', {
+      base: this.project.branch,
+      body: await this.pullBody(next, issue.number),
+      head: branch,
+      title: `[${issue.number}] ${title}`
+    })
+    const lacking = lackingOf(bump.label, login, pull, milestone)
+    if (lacking) await this.send('PATCH', `issues/${pull.number}`, lacking)
+    const url = pull.html_url
+    const did = opened ? 'Opened' : 'Found'
+    this.emit({ ...this.passed('rollover', 'pull-request', `${did} the pull request at ${url}.`), url })
+
+    this.running = 'auto-merge'
+    if (!bump.auto) {
+      const say = `Auto-merge stays off here, so ${url} waits for a review.`
+      this.emit({ say, stage: 'rollover', state: 'skip', step: 'auto-merge', url })
+      return this.done(`${version} is released, and ${url} waits for a review before ${next} is numbered.`)
+    }
+    if (!pull.auto_merge) {
+      const args = ['pr', 'merge', String(pull.number), '--auto', '--squash', '--match-head-commit', head]
+      outputOf(await this.called(args), ['gh', ...args])
+      const read = await jsonOf<Pull>(this.called, ['api', `${repository}/pulls/${pull.number}`])
+      if (read.merged_at) {
+        const merged = `GitHub merged ${url} at once, its checks having passed.`
+        this.emit({ ...this.passed('rollover', 'auto-merge', merged), url })
+        const drafting = `The ${this.project.draftName} workflow now drafts ${next}.`
+        this.emit({ ...this.passed('rollover', 'next-release', drafting), url })
+        return this.done(`${version} is released, and ${next} is numbered.`)
+      }
+      if (!read.auto_merge) throw new Error(`GitHub shows auto-merge off on ${url}.`)
+    }
+    this.emit({ ...this.passed('rollover', 'auto-merge', `Auto-merge is on for ${url}.`), url })
+    const say =
+      `GitHub merges ${url} once its checks pass, and the ${this.project.draftName} workflow ` +
+      `then drafts ${next}. Should another pull request merge first, run mise release --next ${next} ` +
+      `to bring ${this.project.branch} into its branch.`
+    this.emit({ ...this.passed('rollover', 'next-release', say), url })
+    return this.done(`${version} is released, and ${next} is numbered once ${url} merges.`)
+  }
+
+  private done(say: string): End {
+    return { ...this.passed('done', 'release', say), exit: EXITS.done }
   }
 
   /**
@@ -400,7 +710,7 @@ class Release {
       this.head(),
       this.milestones()
     ])
-    const named = await this.project.version(this.called, head)
+    const named = await this.versionAt(head)
     const { tagPrefix } = this.project
     const versionOf = (tag: string) => tag.slice(tagPrefix.length)
     const shipped = releases.filter(release => !release.draft && release.tag_name.startsWith(tagPrefix))
@@ -424,27 +734,33 @@ class Release {
     const tag = this.tagFor(version)
     this.stage = 'confirm'
     const tagged = await this.commitOf(version)
-    if (!tagged) return this.waiting('confirm', 'tag', `The tag ${tag} can't be read yet, so run again.`)
+    if (!tagged) {
+      const say = `The tag ${tag} can't be read yet, so run again.`
+      return this.waiting('confirm', 'tag', this.bumpOwing(say, named, version))
+    }
     const target = published?.target_commitish ?? head
     const expected = SHA.test(target) ? target : tagged
     if (tagged !== expected) {
-      const say = `The tag ${tag} is at ${shortOf(tagged)} rather than ${shortOf(expected)}.`
-      return this.blockedEnd('confirm', 'tag', say)
+      const astray = `the tag ${tag} is at ${shortOf(tagged)} rather than ${shortOf(expected)}`
+      return this.blockedEnd('confirm', 'tag', `${version} is released, but ${astray}.`)
     }
     this.emit(this.passed('confirm', 'tag', `The tag ${tag} is at ${shortOf(tagged)}.`))
     const held = await this.rollover(found)
     if (held) return held
-    const bump =
-      named === version
-        ? this.project.bumpNote(version)
-        : `${this.project.branch} already names ${named}, so no version bump is owed.`
-    this.emit(this.passed('rollover', 'bump', bump))
-    return this.options.dryRun
-      ? this.rehearsed([])
-      : {
-          ...this.passed('done', 'release', `${version} is released and nothing is left to do.`),
-          exit: EXITS.done
-        }
+    const { next } = this
+    const { dryRun } = this.options
+    if (named !== version) {
+      const say = `${this.project.branch} already names ${named}, so no version bump is owed.`
+      this.emit(this.passed('rollover', 'bump', say))
+    } else if (next) {
+      this.stage = 'rollover'
+      return dryRun ? this.rehearsed(await this.planned(next)) : this.file(version, next)
+    } else {
+      const say = 'The version bump is still owed: run mise release --next <version>.'
+      this.emit(this.passed('rollover', 'bump', say))
+      if (!dryRun) return this.done(`${version} is released. ${say}`)
+    }
+    return dryRun ? this.rehearsed([]) : this.done(`${version} is released and nothing is left to do.`)
   }
 
   private head() {
@@ -496,6 +812,73 @@ class Release {
       `${this.project.branch} moved from ${shortOf(from)} to ${shortOf(to)}, ` +
       'so run again and approve the new commit.'
     return { ...this.blocked('publish', 'press', say), exit: EXITS.moved }
+  }
+
+  /**
+   * The end of a run whose bump an earlier run saw merged.
+   */
+  private numbered(version: string, next: string, pull: Pull): End {
+    const say = `${pull.html_url} is merged, so ${this.project.branch} names ${next}.`
+    this.emit({ ...this.passed('rollover', 'next-release', say), url: pull.html_url })
+    return this.done(`${version} is released and nothing is left to do.`)
+  }
+
+  /**
+   * The open milestone the project's rules give the issue numbering `next`.
+   */
+  private async openMilestoneOf(next: string) {
+    const line = this.project.lineOf(next)
+    const milestone = line ? await this.milestoneOf(line) : undefined
+    return milestone?.state === 'open' ? milestone : undefined
+  }
+
+  private owed(version: string, why: string, next: string) {
+    return (
+      `${version} is released, and only the version bump is owed: ${sentenceOf(why)} ` +
+      `Finish it with mise release --next ${next}.`
+    )
+  }
+
+  /**
+   * The command finishing what follows publishing, with `flags` added.
+   */
+  private command(flags: string[] = []) {
+    const { approved, next, options, released } = this
+    const { head, named, version } = released!
+    const numbering = next ?? (named === version ? '<version>' : undefined)
+    const given = [
+      '--publish',
+      head,
+      ...(options.deferOpen ? ['--defer-open'] : []),
+      ...(approved ? ['--approve-notes', approved] : []),
+      ...(numbering ? ['--next', numbering] : []),
+      ...flags
+    ]
+    return `mise release ${given.join(' ')}`
+  }
+
+  /**
+   * `say`, adding that the bump is owed where the release branch still names
+   * `version`.
+   */
+  private bumpOwing(say: string, named: string, version: string, flags?: string[]) {
+    if (named !== version) return say
+    const owing = `${version} is released, and its version bump is still owed`
+    return `${say} ${owing}: finish with ${this.command(flags)}.`
+  }
+
+  /**
+   * The open issue numbering a release above `version`, and the version it
+   * names.
+   */
+  private async openBump(version: string) {
+    const listed = await this.paged<Issue>('issues?state=all')
+    const [before = '', after = ''] = this.titleOf('\n').split('\n')
+    for (const { html_url: url, pull_request, state, title } of listed) {
+      const next = title.slice(before.length, -after.length)
+      if (pull_request || state !== 'open' || title !== this.titleOf(next)) continue
+      if (this.project.versionForm.test(next) && Bun.semver.order(next, version) > 0) return { next, url }
+    }
   }
 
   /**
@@ -553,6 +936,181 @@ class Release {
 
   private passed(stage: Stage, step: string, say: string): Step {
     return { say, stage, state: 'pass', step }
+  }
+
+  /**
+   * Names each write numbering `next` would send, sending none, and returns the
+   * states of what it read.
+   */
+  private async planned(next: string): Promise<State[]> {
+    const { bump, draftName, repository } = this.project
+    const skipped = (step: string, say: string) => this.emit({ say, stage: 'rollover', state: 'skip', step })
+    const issue = await this.bumpIssue(next)
+    const branch = `${issue?.number ?? '<N>'}/${BUMP_SLUG}`
+    const pull = issue && (await this.bumpPull(branch))
+    const milestone = await this.openMilestoneOf(next)
+    const carrying = `labeled ${bump.label}${milestone ? ` in milestone ${milestone.title}` : ''}`
+    skipped(
+      'issue',
+      issue
+        ? `The issue is filed at ${issue.html_url}.`
+        : `Would file the issue "${this.titleOf(next)}", ${carrying}, assigned to you.`
+    )
+    const block = (step: string, say: string): State[] => {
+      const line = this.blocked('rollover', step, say)
+      this.emit(line)
+      return [line.state]
+    }
+    const stuck = stuckOf(issue, pull)
+    if (stuck) return block(pull ? 'pull-request' : 'issue', stuck)
+    if (pull?.merged_at) {
+      skipped('pull-request', `${pull.html_url} is merged, so nothing more is written.`)
+      return []
+    }
+    const { behind, beside, head } = issue ? await this.standing(branch, next) : { behind: 0, beside: false }
+    if (beside) {
+      return block('branch', this.besideOf(branch, pull?.html_url))
+    }
+    const numbered = head !== undefined && (await this.versionAt(head)) === next
+    const bumping = `${bump.command(next).join(' ')}`
+    if (behind) {
+      const also = numbered ? '' : `, add ${bumping},`
+      skipped('branch', `Would merge ${this.project.branch} into ${branch}${also} and push it.`)
+    } else if (numbered) {
+      skipped('branch', `The branch ${branch} is pushed.`)
+    } else {
+      skipped('branch', `Would push ${branch} from ${this.project.branch}, holding ${bumping}.`)
+    }
+    if (!pull) {
+      const unbuilt = await this.pullBody(next, issue?.number ?? 0).then(() => undefined, messageOf)
+      if (unbuilt) return block('pull-request', sentenceOf(unbuilt))
+      const title = `[${issue?.number ?? 'N'}] ${this.titleOf(next)}`
+      const say = `Would open the pull request "${title}", closing the issue, ${carrying}, assigned to you.`
+      skipped('pull-request', say)
+    } else {
+      skipped('pull-request', `The pull request is at ${pull.html_url}.`)
+      if (lackingOf(bump.label, 'you', pull, milestone)) {
+        skipped('pull-request', "Would set the pull request's labels, assignee, and milestone.")
+      }
+    }
+    if (pull?.auto_merge) {
+      skipped('next-release', `Its merge would have the ${draftName} workflow draft ${next}.`)
+      return []
+    }
+    if (!bump.auto) {
+      skipped('auto-merge', 'Would leave auto-merge off, so the pull request waits for a review.')
+      return []
+    }
+    const args = ['api', repository, '--jq', '.allow_auto_merge']
+    if ((await stdoutOf(this.called, args)) !== 'true') {
+      return block('auto-merge', 'The repository does not allow auto-merge.')
+    }
+    skipped('auto-merge', 'Would turn on auto-merge for that pull request and no other.')
+    skipped('next-release', `Its merge would have the ${draftName} workflow draft ${next}.`)
+    return []
+  }
+
+  /**
+   * The body of the pull request numbering `next`, filled into the template.
+   */
+  private async pullBody(next: string, issue: number) {
+    const { sections, template } = this.project.bump
+    return bodyOf(await Bun.file(join(this.root, template)).text(), sections(next), issue)
+  }
+
+  /**
+   * The head of `branch`, how far it trails the release branch, and whether it
+   * holds a commit of its own that is not the bump's.
+   */
+  private async standing(branch: string, next: string) {
+    const head = await this.branchHead(branch)
+    if (!head) return { behind: 0, beside: false, head }
+    const { bump, repository } = this.project
+    const compare = `${repository}/compare/${this.project.branch}...${branch}`
+    const { behind_by: behind, commits } = await jsonOf<Comparison>(this.called, ['api', compare])
+    const subjectOf = (message: string) => message.split('\n')[0]
+    const subject = subjectOf(bump.commit(next))
+    const beside = commits.some(
+      ({ commit, parents }) => parents.length === 1 && subjectOf(commit.message) !== subject
+    )
+    return { behind, beside, head }
+  }
+
+  private versionAt(ref: string) {
+    const { manifest, repository } = this.project
+    const address = `${repository}/contents/${manifest}?ref=${ref}`
+    const args = ['api', '-H', 'Accept: application/vnd.github.raw+json', address]
+    return stdoutOf(this.called, args).then(this.project.versionIn)
+  }
+
+  /**
+   * Brings `branch` to hold the bump to `next` atop the release branch and
+   * returns its commit. The work happens in a checkout made for it and removed
+   * after, so the folder the run started in is left as it was.
+   */
+  private async pushed(branch: string, next: string, url?: string): Promise<string> {
+    const { bump } = this.project
+    const { behind, beside, head: held } = await this.standing(branch, next)
+    if (beside) throw new Error(this.besideOf(branch, url))
+    const numbered = held !== undefined && (await this.versionAt(held)) === next
+    if (numbered && !behind) return held
+
+    await this.ran(['fetch', 'origin', this.project.branch])
+    const main = await this.ran(['rev-parse', 'FETCH_HEAD'])
+    if (held) await this.ran(['fetch', 'origin', branch])
+    const folder = await realpath(await mkdtemp(join(tmpdir(), 'release-bump-')))
+    const tree = join(folder, 'tree')
+    const inside = (...args: string[]) => this.ran(['-C', tree, ...args])
+    try {
+      await this.ran(['worktree', 'add', '--detach', tree, held ?? main])
+      if (behind) {
+        const message = `Merge branch '${this.project.branch}' into ${branch}`
+        await inside('merge', '--no-ff', '-m', message, main)
+      }
+      if (!numbered) {
+        const command = bump.command(next)
+        const [program = '', ...args] = command
+        const shell = this.hands.shell ?? shellOf
+        outputOf(this.recorded(program, args, await shell(command, tree)), command)
+        if (!(await inside('status', '--porcelain', '--untracked-files=no'))) {
+          throw new Error(`${command.join(' ')} changed no tracked file.`)
+        }
+        await inside('add', '--update')
+        await inside('commit', '-m', bump.commit(next))
+      }
+      const named = this.project.versionIn(await inside('show', `HEAD:${this.project.manifest}`))
+      if (named !== next) throw new Error(`The bump on ${branch} names ${named} rather than ${next}.`)
+      await inside('push', 'origin', `HEAD:refs/heads/${branch}`)
+      return await inside('rev-parse', 'HEAD')
+    } finally {
+      await this.git(['worktree', 'remove', '--force', tree])
+      await rm(folder, { force: true, recursive: true })
+    }
+  }
+
+  /**
+   * Runs `git` with `args`, returning its trimmed output and throwing where it
+   * fails.
+   */
+  private async ran(args: string[]) {
+    return outputOf(this.recorded('git', args, await this.git(args)), ['git', ...args]).trim()
+  }
+
+  /**
+   * Why `next` cannot number the release after `version`, where the release
+   * branch names `named`, or nothing where it can.
+   */
+  private async refusal(next: string, version: string, named: string): Promise<string | undefined> {
+    if (!this.project.versionForm.test(next)) {
+      return `${next} is not in the form a version takes here.`
+    }
+    if (Bun.semver.order(next, version) <= 0) return `${next} is not above ${version}.`
+    if (next === named) return
+    const releases = await this.project.releases(this.called)
+    if (releases.some(release => release.tag_name === this.tagFor(next))) {
+      return `A release of ${next} already exists.`
+    }
+    if (await this.commitOf(next)) return `The tag ${this.tagFor(next)} already exists.`
   }
 
   private patch(path: string, flag: '-F' | '-f', field: string) {
@@ -638,10 +1196,16 @@ class Release {
     const tag = this.tagFor(version)
     const args = ['release', 'edit', tag, '--draft=false', '--target', head, '--notes-file', '-']
     outputOf(await this.called(args, body), ['gh', ...args])
+    this.released = { head, named: found.named, version }
+    this.body = body
+    this.approved = listed ? approved : undefined
     const published = (await this.project.releases(this.called)).find(
       release => !release.draft && release.tag_name === tag
     )
-    if (!published) throw new Error(`GitHub still shows ${version} as a draft.`)
+    if (!published) {
+      this.released = undefined
+      throw new Error(`GitHub still shows ${version} as a draft.`)
+    }
     this.emit(this.pressed(head, published.html_url, version))
   }
 
@@ -669,21 +1233,35 @@ class Release {
   /**
    * Checks each later write it can without sending it, and ends a rehearsal.
    */
-  private async rehearse({ version }: Found, states: readonly State[]): Promise<End> {
+  private async rehearse({ head, named, version }: Found, states: readonly State[]): Promise<End> {
     const pushes = await stdoutOf(this.called, ['api', this.project.repository, '--jq', '.permissions.push'])
     const allowed =
       pushes === 'true'
         ? this.passed('publish', 'permission', 'The signed-in account may write releases and milestones.')
         : this.blocked('publish', 'permission', 'The signed-in account may not write to the repository.')
     this.emit(allowed)
+    const publishing = `Would publish the draft of ${version} at ${shortOf(head)}.`
+    this.emit({ say: publishing, stage: 'publish', state: 'skip', step: 'draft' })
     const line = this.project.lineOf(version)
     const milestone = await this.milestoneOf(line)
+    const items = this.options.deferOpen ? (await this.openItems(version)).length : 0
+    const moving = items ? `${plural(items, 'open item')} would move and ` : ''
     const say =
       milestone?.state === 'open'
-        ? `After publishing, milestone ${line} would close.`
+        ? `After publishing, ${moving}milestone ${line} would close.`
         : 'After publishing, no milestone would close.'
     this.skipMilestone(say)
-    return this.rehearsed([...states, allowed.state])
+    let planned: State[] = []
+    if (named !== version) {
+      const owed = `${this.project.branch} already names ${named}, so no version bump is owed.`
+      this.emit(this.passed('rollover', 'bump', owed))
+    } else if (this.next) {
+      planned = await this.planned(this.next)
+    } else {
+      const owed = 'The version bump would be owed: run mise release --next <version>.'
+      this.emit({ say: owed, stage: 'rollover', state: 'skip', step: 'bump' })
+    }
+    return this.rehearsed([...states, allowed.state, ...planned])
   }
 
   private rehearsed(states: readonly State[]): End {
@@ -712,7 +1290,7 @@ class Release {
    * `--approve-notes` with the digest of its notes and those items. The run that
    * publishes moves no item where the open ones differ from those approved.
    */
-  private async rollover({ head, published, version }: Found): Promise<End | undefined> {
+  private async rollover({ head, named, published, version }: Found): Promise<End | undefined> {
     const line = this.project.lineOf(version)
     this.stage = 'rollover'
     const milestone = await this.milestoneOf(line)
@@ -730,7 +1308,11 @@ class Release {
     const open = plural(items.length, 'open item')
     if (items.length && !this.options.deferOpen) {
       return {
-        ...this.blockedEnd('rollover', 'milestone', `Milestone ${line} holds ${open}.`),
+        ...this.blockedEnd(
+          'rollover',
+          'milestone',
+          this.bumpOwing(`Milestone ${line} holds ${open}.`, named, version, ['--defer-open'])
+        ),
         offers: [{ args: ['--defer-open'], say: `Defer ${open} from ${line}.` }]
       }
     }
@@ -742,7 +1324,7 @@ class Release {
     const listed = listOf(items)
     if (!published && items.length && listed !== this.deferred) {
       const say = `The open items of milestone ${line} changed while ${version} published, so run again.`
-      return this.blockedEnd('rollover', 'milestone', say)
+      return this.blockedEnd('rollover', 'milestone', this.bumpOwing(say, named, version))
     }
     const digest = published && digestOf(version, published.body, listed)
     const unseen = items.length > 0 && this.options.approveNotes !== digest
@@ -759,14 +1341,17 @@ class Release {
         },
         `${act}?`
       )
-      if (refused) return refused
+      if (refused) return { ...refused, say: this.bumpOwing(refused.say, named, version) }
     }
     if (items.length) {
       const say = `Moving ${open} ${target}.`
       this.emit({ say, stage: 'rollover', state: 'run', step: 'deferred' })
-      for (const { number } of items) {
+      const body = published?.body ?? this.body
+      for (const [moved, { number }] of items.entries()) {
+        this.approved = digestOf(version, body, listOf(items.slice(moved)))
         await this.patch(`issues/${number}`, '-F', `milestone=${next?.number ?? 'null'}`)
       }
+      this.approved = undefined
       this.emit(this.passed('rollover', 'deferred', `Moved ${open} ${target}.`))
     }
     this.emit({ say: `Closing milestone ${line}.`, stage: 'rollover', state: 'run', step: 'milestone' })
@@ -820,6 +1405,16 @@ class Release {
     return (await list()).filter(run => !names.has(run.workflowName))
   }
 
+  /**
+   * Sends `body` to the list at `path` under the repository and returns what
+   * GitHub answers.
+   */
+  private async send<T>(method: 'PATCH' | 'POST', path: string, body: object) {
+    const args = ['api', '--method', method, `${this.project.repository}/${path}`, '--input', '-']
+    const answer = await this.called(args, JSON.stringify(body))
+    return JSON.parse(outputOf(answer, ['gh', ...args])) as T
+  }
+
   private skipMilestone(say: string) {
     this.emit({ say, stage: 'rollover', state: 'skip', step: 'milestone' })
   }
@@ -841,6 +1436,10 @@ class Release {
 
   private tagFor(version: string) {
     return `${this.project.tagPrefix}${version}`
+  }
+
+  private titleOf(next: string) {
+    return `Number the next release \`${next}\``
   }
 
   private async versionCheck({ head, version }: Found): Promise<Step> {
@@ -867,14 +1466,51 @@ class Release {
 
   private async walk(): Promise<End> {
     const found = await this.find()
-    const { head, published, version } = found
+    const { head, named, published, version } = found
     this.emit({
       ...this.passed('init', 'plan', `Releasing ${version} at ${shortOf(head)}.`),
       head,
       stages: STAGES,
       version
     })
-    const { publish } = this.options
+    const { next: given, publish } = this.options
+
+    // A merged bump leaves the release branch naming `next`, with no release of it
+    if (!published && given === named) {
+      const issue = await this.bumpIssue(given)
+      const pull = issue && (await this.bumpPull(`${issue.number}/${BUMP_SLUG}`))
+      if (pull?.merged_at) {
+        const say = `${pull.html_url} is merged, so ${this.project.branch} names ${given}.`
+        this.emit({ ...this.passed('rollover', 'next-release', say), url: pull.html_url })
+        return this.done(`Nothing is owed, and releasing ${given} takes a --next above it.`)
+      }
+    }
+    this.next = given
+    if (published) {
+      this.released = { head, named, version }
+      this.approved = this.options.approveNotes
+    }
+    const ask = this.options.json || this.options.dryRun ? undefined : this.hands.ask
+    const bumping = named === version && (given !== undefined || ask !== undefined)
+    const open = bumping ? await this.openBump(version) : undefined
+    if (given === undefined && named === version && ask) {
+      const offered = open?.next ?? patchOf(version)
+      this.next = (await ask(`What will the next version be? [${offered}]`)) || offered
+    }
+    if (this.next !== undefined) {
+      const second =
+        open && open.next !== this.next
+          ? `${open.url} is open to number ${open.next}, so pass --next ${open.next} or close it.`
+          : undefined
+      const why = (await this.refusal(this.next, version, named)) ?? second
+      if (why) {
+        const finish = second ? open!.next : '<version>'
+        return published
+          ? { ...this.blocked('preflight', 'next', this.owed(version, why, finish)), exit: EXITS.owed }
+          : this.blockedEnd('preflight', 'next', `${why} Nothing was written.`)
+      }
+      this.emit(this.passed('preflight', 'next', `The next version is ${this.next}.`))
+    }
     if (published) {
       if (publish && publish !== head) {
         const say = `${version} is published at ${shortOf(head)} rather than ${shortOf(publish)}.`
@@ -903,7 +1539,8 @@ export const release = async (
   log: (text: string) => void,
   project: Project,
   root: string,
-  confirm?: Confirm
+  confirm?: Confirm,
+  hands?: Hands
 ): Promise<number> => {
   const json = args.includes('--json')
   const write = (line: Line) => log(json ? JSON.stringify(line) : textOf(line))
@@ -915,5 +1552,5 @@ export const release = async (
     write({ exit: EXITS.usage, say, stage: 'init', state: 'fail', step: 'arguments', v: 1 })
     return EXITS.usage
   }
-  return new Release(options, gh, git, write, project, root, confirm).run()
+  return new Release(options, gh, git, write, project, root, confirm, hands).run()
 }

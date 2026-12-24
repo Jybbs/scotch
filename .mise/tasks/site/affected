@@ -4,3 +4,4 @@
 #MISE dir         = "docs"
 
 bun --no-orphans run ./node_modules/.bin/vitest run --changed origin/main --config .vitepress/config/vitest.config.ts "$@"
+bun --bun --no-orphans run ./node_modules/.bin/vitest run --changed origin/main --config .vitepress/config/vitest.scripts.config.ts

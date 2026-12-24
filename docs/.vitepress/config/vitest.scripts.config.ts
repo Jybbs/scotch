@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 
 import { cacheDir, repoRoot } from '../lib/site/paths.ts'
 
@@ -9,6 +9,13 @@ export default defineConfig({
     allowOnly: false,
     dir: repoRoot(import.meta.url),
     expect: { requireAssertions: true },
+    forceRerunTriggers: [
+      ...configDefaults.forceRerunTriggers,
+      '**/.github/PULL_REQUEST_TEMPLATE.md',
+      '**/.github/labels.toml',
+      '**/.mise/tasks/repo/release',
+      '**/pyproject.toml'
+    ],
     include: ['tests/scripts/**/*.test.ts'],
     pool: 'threads',
     restoreMocks: true,

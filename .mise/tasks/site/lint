@@ -4,8 +4,10 @@
 #MISE description = "Check TypeScript formatting with Oxfmt through hk and lint with Oxlint, passing any further arguments to Oxlint"
 #MISE dir         = "docs"
 #MISE sources     = [
+#MISE   "../.github/scripts/**",
 #MISE   "../.mise/config.toml",
 #MISE   "../hk.pkl",
+#MISE   "../tests/scripts/**",
 #MISE   "../tests/site/**",
 #MISE   ".vitepress/**",
 #MISE   "bun.lock",
@@ -25,4 +27,6 @@ bun --no-orphans run ./node_modules/.bin/oxlint \
   --format "$format" \
   "$@" \
   "$PWD/.vitepress" \
+  "$MISE_PROJECT_ROOT/.github/scripts" \
+  "$MISE_PROJECT_ROOT/tests/scripts" \
   "$MISE_PROJECT_ROOT/tests/site"

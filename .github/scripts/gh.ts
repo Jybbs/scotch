@@ -1,7 +1,8 @@
 /**
- * Runs `gh` for the scripts here. A caller reads the exit status and both
- * streams of a call, or its standard output as text or JSON through `stdoutOf`
- * and `jsonOf` where the call must succeed, each throwing through `outputOf`.
+ * Runs `gh` for every script but `lift.ts`, which runs it through the `Run` it
+ * takes. A caller reads the exit status and both streams of a call, or its
+ * standard output as text or JSON through `stdoutOf` and `jsonOf` where the
+ * call must succeed, each throwing through `outputOf`, which `lift.ts` reads too.
  */
 import { $ } from 'bun'
 

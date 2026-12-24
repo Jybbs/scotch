@@ -2,9 +2,11 @@
  * What this repository sets for `release.ts`, whose run it starts: the version
  * `pyproject.toml` names on `main`, the form a version takes and the prefix its
  * tag carries, the draft workflow and its name, whether Dependabot alerts are
- * read, the milestone each minor line closes, and the releases a run reads.
+ * read, the milestone each minor line closes, the releases a run reads, and the
+ * words and command of the pull request that numbers the next release, which
+ * merges on its own.
  */
-import { ghOf, jsonOf, stdoutOf } from './gh.ts'
+import { ghOf, jsonOf } from './gh.ts'
 import * as release from './release.ts'
 
 /**
@@ -21,37 +23,50 @@ export const PROJECT: release.Project = {
   readsAlerts: true,
   repository: REPOSITORY,
   tagPrefix: '',
-  versionForm: /^\d+\.\d+\.\d+$/,
+  versionForm: /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/,
+  versionIn: (manifest) => (Bun.TOML.parse(manifest) as { project: { version: string } }).project.version,
 
-  bumpNote: version =>
-    `Move the version past ${version} with mise bump patch, minor, or major on the next issue branch.`,
+  bump: {
+    auto: true,
+    command: (next) => ['mise', 'run', 'bump', next],
+    label: '🗜️ build',
+    template: '.github/PULL_REQUEST_TEMPLATE.md',
 
-  lineOf: version => {
+    body: (next) =>
+      [
+        'The version `main` names has published, so the `♟️ Draft` workflow fails on every push. ' +
+          `Moving the version to \`${next}\` lets it open the next draft.`,
+        '',
+        '### Requirements',
+        '',
+        `1. Move \`[project].version\` in \`pyproject.toml\`, then in \`uv.lock\`, to \`${next}\``,
+        '2. Change nothing else'
+      ].join('\n'),
+
+    commit: (next) => `chore(build): bump version to ${next}\n\n- Move the version in \`pyproject.toml\` and \`uv.lock\` to ${next}`,
+
+    sections: (next) => ({
+      'Quick Summary': `♟️ Numbers the next release \`${next}\`, so no change lands under a version already published.`,
+      'Key Changes': `- \`pyproject.toml\` and \`uv.lock\` name \`${next}\`, so the next draft release carries that version.`
+    })
+  },
+
+  lineOf: (version) => {
     const [major, minor, patch] = partsOf(version)
     return patch === 0 ? `${major}.${minor}` : undefined
   },
 
-  nextLineOf: version => {
+  nextLineOf: (version) => {
     const [major, minor] = partsOf(version)
     return `${major}.${minor + 1}`
   },
 
   // A published release that a later one followed is finished, so only the newest is read.
-  releases: async gh => {
+  releases: async (gh) => {
     const args = ['api', '--paginate', '--slurp', `${REPOSITORY}/releases`]
     const listed = (await jsonOf<release.ListedRelease[][]>(gh, args)).flat()
-    const newest = listed.find(each => !each.draft)
-    return listed.filter(each => each.draft || each === newest)
-  },
-
-  version: async (gh, ref) => {
-    const args = [
-      'api',
-      '-H',
-      'Accept: application/vnd.github.raw+json',
-      `${REPOSITORY}/contents/pyproject.toml?ref=${ref}`
-    ]
-    return (Bun.TOML.parse(await stdoutOf(gh, args)) as { project: { version: string } }).project.version
+    const newest = listed.find((each) => !each.draft)
+    return listed.filter((each) => each.draft || each === newest)
   }
 }
 
@@ -68,6 +83,7 @@ if (import.meta.main) {
     console.log,
     PROJECT,
     '.',
-    release.confirmOf()
+    release.confirmOf(),
+    { ask: release.askOf() }
   )
 }
