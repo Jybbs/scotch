@@ -24,6 +24,7 @@ export default defineConfig({
     pool: 'threads',
     reporters: process.env.GITHUB_ACTIONS ? ['default', ['github-actions', { jobSummary: { enabled: false } }]] : ['default'],
     restoreMocks: true,
+    sequence: { shuffle: true },
     unstubEnvs: true,
     unstubGlobals: true
   }
