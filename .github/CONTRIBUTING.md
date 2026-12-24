@@ -27,6 +27,16 @@ A pull request squash-merges into one commit on `main` that takes the pull reque
 
 A change to `.github/labels.toml`, a ruleset under `.github/rulesets/`, or `.github/settings.toml` reaches GitHub once it merges and `mise labels` or `mise rulesets` sends it, each a task run by hand that prompts for confirmation before it writes.
 
+## 📯 Releasing
+
+The repository holds one draft release for the version `pyproject.toml` names. Each push to `main` runs `♟️ Draft`, which creates the draft or writes the notes of the pull requests merged since the latest release onto it. A release is a tag with notes and carries no files.
+
+`mise release` runs the release from a checkout of `main`. It checks the draft, the version, the checkout, the workflow runs on the commit, the Dependabot alerts, and the milestone of a minor release, then shows the draft's notes, publishes the draft at the checked commit, reads the tag back, and closes a minor release's milestone. No push to `main` runs `♟️ CI` or `♟️ Site`, so the run check reads every other run on the commit, `♟️ Deploy` and `♟️ Warm` among them. It publishes only once a person answers yes at a terminal, or where `--approve-notes <digest>` and `--publish <commit>` name the notes and the commit shown, after which `mise bump` moves the version on.
+
+Each rerun picks up where the last one stopped. A rerun that finds the newest release already published moves no item and closes no milestone until a person answers yes or `--publish <commit>` names its commit, where moving items also takes `--approve-notes <digest>`. It never returns to a release a later one followed. `--defer-open` moves the milestone's open items to the next minor line's milestone, or out of every milestone where none is open, `--no-wait` exits rather than waiting on a workflow run, and `--dry-run` rehearses, sending nothing.
+
+`--json` writes one [JSON line](https://jsonlines.org/) a step. The exit code is `0` when done, `1` on an error, `2` on bad usage, `10` when blocked, `11` awaiting approval, `12` when `main` moved, and `75` while waiting or after a rehearsal that passes.
+
 ## 🪻 Code Style
 
 [*Prose*](https://pypi.org/project/prose-formatter/) settles the form of the Python under `.mise/tasks`, `src`, and `tests/py` from the `[tool.prose]` table in `pyproject.toml`. `mise format` rewrites the source to that form, and `mise check` reports every rewrite the formatter would make beside every lint finding. A lint finding is fixed in the source, or set aside for the whole repository where its rule does not fit the codebase, through a `[tool.prose.rules.<rule>]` table that turns the rule off or narrows what it reports. No comment in a tracked Python file carries a marker silencing *Prose*, and `mise run repo:audit` fails at the file and line of each comment that does. A *Prose* directive passes only where its comment, or the comment on the line above it, carries the URL of the issue filed on *Prose* for a case no shape of the code clears.

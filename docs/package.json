@@ -41,7 +41,7 @@
         "workspaces"         : {
             "."             : {
                 "typescript" : { "config": [".vitepress/tsconfig.json"] },
-                "vitest"     : { "config": [".vitepress/config/vitest.config.ts"] }
+                "vitest"     : { "config": [".vitepress/config/vitest.config.ts", ".vitepress/config/vitest.scripts.config.ts"] }
             },
             "../tests/site" : {}
         }

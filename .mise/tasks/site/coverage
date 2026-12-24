@@ -17,3 +17,4 @@
 #MISE ]
 
 bun --no-orphans run ./node_modules/.bin/vitest run --config .vitepress/config/vitest.config.ts --coverage "$@"
+bun --bun --no-orphans run ./node_modules/.bin/vitest run --config .vitepress/config/vitest.scripts.config.ts
