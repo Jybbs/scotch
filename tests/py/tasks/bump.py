@@ -34,9 +34,9 @@ def test_the_bump_moves_to_the_version_it_names_and_relocks(
     version      : str
 ):
     """
-    Asserts that `repo:bump` hands `uv version` a part through `--bump`
-    and an exact version above the present one as it is, beside
-    `--no-locked` so the write to `uv.lock` lands, and exits as `uv` does.
+    Asserts that `repo:bump` hands `uv version` a part through `--bump` and
+    an exact version above the present one as it is, beside `--no-locked` so
+    the write to `uv.lock` lands, and exits as `uv` does.
     """
     uv     = stand_in("uv", "echo 0.2.2")
     result = uv.start(

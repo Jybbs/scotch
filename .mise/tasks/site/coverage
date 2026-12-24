@@ -10,6 +10,7 @@
 #MISE   "../.github/labels.toml",
 #MISE   "../.github/scripts/**",
 #MISE   "../.mise/config.toml",
+#MISE   "../.mise/lib/vitest.bash",
 #MISE   "../.mise/tasks/repo/release",
 #MISE   "../pyproject.toml",
 #MISE   "../rust/Cargo.toml",
@@ -21,5 +22,9 @@
 #MISE   "!node_modules/**"
 #MISE ]
 
-bun --no-orphans run ./node_modules/.bin/vitest run --config .vitepress/config/vitest.config.ts --coverage ${1:+--passWithNoTests} "$@"
+source "$MISE_PROJECT_ROOT/.mise/lib/vitest.bash"
+
+require_match "$@"
+(($#)) && [[ -z "$(suite_files vitest.config.ts "$@")" ]] ||
+  bun --no-orphans run ./node_modules/.bin/vitest run --config .vitepress/config/vitest.config.ts --coverage "$@"
 bun --bun --no-orphans run ./node_modules/.bin/vitest run --config .vitepress/config/vitest.scripts.config.ts ${1:+--passWithNoTests} "$@"

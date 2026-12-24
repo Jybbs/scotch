@@ -19,9 +19,7 @@ const atTerminal = async (replies: Map<string, string>) => {
   const checkout = await scratchOf('release-task-')
   await symlink(join(ROOT, '.github'), join(checkout, '.github'))
   await $`git init --quiet`.cwd(checkout).quiet()
-  await $`git -c user.name=Releaser -c user.email=releaser@example.com commit --allow-empty --no-gpg-sign -m seed`
-    .cwd(checkout)
-    .quiet()
+  await $`git -c user.name=Releaser -c user.email=releaser@example.com commit --allow-empty --no-gpg-sign -m seed`.cwd(checkout).quiet()
   const log = join(checkout, 'calls.log')
   const path = [join(import.meta.dirname, 'fixtures'), process.env.PATH].join(delimiter)
   const decoder = new TextDecoder()

@@ -797,12 +797,7 @@ it('offers --defer-open for an item opened after publishing', async () => {
   world.items = [{ number: 5, title: 'Left' }]
   const digest = (await run(world, ['--defer-open'])).last.approval![1]
   const { code, last } = await run(world)
-  expect([code, last.offers?.[0]?.args, last.show?.[0]?.markdown, world.writes]).toEqual([
-    10,
-    ['--defer-open'],
-    '- #5 Left',
-    []
-  ])
+  expect([code, last.offers?.[0]?.args, last.show?.[0]?.markdown, world.writes]).toEqual([10, ['--defer-open'], '- #5 Left', []])
   const finishing = `--publish ${HEAD} --approve-notes ${digest} --next <version> --defer-open`
   expect(last.say).toContain(`finish with mise release ${finishing}.`)
   const named = finishing.replace('<version>', '0.2.1').split(' ')
@@ -949,8 +944,7 @@ it('holds the rollover until each step confirming the release passes', async () 
   expect([failed.code, failed.last.step, failed.last.say, world.writes]).toEqual([
     13,
     'listed',
-    '0.2.0 is released, but the listed step failed: No wheel is listed; for it. ' +
-      `Once it can pass, finish with ${finishing}.`,
+    `0.2.0 is released, but the listed step failed: No wheel is listed; for it. Once it can pass, finish with ${finishing}.`,
     [PUBLISHED]
   ])
   verdicts.listed = { state: 'done' }
@@ -1058,13 +1052,7 @@ it.each<[string, (world: World) => void, string[], string[], string]>([
     ['--next', '0.2.2'],
     '. To release 0.2.1, run mise release --next 0.2.2.'
   ],
-  [
-    'the --next the branch already names',
-    () => {},
-    ['--next', '0.2.1'],
-    ['--next', '0.2.1'],
-    '. To release 0.2.1, run mise release.'
-  ],
+  ['the --next the branch already names', () => {}, ['--next', '0.2.1'], ['--next', '0.2.1'], '. To release 0.2.1, run mise release.'],
   [
     'a version already out',
     (world) => {
