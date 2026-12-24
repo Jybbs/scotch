@@ -9,6 +9,7 @@
 #MISE   "../.github/README.md",
 #MISE   "../.github/labels.toml",
 #MISE   "../.github/scripts/**",
+#MISE   "../.github/workflows/draft.yml",
 #MISE   "../.mise/config.toml",
 #MISE   "../.mise/lib/vitest.bash",
 #MISE   "../.mise/tasks/repo/release",

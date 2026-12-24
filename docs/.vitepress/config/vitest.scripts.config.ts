@@ -15,6 +15,7 @@ export default defineConfig({
       ...configDefaults.forceRerunTriggers,
       '**/.github/PULL_REQUEST_TEMPLATE.md',
       '**/.github/labels.toml',
+      '**/.github/workflows/draft.yml',
       '**/.mise/tasks/repo/release',
       '**/pyproject.toml',
       '**/tests/scripts/fixtures/**'
