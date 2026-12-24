@@ -869,6 +869,74 @@ def test_a_pin_follows_uv_lock_only_from_a_script_and_only_where_it_resolves(
     ]
 
 
+def test_a_scripts_build_constraint_lifts_with_the_manifests(
+    answered : Sample,
+    fp       : FakeProcess,
+    locks    : Callable[..., None],
+    tree     : Tree
+):
+    """
+    Asserts that a task script's build constraint resolves through the
+    scratch project as the manifest's does, even where `uv.lock` resolves
+    its package, so `ScriptCheck` passes once both lifts are written.
+    """
+    answered.edit(
+        "pyproject.toml",
+        new = '["minijinja==2.24.0", "setuptools==84.0.0"]',
+        old = '["setuptools==84.0.0"]'
+    )
+    answered.edit(
+        ".mise/tasks/gha/scoresheet",
+        new = "dependencies = []",
+        old = 'dependencies = ["minijinja==2.24.0"]'
+    )
+    answered.edit(
+        ".mise/tasks/gha/scoresheet",
+        new = (
+            "# build-constraint-dependencies = "
+            '["minijinja==2.24.0"]\n# exclude-newer'
+        ),
+        old = "# exclude-newer"
+    )
+
+    def upgrade(process: FakePopen):
+        """
+        Writes the lockfile `uv lock --upgrade` would, moving nothing.
+        """
+        (target(process) / "uv.lock").write_text("package = []\n")
+
+    def resolve(process: FakePopen):
+        """
+        Writes the lockfile of the scratch project, moving `minijinja`
+        alone.
+        """
+        (target(process) / "uv.lock").write_text(
+            '[[package]]\nname = "hatchling"\nversion = "1.32.4"\n\n'
+            '[[package]]\nname = "minijinja"\nversion = "3.1.0"\n\n'
+            '[[package]]\nname = "setuptools"\nversion = "84.0.0"\n'
+        )
+
+    locks(resolve, upgrade)
+    fp.register(
+        ["mise", "-C", tree.root, "exec", "--", "uv", "audit", fp.any()],
+        occurrences = 4,
+        stdout      = dumps({"vulnerabilities": []})
+    )
+    lifts = list(UvPins(tree=tree).lifts())
+
+    assert [(str(lift.path), lift.name, lift.newest) for lift in lifts] == [
+        ("pyproject.toml", "minijinja", "3.1.0"),
+        (".mise/tasks/gha/scoresheet", "minijinja", "3.1.0")
+    ]
+
+    for lift in lifts:
+        lift.write(tree.root)
+
+    answered.answer(fp)
+
+    assert list(ScriptCheck(checkout=answered.checkout).scan()) == []
+
+
 def test_a_site_lagging_nowhere_relocks_and_audits_nothing(
     fp     : FakeProcess,
     sample : Sample,

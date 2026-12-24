@@ -1,5 +1,13 @@
-#!/usr/bin/env -S uv run --no-sync
+#!/usr/bin/env -S uv run --exact --locked --script
 # MISE description = "Create or refresh the draft release of the version on `main`"
+# /// script
+# dependencies = ["pyyaml==6.0.3"]
+# requires-python = ">=3.15"
+#
+# [tool.uv]
+# build-constraint-dependencies = ["cython==3.3.1", "setuptools==84.2.1"]
+# exclude-newer = "3 days"
+# ///
 """
 Holds one draft release for the `[project].version` that `pyproject.toml`
 carries, creating it where no release carries the version, refreshing its
@@ -10,9 +18,9 @@ they hold every such pull request whatever happens to commit IDs. The script
 writes the path it took to the job's outputs, which the gate's summary
 reads.
 
-The shebang runs this script in the project environment without syncing it,
-which the job fills from `uv.lock` beforehand and which carries the `pyyaml`
-that reads the categories, and calls the `gh` that `.mise/config.toml` pins.
+The script reads the categories through pyyaml, which the inline metadata
+above declares and `cut.py.lock` beside this script pins, and calls the `gh`
+that `.mise/config.toml` pins.
 """
 
 from dataclasses import dataclass, replace

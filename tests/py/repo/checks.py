@@ -28,6 +28,7 @@ from scotch.repo.checks  import (
     ExactPinCheck,
     FilterCheck,
     GateCheck,
+    ImportCheck,
     InputCheck,
     KitCheck,
     LabelCheck,
@@ -762,6 +763,67 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
             )
         ],
         param(
+            ImportCheck,
+            [(
+                ".mise/tasks/gha/scoresheet", "from os import environ\n",
+                "from os import environ\nfrom yaml.loader import SafeLoader\n"
+            )],
+            [(
+                ".mise/tasks/gha/scoresheet",
+                10,
+                "`yaml` is imported, which neither the standard library nor the "
+                "script's inline metadata provides"
+            )],
+            id = "script-import-undeclared"
+        ),
+        param(
+            ImportCheck,
+            [
+                (
+                    ".mise/tasks/gha/scoresheet", '"minijinja==2.24.0"',
+                    '"minijinja==2.24.0", "PyYAML==6.0.3"'
+                ),
+                (
+                    ".mise/tasks/gha/scoresheet", "from os import environ\n",
+                    "from os import environ\nimport yaml\n"
+                )
+            ],
+            [],
+            id = "script-import-declared"
+        ),
+        param(
+            ImportCheck,
+            [
+                (
+                    ".mise/tasks/gha/scoresheet", "uv run --exact --locked --script",
+                    "python3"
+                ),
+                (
+                    ".mise/tasks/gha/scoresheet", "from os import environ\n",
+                    "from os import environ\nimport minijinja\n"
+                )
+            ],
+            [(
+                ".mise/tasks/gha/scoresheet",
+                10,
+                "`minijinja` is imported, which neither the standard library nor "
+                "the script's inline metadata provides"
+            )],
+            id = "script-import-outside-script-mode"
+        ),
+        param(
+            ImportCheck,
+            [
+                (".mise/tasks/gha/scoresheet", "--locked --script", "--locked"),
+                (
+                    ".mise/tasks/gha/scoresheet", "from os import environ\n",
+                    "from os import environ\nimport yaml\n"
+                )
+            ],
+            [],
+            id = "script-import-in-the-synced-project"
+        ),
+        param(
             InputCheck,
             [
                 (
@@ -1431,6 +1493,24 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
                 )
             ],
             id = "script-python"
+        ),
+        param(
+            ScriptCheck,
+            [(
+                ".mise/tasks/gha/scoresheet",
+                "# [tool.uv]\n",
+                (
+                    "# [tool.uv]\n# build-constraint-dependencies = "
+                    '["setuptools==83.0.0"]\n'
+                )
+            )],
+            [(
+                ".mise/tasks/gha/scoresheet",
+                None,
+                "`setuptools==83.0.0` is a build constraint the manifest does not "
+                "declare"
+            )],
+            id = "script-constraint"
         ),
         param(
             ScriptCheck,

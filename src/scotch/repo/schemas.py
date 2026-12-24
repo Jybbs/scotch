@@ -915,6 +915,15 @@ class Script(Hold):
     The task script.
     """
 
+    constraints: tuple[str, ...] = Field(
+        (),
+        validation_alias = AliasPath("tool", "uv", "build-constraint-dependencies")
+    )
+    """
+    The constraints the script's `[tool.uv]` holds a source distribution's
+    build to.
+    """
+
     dependencies: tuple[str, ...] = ()
     """
     The requirements the script runs with.

@@ -12,6 +12,8 @@ from ast             import (
     Call,
     Constant,
     GeneratorExp,
+    Import,
+    ImportFrom,
     JoinedStr,
     List,
     Name,
@@ -22,24 +24,34 @@ from ast             import (
 from collections.abc    import Iterator
 from datetime           import UTC, datetime, timedelta
 from functools          import cached_property
-from importlib.metadata import metadata
+from importlib.metadata import metadata, packages_distributions
 from io                 import StringIO
 from itertools          import chain, combinations
 from math               import dist
 from more_itertools     import duplicates_everseen, unique_everseen
 from os.path            import normpath
-from packaging.version  import Version
-from pathlib            import Path
-from pydantic           import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationError
-from re                 import escape, findall, finditer, search, sub
-from statistics         import mode
-from tokenize           import COMMENT, generate_tokens
-from typing             import ClassVar
+from packaging.requirements import Requirement
+from packaging.version      import Version
+from pathlib                import Path
+from pydantic               import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationError
+from re         import escape, findall, finditer, search, sub
+from statistics import mode
+from sys        import stdlib_module_names
+from tokenize   import COMMENT, generate_tokens
+from typing     import ClassVar
 
 from scotch.docs.project  import addresses
 from scotch.docs.stops    import Stops
 from scotch.repo.checkout import Checkout
-from scotch.repo.schemas  import Cache, Finding, Task, Trigger, exact
+from scotch.repo.schemas  import (
+    Cache,
+    Finding,
+    Script,
+    Task,
+    Trigger,
+    exact,
+    normalized
+)
 
 
 class Check(BaseModel, ABC, extra="forbid", frozen=True, use_attribute_docstrings=True):
@@ -533,6 +545,50 @@ class GateCheck(Check):
                     message = f"The gate `{gate.id}` does not wait for `{job}`",
                     path    = workflow.path
                 )
+
+
+class ImportCheck(Check):
+    """
+    Fails where a Python task script imports a module its shebang's
+    environment does not hold, meaning one outside the standard library
+    that no package in its inline metadata provides. The metadata counts
+    only under a `--script` shebang, and a script whose shebang is `uv run
+    --exact --locked` syncs the project environment itself and passes.
+    """
+
+    def scan(self) -> Iterator[Finding]:
+        """
+        Yields a finding at the line of each such import.
+        """
+        providers = packages_distributions()
+
+        for path in (task.file for task in self.checkout.tasks if task.file):
+            source  = path.read_text(encoding="utf-8")
+            shebang = source.partition("\n")[0]
+
+            if not search(r"\bpython|\buv run\b", shebang) or shebang.endswith(
+                "uv run --exact --locked"
+            ):
+                continue
+
+            script = Script.read(path) if shebang.endswith("--script") else None
+            held   = {
+                normalized(Requirement(dependency).name)
+                for dependency in (script.dependencies if script else ())
+            }
+
+            for line, module in imported(parse(source)):
+                if module not in stdlib_module_names and held.isdisjoint(
+                    map(normalized, providers.get(module, [module]))
+                ):
+                    yield Finding(
+                        line    = line,
+                        message = (
+                            f"`{module}` is imported, which neither the standard "
+                            "library nor the script's inline metadata provides"
+                        ),
+                        path = path
+                    )
 
 
 class InputCheck(Check):
@@ -1074,17 +1130,29 @@ class RunnerCheck(Check):
 class ScriptCheck(Check):
     """
     Fails where a task script's inline metadata declares a `requires-python`
-    other than the manifest's, or pins a package to a version other than the
-    one `uv.lock` resolves.
+    other than the manifest's, pins a package to a version other than the
+    one `uv.lock` resolves, or holds a build to a constraint the manifest
+    does not.
     """
 
     def scan(self) -> Iterator[Finding]:
         """
         Yields a finding for each such declaration.
         """
-        python = self.checkout.pyproject.python
+        constraints = self.checkout.pyproject.constraints
+        python      = self.checkout.pyproject.python
 
         for script in self.checkout.scripts:
+            for constraint in script.constraints:
+                if constraint not in constraints:
+                    yield Finding(
+                        message = (
+                            f"`{constraint}` is a build constraint the manifest "
+                            "does not declare"
+                        ),
+                        path = script.path
+                    )
+
             if script.python != python:
                 yield Finding(
                     message = (
@@ -1470,6 +1538,20 @@ class WrapperCheck(Check):
                     message = f"The wrapper's bytes differ from `{wrappers[0].name}`'s",
                     path    = wrapper
                 )
+
+
+def imported(tree: AST) -> Iterator[tuple[int, str]]:
+    """
+    Yields the line of each absolute import in `tree` beside the top-level
+    module it names.
+    """
+    for node in walk(tree):
+        match node:
+            case Import(names=names):
+                for alias in names:
+                    yield node.lineno, alias.name.partition(".")[0]
+            case ImportFrom(level=0, module=module):
+                yield node.lineno, module.partition(".")[0]
 
 
 def joined(message: AST) -> list[AST]:
