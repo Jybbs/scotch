@@ -817,13 +817,13 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
                 (".mise/tasks/gha/scoresheet", "--locked --script", "--locked"),
                 (
                     ".mise/tasks/gha/scoresheet", "from os import environ\n",
-                    "from os import environ\nimport yaml\n"
+                    "from os import environ\nimport minijinja\n"
                 )
             ],
             [(
                 ".mise/tasks/gha/scoresheet",
                 10,
-                "`yaml` is imported, which no package declared for the script "
+                "`minijinja` is imported, which no package declared for the script "
                 "provides"
             )],
             id = "script-import-synced-without-a-py-suffix"
@@ -2122,7 +2122,7 @@ def test_a_name_quoted_before_the_alias_leaves_the_finding_at_the_alias(
     [
         param(
             '# /// script\n# dependencies = ["minijinja==2.24.0"]\n# ///\n',
-            [6, 7],
+            [5, 7],
             id = "with-inline-metadata"
         ),
         param("", [4], id="without-inline-metadata")
@@ -2142,9 +2142,9 @@ def test_a_synced_py_file_takes_its_metadata_or_the_project(
     (file := sample.root / ".mise" / "tasks" / "gha" / "cut.py").write_text(
         "#!/usr/bin/env -S uv run --exact --locked\n"
         f"{metadata}"
-        "import minijinja\n"
-        "import yaml\n"
-        "import flask\n"
+        "import minijinja, yaml\n"
+        "def read():\n"
+        "    import flask\n"
     )
     sample.answer(
         fp,
