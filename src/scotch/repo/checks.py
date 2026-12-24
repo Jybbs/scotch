@@ -552,11 +552,11 @@ class ImportCheck(Check):
     """
     Fails where a Python task script imports a module its shebang's
     environment does not hold. That environment is the standard library,
-    joined under a `--script` shebang by the packages of the inline
-    metadata, and under `uv run --exact --locked` by the project
-    environment, which the audit runs in. uv reads the inline metadata of
-    a `.py` file under either shebang, so such a file takes its metadata's
-    packages. A module that no installed package names passes where the
+    joined under `uv run --exact --locked --script`, or for a `.py` file
+    under `uv run --exact --locked`, by the packages the inline metadata
+    names, or by the project environment, which the audit runs in, where
+    the file has no metadata. A package that only a dependency brings in
+    is refused. A module that no installed package names passes where the
     metadata declares a package not installed beside the audit, since its
     import name is unknown there.
     """
@@ -575,13 +575,11 @@ class ImportCheck(Check):
             if not search(r"\bpython|\buv run\b", shebang):
                 continue
 
-            synced = shebang.endswith("uv run --exact --locked")
-            script = (
-                Script.read(path)
-                if shebang.endswith("--script") or (synced and path.suffix == ".py")
-                else None
+            isolable = shebang.endswith("uv run --exact --locked --script") or (
+                path.suffix == ".py" and shebang.endswith("uv run --exact --locked")
             )
-            held = {
+            script = Script.read(path) if isolable else None
+            held   = {
                 normalized(Requirement(dependency).name)
                 for dependency in (script.dependencies if script else ())
             }
@@ -589,7 +587,7 @@ class ImportCheck(Check):
             for line, module in imported(parse(source)):
                 if (
                     module not in stdlib_module_names
-                    and not (synced and script is None and find_spec(module))
+                    and not (isolable and script is None and find_spec(module))
                     and held.isdisjoint(
                         map(normalized, providers.get(module, [module]))
                     )
@@ -598,8 +596,8 @@ class ImportCheck(Check):
                     yield Finding(
                         line    = line,
                         message = (
-                            f"`{module}` is imported, which the script's "
-                            "environment does not hold"
+                            f"`{module}` is imported, which no package "
+                            "declared for the script provides"
                         ),
                         path = path
                     )

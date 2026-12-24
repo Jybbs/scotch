@@ -769,8 +769,10 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
                 "from os import environ\nfrom yaml.loader import SafeLoader\n"
             )],
             [(
-                ".mise/tasks/gha/scoresheet", 10,
-                "`yaml` is imported, which the script's environment does not hold"
+                ".mise/tasks/gha/scoresheet",
+                10,
+                "`yaml` is imported, which no package declared for the script "
+                "provides"
             )],
             id = "script-import-undeclared"
         ),
@@ -804,8 +806,8 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
             [(
                 ".mise/tasks/gha/scoresheet",
                 10,
-                "`minijinja` is imported, which the script's environment does not "
-                "hold"
+                "`minijinja` is imported, which no package declared for the script "
+                "provides"
             )],
             id = "script-import-outside-script-mode"
         ),
@@ -818,23 +820,13 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
                     "from os import environ\nimport yaml\n"
                 )
             ],
-            [],
-            id = "script-import-in-the-synced-project"
-        ),
-        param(
-            ImportCheck,
-            [
-                (".mise/tasks/gha/scoresheet", "--locked --script", "--locked"),
-                (
-                    ".mise/tasks/gha/scoresheet", "from os import environ\n",
-                    "from os import environ\nimport flask\n"
-                )
-            ],
             [(
-                ".mise/tasks/gha/scoresheet", 10,
-                "`flask` is imported, which the script's environment does not hold"
+                ".mise/tasks/gha/scoresheet",
+                10,
+                "`yaml` is imported, which no package declared for the script "
+                "provides"
             )],
-            id = "script-import-absent-from-the-synced-project"
+            id = "script-import-synced-without-a-py-suffix"
         ),
         param(
             ImportCheck,
@@ -843,8 +835,10 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
                 "from os import environ\nimport flask\n"
             )],
             [(
-                ".mise/tasks/gha/scoresheet", 10,
-                "`flask` is imported, which the script's environment does not hold"
+                ".mise/tasks/gha/scoresheet",
+                10,
+                "`flask` is imported, which no package declared for the script "
+                "provides"
             )],
             id = "script-import-no-installed-package-names"
         ),
@@ -861,8 +855,10 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
                 )
             ],
             [(
-                ".mise/tasks/gha/scoresheet", 11,
-                "`yaml` is imported, which the script's environment does not hold"
+                ".mise/tasks/gha/scoresheet",
+                11,
+                "`yaml` is imported, which no package declared for the script "
+                "provides"
             )],
             id = "script-import-beside-an-uninstalled-dependency"
         ),
@@ -2121,22 +2117,34 @@ def test_a_name_quoted_before_the_alias_leaves_the_finding_at_the_alias(
     )]
 
 
-def test_a_synced_py_file_with_inline_metadata_takes_its_packages(
-    fp     : FakeProcess,
-    sample : Sample
+@mark.parametrize(
+    ("metadata", "refused"),
+    [
+        param(
+            '# /// script\n# dependencies = ["minijinja==2.24.0"]\n# ///\n',
+            [6, 7],
+            id = "with-inline-metadata"
+        ),
+        param("", [4], id="without-inline-metadata")
+    ]
+)
+def test_a_synced_py_file_takes_its_metadata_or_the_project(
+    fp       : FakeProcess,
+    metadata : str,
+    refused  : list[int],
+    sample   : Sample
 ):
     """
-    Asserts that a `.py` task on the synced-project shebang that declares
-    inline metadata, which uv runs it on, is refused a package only the
-    project holds.
+    Asserts that a `.py` task on the synced-project shebang is held to the
+    packages its inline metadata names, which uv runs it on, and to the
+    project's own where it has no metadata.
     """
     (file := sample.root / ".mise" / "tasks" / "gha" / "cut.py").write_text(
         "#!/usr/bin/env -S uv run --exact --locked\n"
-        "# /// script\n"
-        '# dependencies = ["minijinja==2.24.0"]\n'
-        "# ///\n"
+        f"{metadata}"
         "import minijinja\n"
         "import yaml\n"
+        "import flask\n"
     )
     sample.answer(
         fp,
@@ -2149,7 +2157,7 @@ def test_a_synced_py_file_with_inline_metadata_takes_its_packages(
         }]
     )
 
-    assert [line for _, line, _ in scan(ImportCheck, sample)] == [6]
+    assert [line for _, line, _ in scan(ImportCheck, sample)] == refused
 
 
 @mark.parametrize(
