@@ -66,9 +66,9 @@ describe('the nameplate', () => {
   })
 
   it('stands in the README at its own width, under its label', () => {
-    const drawn            = read('docs/assets/nameplate.svg')
+    const drawn = read('docs/assets/nameplate.svg')
     const [, width, label] = /^<svg [^>]*\swidth="(\d+)"[^>]*\saria-label="([^"]+)"/.exec(drawn)!
-    const tag              = `<img src="../docs/assets/nameplate.svg" alt="${label}" width="${width}">`
+    const tag = `<img src="../docs/assets/nameplate.svg" alt="${label}" width="${width}">`
     expect(read('.github/README.md')).toContain(tag)
   })
 })
