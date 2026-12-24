@@ -59,6 +59,20 @@ function stopNamed(name: string): (typeof MARKS.stops)[number] {
   return MARKS.stops.find((item) => item.name === name)!
 }
 
+describe('the nameplate', () => {
+  it('draws the count of games the README states', () => {
+    const [, games] = /<!-- games -->(.+?)<!-- \/games -->/.exec(read('.github/README.md'))!
+    expect(read('docs/assets/nameplate.svg')).toContain(`data-games="${games}"`)
+  })
+
+  it('stands in the README at its own width, under its label', () => {
+    const drawn            = read('docs/assets/nameplate.svg')
+    const [, width, label] = /^<svg [^>]*\swidth="(\d+)"[^>]*\saria-label="([^"]+)"/.exec(drawn)!
+    const tag              = `<img src="../docs/assets/nameplate.svg" alt="${label}" width="${width}">`
+    expect(read('.github/README.md')).toContain(tag)
+  })
+})
+
 describe('the stops', () => {
   it('run by width, the mark first and the lockup last', () => {
     const widths = MARKS.stops.map(({ width }) => width)

@@ -185,7 +185,7 @@ function controls({ glide, place, set }: Walk): VNode {
 /**
  * The marks along one range from the favicon to the lockup, ordered by width and
  * spaced evenly, the S growing and taking on the letters, the link card and the
- * tagline, each stop naming where the site or the README sets that mark.
+ * tagline, each stop naming where the site sets that mark.
  */
 export const Marks = defineComponent({
   name: 'ReferenceMarks',

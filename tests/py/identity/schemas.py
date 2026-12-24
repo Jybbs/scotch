@@ -2,8 +2,8 @@
 Pins the identity the site and its cards are drawn in, meaning the font
 stack each face writes, the colors a palette entry accepts, the fills
 `Identity.filled` and the stylesheet `Palette.schemed` set on an SVG drawn
-in `currentColor`, the contrast the README's lockup holds on GitHub's
-grounds, and the JSON the site's stylesheets import.
+in `currentColor`, the contrast the lockup holds on GitHub's grounds, and
+the JSON the site's stylesheets import.
 """
 
 from pydantic import ValidationError
