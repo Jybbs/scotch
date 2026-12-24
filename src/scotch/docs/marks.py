@@ -1,9 +1,8 @@
 """
 Holds `Marks`, what the Marks page draws of the SVGs tracked under
 `docs/assets/`, meaning the `Drawing` of each one, the `Stop` of each
-place the site or the README sets a mark, and the `Guide` of each length
-of the mark's construction, each measured from the `Box` of one subpath
-of `mark.svg`.
+place the site sets a mark, and the `Guide` of each length of the mark's
+construction, each measured from the `Box` of one subpath of `mark.svg`.
 """
 
 from collections.abc import Iterable, Iterator
@@ -121,7 +120,7 @@ class Guide(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
 class Stop(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
-    One place the site or the README sets a mark, at the size it sets it.
+    One place the site sets a mark, at the size it sets it.
     """
 
     height: int
@@ -423,7 +422,7 @@ class Marks(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
                     height   = lockup.height(560),
                     name     = "Lockup",
                     sentence = (
-                        "The README sets the lockup at 560 pixels wide, with the "
+                        "The drawing shows the lockup at 560 pixels wide, with the "
                         "tagline set under the wordmark and within its width."
                     ),
                     width = 560

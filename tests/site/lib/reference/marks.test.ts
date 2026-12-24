@@ -59,6 +59,20 @@ function stopNamed(name: string): (typeof MARKS.stops)[number] {
   return MARKS.stops.find((item) => item.name === name)!
 }
 
+describe('the nameplate', () => {
+  it('draws the count of games the README states', () => {
+    const [, games] = /<!-- games -->(.+?)<!-- \/games -->/u.exec(read('.github/README.md'))!
+    expect(read('docs/assets/nameplate.svg')).toContain(`data-games="${games}"`)
+  })
+
+  it('stands in the README at its own width, under its label', () => {
+    const drawn = read('docs/assets/nameplate.svg')
+    const [, width, label] = /^<svg [^>]*\swidth="(\d+)"[^>]*\saria-label="([^"]+)"/u.exec(drawn)!
+    const tag = `<img src="../docs/assets/nameplate.svg" alt="${label}" width="${width}">`
+    expect(read('.github/README.md')).toContain(tag)
+  })
+})
+
 describe('the stops', () => {
   it('run by width, the mark first and the lockup last', () => {
     const widths = MARKS.stops.map(({ width }) => width)
@@ -67,10 +81,9 @@ describe('the stops', () => {
     expect(MARKS.stops.at(-1)!.name).toBe('Lockup')
   })
 
-  it('state the sizes the site and the README set each drawing at', () => {
+  it('state the sizes the site sets each drawing at', () => {
     const layout = read('docs/.vitepress/theme/layout.ts')
     expect(layout).toContain(` h-${stopNamed('Nav mark').height / 4} `)
     expect(layout).toContain(`w-[min(${stopNamed('Wordmark').width / 16}rem`)
-    expect(read('.github/README.md')).toContain(`width="${stopNamed('Lockup').width}"`)
   })
 })
