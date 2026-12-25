@@ -11,8 +11,25 @@
     "options"   : {"reportUnusedDisableDirectives": "deny"},
     "overrides" : [
         {
-            "files" : ["**/tests/site/**"],
+            "files" : ["**/tests/scripts/**", "**/tests/site/**"],
             "rules" : {"import/max-dependencies": "off", "max-lines": "off"}
+        },
+        {
+            "files" : ["**/.github/scripts/release.ts"],
+            "rules" : {
+                "max-lines"                           : "off",
+                "max-lines-per-function"              : "off",
+                "no-await-in-loop"                    : "off",
+                "no-negated-condition"                : "off",
+                "no-shadow"                           : "off",
+                "require-await"                       : "off",
+                "require-unicode-regexp"              : "off",
+                "unicorn/consistent-function-scoping" : "off",
+                "unicorn/explicit-length-check"       : "off",
+                "unicorn/no-negated-condition"        : "off",
+                "unicorn/no-useless-undefined"        : "off",
+                "unicorn/prefer-string-replace-all"   : "off"
+            }
         }
     ],
     "plugins"   : ["import", "oxc", "promise", "typescript", "unicorn", "vitest", "vue"],

@@ -1,6 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE depends     = ["rs:wasm", "site:install"]
-#MISE description = "Run the site's tests a change since the branch left `origin/main` reaches, or the whole suite where the change reaches a file the Vitest config names in `forceRerunTriggers`, passing any further arguments to Vitest"
+#MISE description = "Run the site's and the scripts' tests a change since the branch left `origin/main` reaches, or a whole suite where the change reaches a file its Vitest config names in `forceRerunTriggers`, passing any further arguments to Vitest"
 #MISE dir         = "docs"
 
-bun --no-orphans run ./node_modules/.bin/vitest run --changed origin/main --config .vitepress/config/vitest.config.ts "$@"
+bun --no-orphans run ./node_modules/.bin/vitest run --changed origin/main --config .vitepress/config/vitest.config.ts ${1:+--passWithNoTests} "$@"
+bun --bun --no-orphans run ./node_modules/.bin/vitest run --changed origin/main --config .vitepress/config/vitest.scripts.config.ts ${1:+--passWithNoTests} "$@"

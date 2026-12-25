@@ -1,7 +1,7 @@
 amends "package://github.com/jdx/hk/releases/download/v1.58.1/hk@1.58.1#/Config.pkl"
 import "package://github.com/jdx/hk/releases/download/v1.58.1/hk@1.58.1#/Builtins.pkl"
 
-local typescript = List("docs/.vitepress/**/*.ts", "tests/site/**/*.ts")
+local typescript = List(".github/scripts/*.ts", "docs/.vitepress/**/*.ts", "tests/scripts/**/*.ts", "tests/site/**/*.ts")
 
 local checks = new Mapping<String, Step> {
     ["check-merge-conflict"] = Builtins.check_merge_conflict
@@ -23,6 +23,7 @@ local checks = new Mapping<String, Step> {
         fix = "mise run repo:toml -- {{ files }}"
     }
     ["oxfmt"] {
+        exclude = ".github/scripts/release.ts"
         glob = typescript
         check = "bun --no-orphans run ./docs/node_modules/.bin/oxfmt --config docs/.vitepress/config/.oxfmtrc.json --check {{ files }}"
         fix = "bun --no-orphans run ./docs/node_modules/.bin/oxfmt --config docs/.vitepress/config/.oxfmtrc.json --write {{ files }}"

@@ -1,19 +1,31 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE depends     = ["rs:wasm", "site:install"]
-#MISE description = "Run the site's suite under coverage, failing where statements, branches, functions, or lines fall below the `fail_under` that `pyproject.toml` sets, writing the HTML report, and passing any further arguments to Vitest"
+#MISE description = "Run the site's suite under coverage and then the scripts' suite, failing where the site's statements, branches, functions, or lines fall below the `fail_under` that `pyproject.toml` sets, writing the HTML report, and passing any further arguments to Vitest"
 #MISE dir         = "docs"
 #MISE outputs     = { auto = true }
 #MISE sources     = [
 #MISE   "**",
+#MISE   "../.github/PULL_REQUEST_TEMPLATE.md",
 #MISE   "../.github/README.md",
+#MISE   "../.github/labels.toml",
+#MISE   "../.github/scripts/**",
+#MISE   "../.github/workflows/draft.yml",
 #MISE   "../.mise/config.toml",
+#MISE   "../.mise/lib/vitest.bash",
+#MISE   "../.mise/tasks/repo/release",
 #MISE   "../pyproject.toml",
 #MISE   "../rust/Cargo.toml",
 #MISE   "../src/scotch/sources/sources.toml",
+#MISE   "../tests/scripts/**",
 #MISE   "../tests/site/**",
 #MISE   "!.vitepress/.temp/**",
 #MISE   "!.vitepress/dist/**",
 #MISE   "!node_modules/**"
 #MISE ]
 
-bun --no-orphans run ./node_modules/.bin/vitest run --config .vitepress/config/vitest.config.ts --coverage "$@"
+source "$MISE_PROJECT_ROOT/.mise/lib/vitest.bash"
+
+require_match "$@"
+(($#)) && [[ -z "$(suite_files vitest.config.ts "$@")" ]] ||
+  bun --no-orphans run ./node_modules/.bin/vitest run --config .vitepress/config/vitest.config.ts --coverage "$@"
+bun --bun --no-orphans run ./node_modules/.bin/vitest run --config .vitepress/config/vitest.scripts.config.ts ${1:+--passWithNoTests} "$@"

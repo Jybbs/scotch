@@ -145,15 +145,20 @@ on:
   pull_request:
     paths:
       - .github/CONTRIBUTING.md
+      - .github/PULL_REQUEST_TEMPLATE.md
       - .github/README.md
       - .github/actions/provision/action.yml
-      - .github/scripts/summaries/**
+      - .github/labels.toml
+      - .github/scripts/**
+      - .github/workflows/draft.yml
       - .github/workflows/site.yml
       - .mise/bin/**
       - .mise/config.toml
+      - .mise/lib/**
       - .mise/mise.lock
       - .mise/tasks/gha/scoresheet.py
       - .mise/tasks/gha/scoresheet.py.lock
+      - .mise/tasks/repo/release
       - .mise/tasks/rs/wasm
       - .mise/tasks/site/**
       - hk.pkl
@@ -162,6 +167,7 @@ on:
       - pyproject.toml
       - rust/**
       - src/scotch/sources/sources.toml
+      - tests/scripts/**
       - tests/site/**
     types:
       - opened

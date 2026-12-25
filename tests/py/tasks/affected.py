@@ -15,6 +15,7 @@ it receives.
 
 from collections.abc  import Callable
 from common.stand_ins import Affected, StandIn
+from pathlib          import Path
 from pytest           import Config, mark, param
 from tomllib          import loads
 
@@ -145,20 +146,27 @@ def test_the_first_run_runs_every_test_and_records_the_files(affected: Affected)
 
 def test_the_site_selects_against_main(
     pytestconfig : Config,
-    stand_in     : Callable[[str], StandIn]
+    stand_in     : Callable[..., StandIn],
+    tmp_path     : Path
 ):
     """
-    Asserts that `site:affected` runs Vitest under `--changed origin/main`
-    and the suite's config, passing every further argument through.
+    Asserts that `site:affected` runs the site's suite and then the scripts'
+    under `--changed origin/main` and each suite's own config, passing every
+    further argument through.
     """
-    bun    = stand_in("bun")
+    calls  = tmp_path / "calls.log"
+    bun    = stand_in("bun", f'printf "%s\\n" "$*" >> "{calls}"')
     result = bun.start(
         [pytestconfig.rootpath / ".mise" / "tasks" / "site" / "affected", "--bail=1"],
         bun.root
     )
 
     assert result.returncode == 0
-    assert bun.arguments == [
-        "--no-orphans", "run", "./node_modules/.bin/vitest", "run", "--changed",
-        "origin/main", "--config", ".vitepress/config/vitest.config.ts", "--bail=1"
+    assert calls.read_text().splitlines() == [
+        f"{flags} run ./node_modules/.bin/vitest run --changed origin/main "
+        f"--config .vitepress/config/{config} --passWithNoTests --bail=1"
+        for flags, config in (
+            ("--no-orphans", "vitest.config.ts"),
+            ("--bun --no-orphans", "vitest.scripts.config.ts")
+        )
     ]

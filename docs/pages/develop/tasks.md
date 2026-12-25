@@ -62,10 +62,11 @@ Every task the repository declares sits below beside its alias and its descripti
 | **Task** | **Alias** | **Description** |
 |---|---|---|
 | `repo:audit` |  | Report every place the repository's configuration drifts from itself, as annotations under GitHub Actions |
-| `repo:bump` | `bump` | Move `[project].version` to its next patch, minor, or major version and relock `uv.lock` |
+| `repo:bump` | `bump` | Move `[project].version` to its next patch, minor, or major version, or to the version given, and relock `uv.lock` |
 | `repo:ci` | `ci` | Run every check a pull request runs, from the lockfiles to the site's links |
 | `repo:labels` | `labels` | Create or update every label `.github/labels.toml` declares on GitHub, listing each live label it omits |
 | `repo:lint` |  | Check TOML syntax and formatting with Taplo through hk and audit workflows and actions with zizmor, online wherever a GitHub token is set |
+| `repo:release` | `release` | Release the version `pyproject.toml` names on `main`, checking it, showing the draft's notes, and publishing only on a person's approval, then numbering the next release under `--next`, or rehearsing under `--dry-run`, with each step as JSON Lines under `--json` |
 | `repo:rulesets` | `rulesets` | Apply the rulesets under `.github/rulesets/` and send every setting `.github/settings.toml` declares, listing each live ruleset no file names |
 | `repo:toml` |  | Format each TOML file its arguments name, or report each formatting difference under `--check --diff` |
 
@@ -84,8 +85,8 @@ Every task the repository declares sits below beside its alias and its descripti
 
 | **Task** | **Alias** | **Description** |
 |---|---|---|
-| `site:affected` |  | Run the site's tests a change since the branch left `origin/main` reaches, or the whole suite where the change reaches a file the Vitest config names in `forceRerunTriggers`, passing any further arguments to Vitest |
-| `site:coverage` |  | Run the site's suite under coverage, failing where statements, branches, functions, or lines fall below the `fail_under` that `pyproject.toml` sets, writing the HTML report, and passing any further arguments to Vitest |
+| `site:affected` |  | Run the site's and the scripts' tests a change since the branch left `origin/main` reaches, or a whole suite where the change reaches a file its Vitest config names in `forceRerunTriggers`, passing any further arguments to Vitest |
+| `site:coverage` |  | Run the site's suite under coverage and then the scripts' suite, failing where the site's statements, branches, functions, or lines fall below the `fail_under` that `pyproject.toml` sets, writing the HTML report, and passing any further arguments to Vitest |
 | `site:cruft` | `cruft` | Report an unused file, export, or dependency in the site and its suite, and an import cycle, passing any further arguments to knip |
 | `site:draw` | `draw` | Draw the README's preview of the Viewer and its Where to Start cards from the site's own drawings into `docs/assets/readme` |
 | `site:install` |  | Install the site's packages from `docs/bun.lock`, pruning any it no longer names, remove a root `node_modules` or `package.json` link an earlier install made, leaving a real file or folder there in place, and link `tests/node_modules` to `docs/node_modules`, so the suite under `tests/site/` resolves them, skipping all of it where `docs/bun.lock` and `docs/package.json` hold the contents of the last install and both `docs/node_modules` and the `tests/node_modules` link stand |
@@ -93,6 +94,6 @@ Every task the repository declares sits below beside its alias and its descripti
 | `site:lint` | `lint` | Check TypeScript formatting with Oxfmt through hk and lint with Oxlint, passing any further arguments to Oxlint |
 | `site:press` | `press` | Build the site and a card per page into `docs/.vitepress/dist`, failing on a link between pages that leads nowhere, and passing any further arguments to VitePress |
 | `site:serve` | `serve` | Serve the site locally, reloading a page as it is edited, and passing any further arguments to VitePress |
-| `site:test` |  | Run the site's suite, passing any further arguments to Vitest |
-| `site:typecheck` | `typecheck` | Type-check the site's TypeScript, failing on a single-file component `tsc` cannot read, and passing any further arguments to `tsc` |
+| `site:test` |  | Run the site's and the scripts' suites, passing any further arguments to Vitest |
+| `site:typecheck` | `typecheck` | Type-check the TypeScript of the site, the scripts, and their tests, failing on a single-file component `tsc` cannot read, and passing any further arguments to `tsc` |
 <!-- /tasks -->

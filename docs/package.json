@@ -17,6 +17,7 @@
         "@vue/test-utils"            : "2.6.0",
         "@vue/tsconfig"              : "0.9.1",
         "@vueuse/core"               : "15.0.0",
+        "bun-types"            : "1.4.5",
         "fast-check"           : "4.10.3",
         "fontaine"             : "1.1.0",
         "gifenc"               : "1.0.3",
@@ -40,8 +41,8 @@
         "rules"              : { "cycles": "error" },
         "workspaces"         : {
             "."             : {
-                "typescript" : { "config": [".vitepress/tsconfig.json"] },
-                "vitest"     : { "config": [".vitepress/config/vitest.config.ts"] }
+                "typescript" : { "config": [".vitepress/tsconfig.json", ".vitepress/config/tsconfig.scripts.json"] },
+                "vitest"     : { "config": [".vitepress/config/vitest.config.ts", ".vitepress/config/vitest.scripts.config.ts"] }
             },
             "../tests/site" : {}
         }

@@ -1,0 +1,15 @@
+{
+    "compilerOptions" : {
+        "allowImportingTsExtensions" : true,
+        "module"                     : "preserve",
+        "noEmit"                     : true,
+        "noUncheckedIndexedAccess"   : true,
+        "skipLibCheck"               : true,
+        "strict"                     : true,
+        "target"                     : "esnext",
+        "verbatimModuleSyntax"       : true,
+        "lib"   : ["ESNext"],
+        "types" : ["bun-types"]
+    },
+    "include"         : ["../../../.github/scripts/**/*.ts", "../../../tests/scripts/**/*.ts"]
+}
