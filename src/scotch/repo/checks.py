@@ -279,8 +279,8 @@ class ContributingCheck(Check):
 
 class DeployCheck(Check):
     """
-    Fails where the filter of a workflow's path-filtered event, the `push`
-    event of `deploy.yml` and the `pull_request` event of `site.yml`, leaves
+    Fails where a workflow's path filter, the `push` event of `deploy.yml`
+    and the `site` filter of `.github/filters.toml` for `site.yml`, leaves
     a tracked file its jobs build from firing none of them, or holds a glob
     matching no tracked file, a negated one included, those files being:
 
@@ -315,9 +315,9 @@ class DeployCheck(Check):
 
     def scan(self) -> Iterator[Finding]:
         """
-        Yields a finding at the workflow for each such file and each such
-        glob, leaving out a file a `!` pattern of the event's filter names,
-        since the filter omits it on purpose.
+        Yields a finding at the file declaring the filter for each such file
+        and each such glob, leaving out a file a `!` pattern of the filter
+        names, since the filter omits it on purpose.
         """
         root    = self.checkout.root
         tracked = set(self.checkout.tracked)
@@ -465,9 +465,10 @@ class FilterCheck(Check):
     - The provisioning action's manifest and the mise config and lockfile,
       which set the tools every job installs
 
-    Fails as well where a job runs on an output no filter names or the job
-    it needs does not hand on, or where no job runs on a filter's name,
-    since either leaves checks skipped on every pull request.
+    Fails as well where a job runs on an output no filter names, from a job
+    it does not need, or that the job does not hand on, or where no job runs
+    on a filter's name, since any of them leaves checks skipped on every
+    pull request.
     """
 
     def scan(self) -> Iterator[Finding]:
@@ -514,7 +515,11 @@ class FilterCheck(Check):
                     job.expression
                 ):
                     read.add(name)
-                    if name not in filters or name not in handed.get(giver, {}):
+                    if (
+                        giver   not in job.needs
+                        or name not in filters
+                        or name not in handed.get(giver, {})
+                    ):
                         yield Finding(
                             message = (
                                 f"`{job.id}` runs on `{name}`, which no filter "
@@ -523,7 +528,7 @@ class FilterCheck(Check):
                             path = workflow.path
                         )
 
-        for name in filters.keys() - read:
+        for name in sorted(filters.keys() - read):
             yield Finding(
                 message = f"No job runs on the `{name}` filter",
                 path    = source

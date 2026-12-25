@@ -54,13 +54,14 @@ def test_a_run_with_no_pull_request_takes_every_job(
     tmp_path : Path
 ):
     """
-    Asserts that a dispatched run reads `true` for every job and sends no
-    command.
+    Asserts that a dispatched run appends `true` for every job without
+    dropping earlier outputs, and sends no command.
     """
     outputs = tmp_path / "outputs"
+    outputs.write_text("earlier=1\n")
     task.Scope.from_environ({"PULL_REQUEST": ""}).write(outputs)
 
-    assert outputs.read_text() == "check=true\nsite=true\n"
+    assert outputs.read_text() == "earlier=1\ncheck=true\nsite=true\n"
     assert not list(fp.calls)
 
 

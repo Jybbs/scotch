@@ -360,10 +360,18 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ],
         param(
             FilterCheck,
-            [(
-                ".github/workflows/ci.yml", "needs.scope.outputs.site == 'true'",
-                "needs.scope.outputs.docs == 'true'"
-            )],
+            [
+                (
+                    ".github/workflows/ci.yml",
+                    "      site: ${{ steps.scope.outputs.site }}\n",
+                    "      docs: ${{ steps.scope.outputs.docs }}\n"
+                    "      site: ${{ steps.scope.outputs.site }}\n"
+                ),
+                (
+                    ".github/workflows/ci.yml", "needs.scope.outputs.site == 'true'",
+                    "needs.scope.outputs.docs == 'true'"
+                )
+            ],
             [
                 (
                     ".github/workflows/ci.yml",
@@ -389,6 +397,20 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
                 "hand on"
             )],
             id = "job-on-an-output-not-handed-on"
+        ),
+        param(
+            FilterCheck,
+            [(
+                ".github/workflows/ci.yml", "    name: Site\n    needs: scope\n",
+                "    name: Site\n"
+            )],
+            [(
+                ".github/workflows/ci.yml",
+                None,
+                "`site` runs on `site`, which no filter names or `scope` does not "
+                "hand on"
+            )],
+            id = "job-not-needing-the-output-giver"
         ),
         param(
             FilterCheck,
@@ -440,6 +462,18 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
                 "The called workflow ends on a gate of its own"
             )],
             id = "gate-in-a-called-workflow"
+        ),
+        param(
+            GateCheck,
+            [(
+                ".github/workflows/site.yml", "  workflow_call:",
+                "  workflow_call:\n  workflow_dispatch:"
+            )],
+            [(
+                ".github/workflows/site.yml", None,
+                "The workflow ends on no gate job running `gha:scoresheet`"
+            )],
+            id = "called-workflow-with-another-trigger-and-no-gate"
         ),
         param(
             GateCheck,
