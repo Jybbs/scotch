@@ -35,7 +35,7 @@ def test_a_step_summarizes_through_its_script_or_a_task_it_runs(answered: Sample
     it or a task it runs through `mise run` does, and not otherwise.
     """
     checkout  = answered.checkout
-    gate, row = checkout.workflows[0].jobs[1].steps[1], checkout.workflows[0].jobs[0]
+    gate, row = checkout.workflows[0].jobs[2].steps[1], checkout.workflows[0].jobs[0]
 
     assert checkout.summarizes(gate)
     assert checkout.summarizes(Step(run='echo >> "$GITHUB_STEP_SUMMARY"'))
@@ -134,8 +134,8 @@ def test_the_checks_leave_out_a_task_another_task_of_the_leg_depends_on(
     ] == [
         ("CI", "Lockfiles", "lock:check"),
         ("CI", "Coverage", "py:coverage"),
-        ("Site", "Links", "site:links"),
-        ("Site", "Press", "site:press")
+        ("CI", "Site / Links", "site:links"),
+        ("CI", "Site / Press", "site:press")
     ]
 
 
@@ -179,9 +179,9 @@ def test_the_steps_pair_with_the_file_declaring_them(sample: Sample):
     root     = sample.root / ".github"
 
     assert [path.relative_to(root) for path, _ in checkout.steps] == [
-        *[Path("workflows/ci.yml")] * 5,
+        *[Path("workflows/ci.yml")] * 7,
         *[Path("workflows/deploy.yml")] * 5,
-        *[Path("workflows/site.yml")] * 9,
+        *[Path("workflows/site.yml")] * 7,
         *[Path("workflows/warm.yml")] * 4,
         *[Path("actions/provision/action.yml")] * 2
     ]
@@ -189,8 +189,8 @@ def test_the_steps_pair_with_the_file_declaring_them(sample: Sample):
         ("ci.yml", {Cache.TOOLS: "python uv"}),
         ("ci.yml", {Cache.COMPILER: "", Cache.TOOLS: "python uv"}),
         ("ci.yml", {Cache.TOOLS: "python uv"}),
+        ("ci.yml", {Cache.TOOLS: "python uv"}),
         ("deploy.yml", {Cache.TOOLS: "python uv"}),
-        ("site.yml", {Cache.TOOLS: "python uv"}),
         ("site.yml", {Cache.TOOLS: "python uv"}),
         ("site.yml", {Cache.TOOLS: "python uv"}),
         ("warm.yml", {Cache.TOOLS: "python uv"}),

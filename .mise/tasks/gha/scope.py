@@ -52,19 +52,19 @@ class Scope:
         if not self.number:
             return None
 
-        listed = tuple(run(
-            [
-                "gh",
-                "api",
-                f"repos/{{owner}}/{{repo}}/pulls/{self.number}/files",
-                "--jq",
-                ".[] | .filename, (.previous_filename // empty)",
-                "--paginate"
-            ],
-            capture_output = True,
-            check          = True,
-            text           = True
-        ).stdout.splitlines())
+        listed = tuple(
+            run(
+                [
+                    "gh", "api",
+                    f"repos/{{owner}}/{{repo}}/pulls/{self.number}/files",
+                    "--jq", ".[] | .filename, (.previous_filename // empty)",
+                    "--paginate"
+                ],
+                capture_output = True,
+                check          = True,
+                text           = True
+            ).stdout.splitlines()
+        )
 
         return None if len(listed) >= LISTED else listed
 
@@ -89,15 +89,15 @@ class Scope:
 
         with outputs.open("a") as file:
             for name, patterns in self.filters.items():
-                called = files is None or any(fires(patterns, path) for path in files)
+                called = files is None or any(fires(path, patterns) for path in files)
                 file.write(f"{name}={'true' if called else 'false'}\n")
 
 
-def fires(patterns: Iterable[str], path: str) -> bool:
+def fires(path: str, patterns: Iterable[str]) -> bool:
     """
     Reads whether `path` fires `patterns` as GitHub reads a `paths` filter,
-    the last pattern matching it deciding, and one opening on `!` leaving it
-    out.
+    the last pattern matching it deciding, and one opening on `!` leaving
+    it out.
     """
     last = next(
         (

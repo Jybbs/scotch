@@ -15,21 +15,53 @@ from types      import ModuleType
 pytestmark = mark.usefixtures("from_root")
 
 
-def listing(fp: FakeProcess, files: str, returncode: int = 0):
+def listing(files: str, fp: FakeProcess, returncode: int = 0):
     """
-    Answers the list of the files pull request 7 changes with `files`, one to
-    a line.
+    Answers the list of the files pull request 7 changes with `files`, one
+    to a line.
     """
     fp.register(
         [
-            "gh", "api",
-            "repos/{owner}/{repo}/pulls/7/files",
-            "--jq", ".[] | .filename, (.previous_filename // empty)",
-            "--paginate"
+            "gh", "api", "repos/{owner}/{repo}/pulls/7/files",
+            "--jq", ".[] | .filename, (.previous_filename // empty)", "--paginate"
         ],
         returncode = returncode,
         stdout     = files
     )
+
+
+def test_a_lookup_that_fails_writes_no_choice(
+    fp       : FakeProcess,
+    task     : ModuleType,
+    tmp_path : Path
+):
+    """
+    Asserts that a failing list of files raises, so the job fails, and
+    writes no output.
+    """
+    listing("", fp, returncode=1)
+    outputs = tmp_path / "outputs"
+
+    with raises(CalledProcessError):
+        task.Scope.from_environ({"PULL_REQUEST": "7"}).write(outputs)
+
+    assert not outputs.exists()
+
+
+def test_a_run_with_no_pull_request_takes_every_job(
+    fp       : FakeProcess,
+    task     : ModuleType,
+    tmp_path : Path
+):
+    """
+    Asserts that a dispatched run reads `true` for every job and sends no
+    command.
+    """
+    outputs = tmp_path / "outputs"
+    task.Scope.from_environ({"PULL_REQUEST": ""}).write(outputs)
+
+    assert outputs.read_text() == "check=true\nsite=true\n"
+    assert not list(fp.calls)
 
 
 @mark.parametrize(
@@ -58,42 +90,8 @@ def test_each_job_runs_where_a_changed_file_fires_its_filter(
     Asserts that each job reads `true` where a changed file fires its
     patterns, and both where the list of files may be cut short.
     """
-    listing(fp, files)
+    listing(files, fp)
     outputs = tmp_path / "outputs"
     task.Scope.from_environ({"PULL_REQUEST": "7"}).write(outputs)
 
     assert outputs.read_text() == f"check={check}\nsite={site}\n"
-
-
-def test_a_run_with_no_pull_request_takes_every_job(
-    fp       : FakeProcess,
-    task     : ModuleType,
-    tmp_path : Path
-):
-    """
-    Asserts that a dispatched run reads `true` for every job and sends no
-    command.
-    """
-    outputs = tmp_path / "outputs"
-    task.Scope.from_environ({"PULL_REQUEST": ""}).write(outputs)
-
-    assert outputs.read_text() == "check=true\nsite=true\n"
-    assert not list(fp.calls)
-
-
-def test_a_lookup_that_fails_writes_no_choice(
-    fp       : FakeProcess,
-    task     : ModuleType,
-    tmp_path : Path
-):
-    """
-    Asserts that a failing list of files raises, so the job fails, and writes
-    no output.
-    """
-    listing(fp, "", returncode=1)
-    outputs = tmp_path / "outputs"
-
-    with raises(CalledProcessError):
-        task.Scope.from_environ({"PULL_REQUEST": "7"}).write(outputs)
-
-    assert not outputs.exists()

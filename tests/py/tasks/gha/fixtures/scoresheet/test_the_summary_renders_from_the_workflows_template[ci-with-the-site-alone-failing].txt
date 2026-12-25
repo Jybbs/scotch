@@ -2,8 +2,8 @@
 
 | **Job** | **Result** |
 |---|---|
-| `check` | success |
-| `links` | skipped |
-| `press` | failure |
+| `check` | skipped |
+| `scope` | success |
+| `site` | failure |
 
 The run checked `560c4d8` on `4/ci-gate`.

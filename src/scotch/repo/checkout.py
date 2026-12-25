@@ -85,8 +85,8 @@ class Checkout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         Pairs each pull-request workflow with the name of each check its
         rows report and each task the check's leg runs, leaving out a task
         another task of that leg depends on, such as the `site:install` a
-        row runs ahead of `mise run --skip-deps site:links`. A row calling
-        a workflow reports each of that workflow's checks under its own name.
+        row runs ahead of `mise run --skip-deps site:links`. A row calling a
+        workflow reports each of that workflow's checks under its own name.
         """
         depends = {task.name: set(task.depends) for task in self.tasks}
         legs    = [
@@ -105,22 +105,6 @@ class Checkout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             )
         )
 
-    def reports(self, job: Job) -> tuple[tuple[str, str], ...]:
-        """
-        Pairs the name of each check `job` reports with each task it runs,
-        reading the rows of the workflow it calls where it calls one.
-        """
-        if not job.uses:
-            return job.checks
-
-        return tuple(
-            (f"{job.name} / {name}", task)
-            for workflow in self.workflows
-            if workflow.path.name == Path(job.uses).name
-            for row in workflow.rows
-            for name, task in row.checks
-        )
-
     @cached_property
     def contributing(self) -> Contributing:
         """
@@ -135,6 +119,13 @@ class Checkout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         """
         return Crate.read(self.root / self.pyproject.crate)
 
+    @property
+    def filtering(self) -> Path:
+        """
+        Reads the path of `.github/filters.toml`.
+        """
+        return self.root / ".github" / "filters.toml"
+
     @cached_property
     def filters(self) -> dict[str, Trigger]:
         """
@@ -143,13 +134,6 @@ class Checkout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         """
         listed = loads(self.filtering.read_text(encoding="utf-8"))
         return {name: Trigger(paths=paths) for name, paths in listed.items()}
-
-    @property
-    def filtering(self) -> Path:
-        """
-        Reads the path of `.github/filters.toml`.
-        """
-        return self.root / ".github" / "filters.toml"
 
     @cached_property
     def labels(self) -> Labels:
@@ -450,6 +434,22 @@ class Checkout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
                     )
 
                     yield task.source, line, text
+
+    def reports(self, job: Job) -> tuple[tuple[str, str], ...]:
+        """
+        Pairs the name of each check `job` reports with each task it runs,
+        reading the rows of the workflow it calls where it calls one.
+        """
+        if not job.uses:
+            return job.checks
+
+        return tuple(
+            (f"{job.name} / {name}", task)
+            for workflow in self.workflows
+            if workflow.path.name == Path(job.uses).name
+            for row in workflow.rows
+            for name, task in row.checks
+        )
 
     def summarizes(self, step: Step) -> bool:
         """

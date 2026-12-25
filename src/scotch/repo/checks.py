@@ -296,12 +296,12 @@ class DeployCheck(Check):
       and lockfile, through which every job installs and runs its tools
     """
 
-    audits : ClassVar[str] = "repo:audit"
+    audits: ClassVar[str] = "repo:audit"
 
     def filtered(self) -> Iterator[tuple[Workflow, Trigger, Path, str]]:
         """
-        Pairs `deploy.yml` with its `push` filter and `site.yml` with the
-        `site` filter of `.github/filters.toml`, each beside the file
+        Pairs `deploy.yml` with its `push` filter and `site.yml` with
+        the `site` filter of `.github/filters.toml`, each beside the file
         declaring the filter and the filter's name.
         """
         for workflow in self.checkout.workflows:
@@ -324,7 +324,7 @@ class DeployCheck(Check):
         named   = {task.name: task for task in self.checkout.tasks}
 
         for filtered, trigger, source, label in self.filtered():
-            steps  = [step for job in filtered.rows for step in job.instances]
+            steps   = [step for job in filtered.rows for step in job.instances]
             reached = {
                 name for step in steps for name in step.tasks if name != self.audits
             }
@@ -480,7 +480,7 @@ class FilterCheck(Check):
         filters = self.checkout.filters
         source  = self.checkout.filtering
         crate   = self.checkout.crate.path.parent.relative_to(root)
-        shared = {
+        shared  = {
             *(path.relative_to(root) for path in self.checkout.toolchain),
             *(path for path in self.checkout.tracked if path.is_relative_to(crate))
         }
@@ -510,7 +510,8 @@ class FilterCheck(Check):
 
             for job in workflow.jobs:
                 for giver, name in findall(
-                    r"needs\.([\w-]+)\.outputs\.([\w-]+)", job.expression
+                    r"needs\.([\w-]+)\.outputs\.([\w-]+)",
+                    job.expression
                 ):
                     read.add(name)
                     if name not in filters or name not in handed.get(giver, {}):

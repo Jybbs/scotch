@@ -468,13 +468,13 @@ def test_a_workflow_fires_only_on_its_events(sample: Sample):
     """
     workflows = sample.root / ".github" / "workflows"
     ci        = Workflow.read(workflows / "ci.yml")
-    site      = Workflow.read(workflows / "site.yml")
+    deploy    = Workflow.read(workflows / "deploy.yml")
     run       = Path("src/scotch/cli/run.py")
 
     assert ci.fires("workflow_dispatch", run)
     assert ci.fires("pull_request", run)
-    assert not site.fires("pull_request", run)
-    assert site.fires("pull_request", Path("rust/src/boards.rs"))
+    assert not deploy.fires("push", run)
+    assert deploy.fires("push", Path("rust/src/boards.rs"))
     assert not ci.fires("push", run)
 
 
@@ -653,7 +653,7 @@ def test_a_workflow_lists_each_job_its_gate_leaves_out(sample: Sample):
     Asserts that a workflow lists each job its gate does not wait for, and
     nothing where it has no gate at all.
     """
-    sample.edit(".github/workflows/ci.yml", new="needs: []", old="needs: check")
+    sample.edit(".github/workflows/ci.yml", new="", old="      - check\n")
 
     assert Workflow.read(
         sample.root / ".github" / "workflows" / "ci.yml"
@@ -733,15 +733,19 @@ def test_a_workflow_reads_its_triggers_jobs_and_gate(sample: Sample):
     )
     assert workflow.name == "CI"
     assert workflow.requests
-    assert [job.id for job in workflow.jobs] == ["check", "scoresheet"]
+    assert [job.id for job in workflow.jobs] == [
+        "check", "scope", "scoresheet", "site"
+    ]
     assert workflow.gate.name == "🖋️ Scoresheet"
-    assert [job.tasks for job in workflow.rows] == [frozenset(
-        {"lock:check", "py:coverage"}
-    )]
+    assert [job.tasks for job in workflow.rows] == [
+        frozenset({"lock:check", "py:coverage"}),
+        frozenset(),
+        frozenset()
+    ]
     assert workflow.ungated == ()
     assert workflow.saved == frozenset()
-    assert len(workflow.steps) == 5
-    assert len(workflow.instances) == 8
+    assert len(workflow.steps) == 7
+    assert len(workflow.instances) == 10
 
 
 def test_an_action_reads_its_inputs_steps_and_anchors(sample: Sample):
