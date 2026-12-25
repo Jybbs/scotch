@@ -51,7 +51,7 @@ No TypeScript or Vue file under `.github/scripts/`, `docs/.vitepress/`, `tests/s
 
 ## ⏱️ Checks
 
-A pull request runs `♟️ CI` wherever it changes a file outside the site's pages, its public files, its suite under `tests/site/`, and `docs/.vitepress/`, and runs `♟️ Site` wherever it changes a file the site is built or checked from, so a change to the crate, the composite action, or the toolchain's pins runs both. A draft pull request runs neither workflow until it is marked ready for review, and marking it ready runs each workflow its changed files trigger, on the head the branch holds at that moment. Each row runs one task, so the command beside each check below runs the same task on a laptop:
+Every pull request runs `♟️ CI`, whose `🧭 Scope` job chooses the checks by the changed files under `.github/filters.toml`. The package's checks run wherever a file outside the site's pages, its public files, its suite under `tests/site/`, and `docs/.vitepress/` changes, and the site's checks, which `♟️ CI` calls from `♟️ Site`, run wherever a file the site is built or checked from changes, so a change to the crate, the composite action, or the toolchain's pins runs both. A draft pull request runs no job until it is marked ready for review, and marking it ready runs the checks its changed files call for, on the head the branch holds at that moment. Each row runs one task, so the command beside each check below runs the same task on a laptop:
 
 | **Check** | **Runs Locally** | **Fails When** |
 |---|---|---|
@@ -64,12 +64,12 @@ A pull request runs `♟️ CI` wherever it changes a file outside the site's pa
 | `♟️ CI / 🔦 Workflows` | `mise run repo:lint` | `taplo` reports a syntax or formatting error in a TOML file, or [`zizmor`](https://docs.zizmor.sh/) reports a finding in a workflow or in the composite action |
 | `♟️ CI / 📎 Clippy` | `mise run rs:check` | rustfmt reports a rewrite in the crate under `rust/`, or [Clippy](https://doc.rust-lang.org/clippy/) reports a lint under any of its features |
 | `♟️ CI / 🦀 Crate` | `mise run rs:test` | A test under cargo-nextest or a doctest under `cargo test --doc` fails |
-| `♟️ Site / 📰 Press` | `mise press` | VitePress fails to build a page, or a link between pages leads nowhere |
-| `♟️ Site / 🔗 Links` | `mise links` | A link, an asset, or a heading fragment in the site the `📰 Press` row built, the README, or this guide names nothing the build wrote |
-| `♟️ Site / ☂️ Coverage` | `mise run site:coverage` | A test under `tests/site/` or `tests/scripts/` fails, or the site's coverage falls below 95% on statements, branches, functions, or lines |
-| `♟️ Site / 📋 Audit` | `mise run repo:audit` | The same checks the `♟️ CI` row runs, among them the regions and footnotes of each page under `docs/pages/` |
-| `♟️ Site / ✂️ Knip` | `mise cruft` | knip reports an unused file, export, or dependency in the site and its suite, or an import cycle |
-| `♟️ Site / ⚓ Oxlint` | `mise lint` | Oxfmt would reformat a TypeScript file or Oxlint reports a finding in the TypeScript of the site, `.github/scripts/`, or `tests/scripts/` |
-| `♟️ Site / 🧷 Types` | `mise typecheck` | `tsc` reports a type error in the TypeScript of the site, the scripts, or their tests, or a single-file component appears that `tsc` cannot read |
+| `♟️ CI / 🌐 Site / 📰 Press` | `mise press` | VitePress fails to build a page, or a link between pages leads nowhere |
+| `♟️ CI / 🌐 Site / 🔗 Links` | `mise links` | A link, an asset, or a heading fragment in the site the `📰 Press` row built, the README, or this guide names nothing the build wrote |
+| `♟️ CI / 🌐 Site / ☂️ Coverage` | `mise run site:coverage` | A test under `tests/site/` or `tests/scripts/` fails, or the site's coverage falls below 95% on statements, branches, functions, or lines |
+| `♟️ CI / 🌐 Site / 📋 Audit` | `mise run repo:audit` | The same checks the `♟️ CI` row runs, among them the regions and footnotes of each page under `docs/pages/` |
+| `♟️ CI / 🌐 Site / ✂️ Knip` | `mise cruft` | knip reports an unused file, export, or dependency in the site and its suite, or an import cycle |
+| `♟️ CI / 🌐 Site / ⚓ Oxlint` | `mise lint` | Oxfmt would reformat a TypeScript file or Oxlint reports a finding in the TypeScript of the site, `.github/scripts/`, or `tests/scripts/` |
+| `♟️ CI / 🌐 Site / 🧷 Types` | `mise typecheck` | `tsc` reports a type error in the TypeScript of the site, the scripts, or their tests, or a single-file component appears that `tsc` cannot read |
 
-Each workflow ends on a `🖋️ Scoresheet` gate that waits on every row and fails where any of them fails, and the ruleset on `main` requires that one check, on a branch up to date with `main`, so a pull request merges once every workflow it ran has passed. On a laptop, `mise ci` runs every row's task of both workflows in one go.
+`♟️ CI` ends on one `🖋️ Scoresheet` gate that waits on the package's and the site's checks, counts a check the changed files left out as passed, and fails where any check or `🧭 Scope` fails or is canceled. The ruleset on `main` requires that one check, on a branch up to date with `main`, so a pull request merges once every check it ran has passed. On a laptop, `mise ci` runs the task of every check in one go.

@@ -1,7 +1,8 @@
 jobs:
   check:
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ !github.event.pull_request.draft && needs.scope.outputs.check == 'true' }}
     name: ${{ matrix.name }}
+    needs: scope
     runs-on: ubuntu-26.04
     steps:
       - name: Check out the repository
@@ -23,10 +24,28 @@ jobs:
             cache: 'true'
             task: py:coverage
             tools: python uv
+  scope:
+    if: ${{ !github.event.pull_request.draft }}
+    name: Scope
+    outputs:
+      check: ${{ steps.scope.outputs.check }}
+      site: ${{ steps.scope.outputs.site }}
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Install the tools
+        uses: $/.github/actions/provision
+        with:
+          tools: python uv
+      - name: Choose the checks the changed files call for
+        id: scope
+        run: .mise/tasks/gha/scope.py
   scoresheet:
     if: ${{ always() && !github.event.pull_request.draft }}
     name: 🖋️ Scoresheet
-    needs: check
+    needs:
+      - check
+      - scope
+      - site
     runs-on: ubuntu-26.04
     steps:
       - name: Install the tools
@@ -35,14 +54,14 @@ jobs:
           tools: python uv
       - name: Write the summary
         run: mise run gha:scoresheet
+  site:
+    if: ${{ !github.event.pull_request.draft && needs.scope.outputs.site == 'true' }}
+    name: Site
+    needs: scope
+    uses: $/.github/workflows/site.yml
 name: CI
 on:
   pull_request:
-    paths:
-      - '**'
-      - '!docs/.vitepress/**'
-      - '!docs/pages/**'
-      - '!docs/public/**'
     types:
       - opened
       - ready_for_review

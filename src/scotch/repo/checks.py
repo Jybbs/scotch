@@ -35,7 +35,7 @@ from packaging.requirements import Requirement
 from packaging.version      import Version
 from pathlib                import Path
 from pydantic               import AwareDatetime, BaseModel, Field, TypeAdapter, ValidationError
-from re         import escape, findall, finditer, search, sub
+from re         import escape, findall, finditer, fullmatch, search, sub
 from statistics import mode
 from sys        import stdlib_module_names
 from tokenize   import COMMENT, generate_tokens
@@ -50,6 +50,7 @@ from scotch.repo.schemas  import (
     Script,
     Task,
     Trigger,
+    Workflow,
     exact,
     normalized
 )
@@ -278,8 +279,8 @@ class ContributingCheck(Check):
 
 class DeployCheck(Check):
     """
-    Fails where the filter of a workflow's path-filtered event, the `push`
-    event of `deploy.yml` and the `pull_request` event of `site.yml`, leaves
+    Fails where a workflow's path filter, the `push` event of `deploy.yml`
+    and the `site` filter of `.github/filters.toml` for `site.yml`, leaves
     a tracked file its jobs build from firing none of them, or holds a glob
     matching no tracked file, a negated one included, those files being:
 
@@ -295,27 +296,34 @@ class DeployCheck(Check):
       and lockfile, through which every job installs and runs its tools
     """
 
-    audits : ClassVar[str]            = "repo:audit"
-    events : ClassVar[dict[str, str]] = {
-        "deploy.yml" : "push",
-        "site.yml"   : "pull_request"
-    }
+    audits: ClassVar[str] = "repo:audit"
+
+    def filtered(self) -> Iterator[tuple[Workflow, Trigger, Path, str]]:
+        """
+        Pairs `deploy.yml` with its `push` filter and `site.yml` with
+        the `site` filter of `.github/filters.toml`, each beside the file
+        declaring the filter and the filter's name.
+        """
+        for workflow in self.checkout.workflows:
+            match workflow.path.name:
+                case "deploy.yml":
+                    trigger = workflow.triggers.get("push", Trigger())
+                    yield workflow, trigger, workflow.path, "push"
+                case "site.yml":
+                    trigger = self.checkout.filters.get("site", Trigger())
+                    yield workflow, trigger, self.checkout.filtering, "site"
 
     def scan(self) -> Iterator[Finding]:
         """
-        Yields a finding at the workflow for each such file and each such
-        glob, leaving out a file a `!` pattern of the event's filter names,
-        since the filter omits it on purpose.
+        Yields a finding at the file declaring the filter for each such file
+        and each such glob, leaving out a file a `!` pattern of the filter
+        names, since the filter omits it on purpose.
         """
         root    = self.checkout.root
         tracked = set(self.checkout.tracked)
         named   = {task.name: task for task in self.checkout.tasks}
 
-        for filtered, event in (
-            (workflow, self.events[workflow.path.name])
-            for workflow in self.checkout.workflows
-            if workflow.path.name in self.events
-        ):
+        for filtered, trigger, source, label in self.filtered():
             steps   = [step for job in filtered.rows for step in job.instances]
             reached = {
                 name for step in steps for name in step.tasks if name != self.audits
@@ -343,7 +351,6 @@ class DeployCheck(Check):
                 *(wrapper.relative_to(root) for wrapper in self.checkout.wrappers)
             } & tracked
 
-            trigger = filtered.triggers.get(event, Trigger())
             omitted = tuple(
                 pattern.removeprefix("!")
                 for pattern in trigger.paths
@@ -351,22 +358,20 @@ class DeployCheck(Check):
             )
 
             for path in sorted(built):
-                if not filtered.fires(event, path) and not any(
-                    map(path.full_match, omitted)
-                ):
+                if not trigger.fires(path) and not any(map(path.full_match, omitted)):
                     yield Finding(
                         message = (
-                            f"No `{event}` filter starting `{filtered.path.name}` "
+                            f"No `{label}` filter starting `{filtered.path.name}` "
                             f"matches `{path}`, which its jobs build from"
                         ),
-                        path = filtered.path
+                        path = source
                     )
 
             for glob in trigger.unmatched(tracked):
-                subject = f"The `{event}` filter's `{glob}`"
+                subject = f"The `{label}` filter's `{glob}`"
                 yield Finding(
                     message = f"{subject} matches no tracked file",
-                    path    = filtered.path
+                    path    = source
                 )
 
     def sourced(self, path: Path, task: Task) -> bool:
@@ -421,7 +426,8 @@ class DraftCheck(Check):
                 )
 
             for job in workflow.jobs:
-                if job.expression != job.guard:
+                chosen = r"( && needs\.[\w-]+\.outputs\.[\w-]+ == 'true')?"
+                if not fullmatch(escape(job.guard) + chosen, job.expression):
                     yield Finding(
                         message = (
                             f"The job `{job.id}` does not skip a draft under "
@@ -450,49 +456,83 @@ class ExactPinCheck(Check):
 
 class FilterCheck(Check):
     """
-    Fails where the `pull_request` filters of the workflows ending on a gate
-    leave a tracked file firing none of them, or leave a file every one of
-    them builds from firing only some of them, those files being:
+    Fails where the filters of `.github/filters.toml` leave a tracked file
+    matching none of them, or leave a file every filtered job builds from
+    matching only some of them, those files being:
 
     - Each file git tracks under the crate's folder, which the package and
       the site both build from
     - The provisioning action's manifest and the mise config and lockfile,
       which set the tools every job installs
+
+    Fails as well where a job runs on an output no filter names, from a job
+    it does not need, or that the job does not hand on, or where no job runs
+    on a filter's name, since any of them leaves checks skipped on every
+    pull request.
     """
 
     def scan(self) -> Iterator[Finding]:
         """
-        Yields a finding at each tracked file no gated workflow fires on,
-        and at each gated workflow for each shared file it does not fire on.
+        Yields a finding at each tracked file no filter matches, at each
+        filter for each shared file it does not match, and at each job or
+        filter whose name has no counterpart.
         """
-        root   = self.checkout.root
-        gated  = [workflow for workflow in self.checkout.requested if workflow.gate]
-        crate  = self.checkout.crate.path.parent.relative_to(root)
-        shared = {
+        root    = self.checkout.root
+        filters = self.checkout.filters
+        source  = self.checkout.filtering
+        crate   = self.checkout.crate.path.parent.relative_to(root)
+        shared  = {
             *(path.relative_to(root) for path in self.checkout.toolchain),
             *(path for path in self.checkout.tracked if path.is_relative_to(crate))
         }
 
         for path in self.checkout.tracked:
-            if not any(workflow.fires("pull_request", path) for workflow in gated):
+            if not any(trigger.fires(path) for trigger in filters.values()):
                 yield Finding(
-                    message = (
-                        "No workflow ending on a gate fires on a pull request "
-                        "changing the file"
-                    ),
-                    path = root / path
+                    message = "No filter of `.github/filters.toml` matches the file",
+                    path    = root / path
                 )
 
-        for workflow in gated:
+        for name, trigger in filters.items():
             for path in sorted(shared):
-                if not workflow.fires("pull_request", path):
+                if not trigger.fires(path):
                     yield Finding(
                         message = (
-                            f"The `pull_request` filter leaves out `{path}`, "
-                            "which every gated workflow builds from"
+                            f"The `{name}` filter leaves out `{path}`, "
+                            "which every filtered job builds from"
                         ),
-                        path = workflow.path
+                        path = source
                     )
+
+        read = set()
+
+        for workflow in self.checkout.requested:
+            handed = {job.id: job.outputs for job in workflow.jobs}
+
+            for job in workflow.jobs:
+                for giver, name in findall(
+                    r"needs\.([\w-]+)\.outputs\.([\w-]+)",
+                    job.expression
+                ):
+                    read.add(name)
+                    if (
+                        giver   not in job.needs
+                        or name not in filters
+                        or name not in handed.get(giver, {})
+                    ):
+                        yield Finding(
+                            message = (
+                                f"`{job.id}` runs on `{name}`, which no filter "
+                                f"names or `{giver}` does not hand on"
+                            ),
+                            path = workflow.path
+                        )
+
+        for name in sorted(filters.keys() - read):
+            yield Finding(
+                message = f"No job runs on the `{name}` filter",
+                path    = source
+            )
 
 
 class GateCheck(Check):
@@ -501,6 +541,10 @@ class GateCheck(Check):
     takes a name the other gates do not, runs under any condition but
     `always()` alone or joined to the draft guard, or leaves a job out of
     its `needs`.
+
+    A workflow only another one calls ends on no gate, since its caller's
+    gate waits on it. A pull request takes its gate from one workflow, which
+    filters no paths, so the gate reports once on every pull request.
     """
 
     def scan(self) -> Iterator[Finding]:
@@ -509,8 +553,34 @@ class GateCheck(Check):
         rule.
         """
         gates = [workflow.gate for workflow in self.checkout.workflows if workflow.gate]
+        asked = [workflow for workflow in self.checkout.requested if workflow.gate]
+
+        for workflow in asked[1:]:
+            yield Finding(
+                message = f"`{asked[0].path.name}` reports a pull request's gate too",
+                path    = workflow.path
+            )
+
+        for workflow in asked:
+            trigger = workflow.triggers["pull_request"]
+            if trigger.paths or trigger.paths_ignore:
+                yield Finding(
+                    message = (
+                        "The `pull_request` trigger filters paths, so the gate "
+                        "reports on only some pull requests"
+                    ),
+                    path = workflow.path
+                )
 
         for workflow in self.checkout.workflows:
+            if workflow.called:
+                if workflow.gate:
+                    yield Finding(
+                        message = "The called workflow ends on a gate of its own",
+                        path    = workflow.path
+                    )
+                continue
+
             if (gate := workflow.gate) is None:
                 yield Finding(
                     message = (
@@ -1126,10 +1196,11 @@ class RunnerCheck(Check):
             (workflow.path, job)
             for workflow in self.checkout.workflows
             for job in workflow.jobs
+            if not job.uses
         ]
 
         for path, job in jobs:
-            if job.runner != (usual := mode(other.runner for _, other in jobs)):
+            if job.runner !=(usual := mode(other.runner for _, other in jobs)):
                 yield Finding(
                     message = (
                         f"`{job.id}` runs on `{job.runner}` "

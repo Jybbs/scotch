@@ -117,25 +117,28 @@ def test_the_gate_passes_only_where_every_job_succeeded_or_was_skipped(
             id = "ci-without-coverage"
         ),
         param(
-            "site",
+            "ci",
             {
                 "check" : {
                     "result"  : "success",
-                    "outputs" : {"coverage": "https://example.test/artifacts/2"}
+                    "outputs" : {"coverage": "https://example.test/artifacts/1"}
                 },
-                "links" : {"result": "success", "outputs": {}},
-                "press" : {"result": "success", "outputs": {}}
+                "scope" : {"result": "success", "outputs": {}},
+                "site"  : {
+                    "result"  : "success",
+                    "outputs" : {"coverage": "https://example.test/artifacts/2"}
+                }
             },
-            id = "site-with-coverage"
+            id = "ci-with-the-sites-coverage"
         ),
         param(
-            "site",
+            "ci",
             {
-                "check" : {"result": "success", "outputs": {}},
-                "links" : {"result": "skipped", "outputs": {}},
-                "press" : {"result": "failure", "outputs": {}}
+                "check" : {"result": "skipped", "outputs": {}},
+                "scope" : {"result": "success", "outputs": {}},
+                "site"  : {"result": "failure", "outputs": {}}
             },
-            id = "site-without-coverage"
+            id = "ci-with-the-site-alone-failing"
         ),
         *(
             param(

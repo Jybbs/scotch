@@ -5,4 +5,7 @@
 The [coverage report]({{ coverage }}) shows each line the suite leaves out.
 {% endif %}
 {%- endwith %}
+{%- if run.needs.site and run.needs.site.outputs.coverage %}
+The [site's coverage report]({{ run.needs.site.outputs.coverage }}) shows each line the site's suite leaves out.
+{% endif %}
 {%- endblock %}

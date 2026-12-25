@@ -315,58 +315,166 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             FilterCheck,
-            [(".github/workflows/ci.yml", "'!docs/pages/**'", "'!src/**'")],
+            [(".github/filters.toml", '"!docs/pages/**"', '"!src/**"')],
             [
                 (
                     f"src/scotch/{path}",
-                    None,
-                    "No workflow ending on a gate fires on a pull request "
-                    "changing the file"
+                    None, "No filter of `.github/filters.toml` matches the file"
                 )
                 for path in ("cli/run.py", "docs/stops.toml")
             ],
-            id = "tracked-file-firing-nothing"
+            id = "tracked-file-matching-no-filter"
         ),
         param(
             FilterCheck,
-            [(".github/workflows/site.yml", "      - rust/**\n", "")],
+            [(
+                ".github/filters.toml", '    "docs/**",\n    "rust/**"\n',
+                '    "docs/**"\n'
+            )],
             [
                 (
-                    ".github/workflows/site.yml", None,
-                    f"The `pull_request` filter leaves out `rust/{path}`, "
-                    "which every gated workflow builds from"
+                    ".github/filters.toml", None,
+                    f"The `site` filter leaves out `rust/{path}`, "
+                    "which every filtered job builds from"
                 )
                 for path in ("Cargo.toml", "src/boards.rs")
             ],
-            id = "crate-firing-one-workflow"
-        ),
-        param(
-            FilterCheck,
-            [(".github/workflows/site.yml", "      - .mise/mise.lock\n", "")],
-            [(
-                ".github/workflows/site.yml",
-                None,
-                "The `pull_request` filter leaves out `.mise/mise.lock`, "
-                "which every gated workflow builds from"
-            )],
-            id = "untracked-pin-firing-one-workflow"
+            id = "crate-missing-from-one-filter"
         ),
         *[
             param(
                 FilterCheck,
-                [(".github/workflows/site.yml", f"      - {path}\n", "")],
+                [(".github/filters.toml", f'    "{path}",\n', "")],
                 [(
-                    ".github/workflows/site.yml", None,
-                    f"The `pull_request` filter leaves out `{path}`, "
-                    "which every gated workflow builds from"
+                    ".github/filters.toml", None,
+                    f"The `site` filter leaves out `{path}`, "
+                    "which every filtered job builds from"
                 )],
-                id = f"{kind}-firing-one-workflow"
+                id = f"{kind}-missing-from-one-filter"
             )
             for kind, path in (
+                ("untracked-pin", ".mise/mise.lock"),
                 ("action", ".github/actions/provision/action.yml"),
                 ("config", ".mise/config.toml")
             )
         ],
+        param(
+            FilterCheck,
+            [
+                (
+                    ".github/workflows/ci.yml",
+                    "      site: ${{ steps.scope.outputs.site }}\n",
+                    "      docs: ${{ steps.scope.outputs.docs }}\n"
+                    "      site: ${{ steps.scope.outputs.site }}\n"
+                ),
+                (
+                    ".github/workflows/ci.yml", "needs.scope.outputs.site == 'true'",
+                    "needs.scope.outputs.docs == 'true'"
+                )
+            ],
+            [
+                (
+                    ".github/workflows/ci.yml",
+                    None,
+                    "`site` runs on `docs`, which no filter names or `scope` does "
+                    "not hand on"
+                ),
+                (".github/filters.toml", None, "No job runs on the `site` filter")
+            ],
+            id = "job-on-an-unknown-filter"
+        ),
+        param(
+            FilterCheck,
+            [(
+                ".github/workflows/ci.yml",
+                "      site: ${{ steps.scope.outputs.site }}\n",
+                ""
+            )],
+            [(
+                ".github/workflows/ci.yml",
+                None,
+                "`site` runs on `site`, which no filter names or `scope` does not "
+                "hand on"
+            )],
+            id = "job-on-an-output-not-handed-on"
+        ),
+        param(
+            FilterCheck,
+            [(
+                ".github/workflows/ci.yml", "    name: Site\n    needs: scope\n",
+                "    name: Site\n"
+            )],
+            [(
+                ".github/workflows/ci.yml",
+                None,
+                "`site` runs on `site`, which no filter names or `scope` does not "
+                "hand on"
+            )],
+            id = "job-not-needing-the-output-giver"
+        ),
+        param(
+            FilterCheck,
+            [(
+                ".github/filters.toml", "check = [\n",
+                'docs = [\n    "**"\n]\ncheck = [\n'
+            )],
+            [(".github/filters.toml", None, "No job runs on the `docs` filter")],
+            id = "filter-no-job-runs-on"
+        ),
+        param(
+            GateCheck,
+            [(".github/workflows/warm.yml", "  push:\n", "  pull_request:\n  push:\n")],
+            [(
+                ".github/workflows/warm.yml", None,
+                "`ci.yml` reports a pull request's gate too"
+            )],
+            id = "second-gate"
+        ),
+        *[
+            param(
+                GateCheck,
+                [(
+                    ".github/workflows/ci.yml", "  pull_request:\n",
+                    f"  pull_request:\n    {key}:\n      - rust/**\n"
+                )],
+                [(
+                    ".github/workflows/ci.yml",
+                    None,
+                    "The `pull_request` trigger filters paths, so the gate reports "
+                    "on only some pull requests"
+                )],
+                id = f"gate-under-{key}"
+            )
+            for key in ("paths", "paths-ignore")
+        ],
+        param(
+            GateCheck,
+            [(
+                ".github/workflows/site.yml",
+                "name: Site\n",
+                (
+                    "  scoresheet:\n    name: 🖋️ Scoresheet\n    steps:\n"
+                    "      - run: mise run gha:scoresheet\nname: Site\n"
+                )
+            )],
+            [(
+                ".github/workflows/site.yml", None,
+                "The called workflow ends on a gate of its own"
+            )],
+            id = "gate-in-a-called-workflow"
+        ),
+        param(
+            GateCheck,
+            [(
+                ".github/workflows/site.yml", "  workflow_call:",
+                "  workflow_call:\n  workflow_dispatch:"
+            )],
+            [(
+                ".github/workflows/site.yml", None,
+                "The workflow ends on no gate job running `gha:scoresheet`"
+            )],
+            id = "called-workflow-with-another-trigger-and-no-gate"
+        ),
         param(
             GateCheck,
             [(
@@ -465,14 +573,14 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         param(
             DraftCheck,
             [(
-                ".github/workflows/site.yml",
-                "  press:\n    if: ${{ !github.event.pull_request.draft }}\n",
-                "  press:\n"
+                ".github/workflows/ci.yml",
+                "  scope:\n    if: ${{ !github.event.pull_request.draft }}\n",
+                "  scope:\n"
             )],
             [(
-                ".github/workflows/site.yml",
+                ".github/workflows/ci.yml",
                 None,
-                "The job `press` does not skip a draft under "
+                "The job `scope` does not skip a draft under "
                 "`!github.event.pull_request.draft`"
             )],
             id = "unguarded-row"
@@ -480,17 +588,17 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         param(
             DraftCheck,
             [(
-                ".github/workflows/site.yml",
-                "  press:\n    if: ${{ !github.event.pull_request.draft }}\n",
+                ".github/workflows/ci.yml",
+                "  scope:\n    if: ${{ !github.event.pull_request.draft }}\n",
                 (
-                    "  press:\n    if: ${{ always() && "
+                    "  scope:\n    if: ${{ always() && "
                     "!github.event.pull_request.draft }}\n"
                 )
             )],
             [(
-                ".github/workflows/site.yml",
+                ".github/workflows/ci.yml",
                 None,
-                "The job `press` does not skip a draft under "
+                "The job `scope` does not skip a draft under "
                 "`!github.event.pull_request.draft`"
             )],
             id = "row-guard-joined-to-always"
@@ -498,8 +606,25 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         param(
             DraftCheck,
             [(
+                ".github/workflows/ci.yml", "needs.scope.outputs.check == 'true'",
+                "github.actor == 'mona'"
+            )],
+            [(
                 ".github/workflows/ci.yml",
-                "  check:\n    if: ${{ !github.event.pull_request.draft }}\n",
+                None,
+                "The job `check` does not skip a draft under "
+                "`!github.event.pull_request.draft`"
+            )],
+            id = "row-guard-with-another-condition"
+        ),
+        param(
+            DraftCheck,
+            [(
+                ".github/workflows/ci.yml",
+                (
+                    "  check:\n    if: ${{ !github.event.pull_request.draft && "
+                    "needs.scope.outputs.check == 'true' }}\n"
+                ),
                 "  check:\n"
             )],
             [(
@@ -700,22 +825,22 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             DeployCheck,
-            [(".github/workflows/site.yml", "      - .mise/tasks/rs/wasm\n", "")],
+            [(".github/filters.toml", '    ".mise/tasks/rs/wasm",\n', "")],
             [(
-                ".github/workflows/site.yml",
+                ".github/filters.toml",
                 None,
-                "No `pull_request` filter starting `site.yml` matches "
+                "No `site` filter starting `site.yml` matches "
                 "`.mise/tasks/rs/wasm`, which its jobs build from"
             )],
             id = "task-file-of-a-dependency-in-site"
         ),
         param(
             DeployCheck,
-            [(".github/workflows/site.yml", "      - .mise/bin/**\n", "")],
+            [(".github/filters.toml", '    ".mise/bin/**",\n', "")],
             [
                 (
-                    ".github/workflows/site.yml", None,
-                    "No `pull_request` filter starting `site.yml` matches "
+                    ".github/filters.toml", None,
+                    "No `site` filter starting `site.yml` matches "
                     f"`.mise/bin/{name}`, which its jobs build from"
                 )
                 for name in ("prose", "pytest")
@@ -741,21 +866,22 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         *[
             param(
                 DeployCheck,
+                [(source, before, added.format(glob=glob, line=line) + before)],
                 [(
-                    f".github/workflows/{workflow}.yml",
-                    f"{after}:\n",
-                    f"      - {line}\n{after}:\n"
-                )],
-                [(
-                    f".github/workflows/{workflow}.yml",
-                    None,
-                    f"The `{event}` filter's `{glob}` matches no tracked file"
+                    source, None,
+                    f"The `{label}` filter's `{glob}` matches no tracked file"
                 )],
                 id = f"{kind}-glob-in-{workflow}"
             )
-            for workflow, event, after in (
-                ("deploy", "push", "  workflow_dispatch"),
-                ("site", "pull_request", "    types")
+            for workflow, label, source, before, added in (
+                (
+                    "deploy", "push", ".github/workflows/deploy.yml",
+                    "  workflow_dispatch:\n", "      - {line}\n"
+                ),
+                (
+                    "site", "site", ".github/filters.toml",
+                    '    "docs/**",\n', '    "{glob}",\n'
+                )
             )
             for kind, line, glob in (
                 ("negated", "'!src/gone.py'", "!src/gone.py"),
@@ -1434,10 +1560,7 @@ def scan(check: type[Check], sample: Sample) -> list[tuple[Path, int | None, str
         ),
         param(
             RulesetCheck,
-            [
-                (".github/workflows/ci.yml", "  pull_request:\n", "  push:\n"),
-                (".github/workflows/site.yml", "  pull_request:\n", "  push:\n")
-            ],
+            [(".github/workflows/ci.yml", "  pull_request:\n", "  push:\n")],
             [(
                 ".github/rulesets/main.json",
                 None,
@@ -3049,9 +3172,9 @@ def test_the_site_filter_leaves_out_the_sources_of_the_repo_audit(
     sample : Sample
 ):
     """
-    Asserts that a step of `site.yml` running `repo:audit`, whose
-    `sources` take in the whole repository, draws no finding for a file its
-    `pull_request` filter leaves out.
+    Asserts that a step of `site.yml` running `repo:audit`, whose `sources`
+    take in the whole repository, draws no finding for a file the `site`
+    filter leaves out.
     """
     sample.edit(
         ".github/workflows/site.yml",
