@@ -3,8 +3,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}${{ case(github.event.pull_request.draft == true, '-draft', '') }}
 jobs:
   check:
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ !github.event.pull_request.draft && needs.scope.outputs.check == 'true' }}
     name: ${{ matrix.name }}
+    needs: scope
     outputs:
       coverage: ${{ steps.coverage.outputs.artifact-url }}
     permissions:
@@ -96,10 +97,36 @@ jobs:
             task: rs:test
             tools: cargo-nextest jq mr-boxington python ripgrep rust uv
     timeout-minutes: 15
+  scope:
+    if: ${{ !github.event.pull_request.draft }}
+    name: 🧭 Scope
+    outputs:
+      check: ${{ steps.scope.outputs.check }}
+      site: ${{ steps.scope.outputs.site }}
+    permissions:
+      contents: read
+      pull-requests: read
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Install the tools
+        uses: $/.github/actions/provision
+        with:
+          tools: gh
+      - name: Choose the checks the changed files call for
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+        id: scope
+        run: .mise/tasks/gha/scope.py
+    timeout-minutes: 5
   scoresheet:
     if: ${{ always() && !github.event.pull_request.draft }}
     name: 🖋️ Scoresheet
-    needs: check
+    needs:
+      - check
+      - scope
+      - site
     runs-on: ubuntu-26.04
     steps:
       - name: Install the tools
@@ -118,15 +145,14 @@ jobs:
           REPORTS: ${{ runner.temp }}/reports
         run: mise run gha:scoresheet
     timeout-minutes: 5
+  site:
+    if: ${{ !github.event.pull_request.draft && needs.scope.outputs.site == 'true' }}
+    name: 🌐 Site
+    needs: scope
+    uses: $/.github/workflows/site.yml
 name: ♟️ CI
 on:
   pull_request:
-    paths:
-      - '**'
-      - '!docs/.vitepress/**'
-      - '!docs/pages/**'
-      - '!docs/public/**'
-      - '!tests/site/**'
     types:
       - opened
       - ready_for_review

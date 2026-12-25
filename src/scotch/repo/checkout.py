@@ -14,6 +14,7 @@ from itertools       import chain
 from pathlib         import Path
 from pydantic        import BaseModel, InstanceOf
 from subprocess      import run
+from tomllib         import loads
 
 from scotch.docs.inventory import Outputs
 from scotch.docs.stops     import Stops
@@ -29,6 +30,7 @@ from scotch.repo.schemas    import (
     Action,
     CargoConfig,
     Crate,
+    Job,
     License,
     Lock,
     MiseConfig,
@@ -37,6 +39,7 @@ from scotch.repo.schemas    import (
     Site,
     Step,
     Task,
+    Trigger,
     Usage,
     Validation,
     Workflow
@@ -82,14 +85,15 @@ class Checkout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         Pairs each pull-request workflow with the name of each check its
         rows report and each task the check's leg runs, leaving out a task
         another task of that leg depends on, such as the `site:install` a
-        row runs ahead of `mise run --skip-deps site:links`.
+        row runs ahead of `mise run --skip-deps site:links`. A row calling
+        a workflow reports each of that workflow's checks under its own name.
         """
         depends = {task.name: set(task.depends) for task in self.tasks}
         legs    = [
             (workflow, name, task)
             for workflow in self.requested
             for job in workflow.rows
-            for name, task in job.checks
+            for name, task in self.reports(job)
         ]
         return tuple(
             (workflow, name, task)
@@ -99,6 +103,22 @@ class Checkout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
                 for peer, label, other in legs
                 if peer is workflow and label == name
             )
+        )
+
+    def reports(self, job: Job) -> tuple[tuple[str, str], ...]:
+        """
+        Pairs the name of each check `job` reports with each task it runs,
+        reading the rows of the workflow it calls where it calls one.
+        """
+        if not job.uses:
+            return job.checks
+
+        return tuple(
+            (f"{job.name} / {name}", task)
+            for workflow in self.workflows
+            if workflow.path.name == Path(job.uses).name
+            for row in workflow.rows
+            for name, task in row.checks
         )
 
     @cached_property
@@ -114,6 +134,22 @@ class Checkout(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         Reads the crate's `Cargo.toml` that `[tool.maturin]` names.
         """
         return Crate.read(self.root / self.pyproject.crate)
+
+    @cached_property
+    def filters(self) -> dict[str, Trigger]:
+        """
+        Reads the patterns `.github/filters.toml` lists under each name a
+        job of `♟️ CI` runs on.
+        """
+        listed = loads(self.filtering.read_text(encoding="utf-8"))
+        return {name: Trigger(paths=paths) for name, paths in listed.items()}
+
+    @property
+    def filtering(self) -> Path:
+        """
+        Reads the path of `.github/filters.toml`.
+        """
+        return self.root / ".github" / "filters.toml"
 
     @cached_property
     def labels(self) -> Labels:

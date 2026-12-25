@@ -1251,14 +1251,24 @@ class Job(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True)
     The jobs the job waits for, whether `needs` names one or a list.
     """
 
-    runner: str = Field(alias="runs-on")
+    outputs: dict[str, str] = {}
     """
-    The runner image the job runs on.
+    The outputs the job hands the jobs that need it.
+    """
+
+    runner: str = Field("", alias="runs-on")
+    """
+    The runner image the job runs on, empty where the job calls a workflow.
     """
 
     steps: tuple[Step, ...] = ()
     """
     The steps the job runs.
+    """
+
+    uses: str = ""
+    """
+    The workflow the job calls, empty where the job runs steps of its own.
     """
 
     draft: ClassVar[str] = "!github.event.pull_request.draft"
@@ -1434,6 +1444,13 @@ class Workflow(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=
     The name GitHub shows for the workflow, which its checks list shows
     ahead of the name of each check its jobs report.
     """
+
+    @property
+    def called(self) -> bool:
+        """
+        Reads whether the workflow runs only where another one calls it.
+        """
+        return self.triggers.keys() == {"workflow_call"}
 
     @property
     def gate(self) -> Job | None:
