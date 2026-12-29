@@ -525,6 +525,13 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     """
 
 
+def stylesheet(dark: str, light: str) -> str:
+    """
+    Pairs the light and dark rules of a standalone SVG.
+    """
+    return f"<style>{light}@media (prefers-color-scheme:dark){{{dark}}}</style>"
+
+
 class Identity(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     The palette, the faces, the roles, the card's size, and the tagline the
@@ -590,6 +597,23 @@ class Identity(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             for part in ("faces", "palette", "roles")
         }
 
+    def nameplate(self) -> str:
+        """
+        Writes the README nameplate's colors in both schemes, leaving the
+        paths and motion in the SVG.
+        """
+        def rules(scheme: Literal["dark", "light"]) -> str:
+            """
+            Sets one custom property per role the nameplate uses.
+            """
+            colors = ";".join(
+                f"--sc-{role.replace('_', '-')}:{self.colored(role, scheme).hex}"
+                for role in ("page", "ink", "run", "mark_accent")
+            )
+            return f"svg{{{colors}}}"
+
+        return stylesheet(rules("dark"), rules("light"))
+
     def schemed(self, svg: str) -> str:
         """
         Colors an SVG drawn in `currentColor` and custom-property roles in
@@ -616,10 +640,6 @@ class Identity(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
                 )
             )
 
-        style = (
-            f"<style>{rules('light')}"
-            f"@media (prefers-color-scheme:dark){{{rules('dark')}}}</style>"
-        )
         cleaned = sub(r'fill="(?:currentColor|var\(--sc-[\w-]+\))" ', "", rest)
 
-        return f"{head}>{style}{cleaned}"
+        return f"{head}>{stylesheet(rules('dark'), rules('light'))}{cleaned}"

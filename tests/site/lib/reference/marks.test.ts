@@ -70,8 +70,26 @@ describe('the nameplate', () => {
     const [, width, label] = /^<svg [^>]*\swidth="(\d+)"[^>]*\saria-label="([^"]+)"/u.exec(drawn)!
     const tag = `<img src="../docs/assets/nameplate.svg" alt="${label}" width="${width}">`
     expect(read('.github/README.md')).toContain(tag)
-    expect(drawn).toContain('--c3:rgb(22, 85, 135)')
-    expect(drawn).toContain('--c3:rgb(141, 176, 210)')
+  })
+
+  it('uses both colors of the wordmark for the split S and the letters', () => {
+    const drawn = read('docs/assets/nameplate.svg')
+    const paths = [...drawn.matchAll(/<path d="([^"]+)"[^>]*style="fill:var\(--sc-([\w-]+)\)"/gu)]
+    expect(paths.map(([, d, role]) => [d, role])).toEqual([
+      [MARKS.wordmark.paths[0], 'run'],
+      [MARKS.wordmark.paths[1], 'mark-accent'],
+      [MARKS.wordmark.paths[2], 'run'],
+      [MARKS.wordmark.paths[3], 'mark-accent']
+    ])
+  })
+
+  it('loops only when the reader allows motion', () => {
+    const drawn = read('docs/assets/nameplate.svg')
+    const loops = [...drawn.matchAll(/class="a(\w+)"/gu)].map(([, id]) => `.a${id}{animation:k${id} 9000ms linear infinite}`)
+    const motion = `@media (prefers-reduced-motion:no-preference){${loops.join('')}}`
+    expect(loops.length).toBeGreaterThan(0)
+    expect(drawn).toContain(motion)
+    expect(drawn.replace(motion, '')).not.toContain('animation:')
   })
 })
 

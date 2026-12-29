@@ -520,6 +520,11 @@ class Outputs(RootModel[list[Output]]):
                     for scheme in ("dark", "light")
                 ),
                 Region(
+                    name   = "colors",
+                    path   = Path("docs/assets/nameplate.svg"),
+                    render = identity.nameplate
+                ),
+                Region(
                     name   = "badges",
                     path   = readme,
                     render = partial(project.badges, readme)

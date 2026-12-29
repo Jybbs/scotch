@@ -6,6 +6,8 @@ The mark, the wordmark, and the lockup are drawn from one counterchanged, diagon
 
 One two-tone S sets every mark, from the tab of a browser to the card a shared link shows. Heights of 32 pixels and below use a bolder small-size optical cut with a wider split channel and broader crowns, while display sizes pair the full cut with matching cobalt accents on the wordmark's `t` and `h`.
 
+The README nameplate uses the same wordmark. `mise run docs:render` sets its background, text, and two wordmark colors from the [palette and roles](palette.md) in both schemes, leaving the animation and its reduced-motion setting intact.
+
 <!-- marks -->
 | **Mark** | **Width** | **Height** | **Where** |
 |---|---|---|---|
