@@ -32,7 +32,7 @@ from sys            import get_int_max_str_digits, maxunicode
 from unicodedata    import category
 
 from scotch.games.readers import (
-    STANDARD, fens, keys, placed, polyglot, reach, read, scored, trails
+    STANDARD, fens, keys, pgn, placed, polyglot, reach, read, scored, trails
 )
 from scotch.games.schemas import Game
 
@@ -359,14 +359,40 @@ def test_keys_reads_a_key_for_each_position_it_can_reach(
 
 
 @mark.parametrize(
+    "headers",
+    [
+        '[White "Alice"] [Black "Bob"]',
+        r'[Event "A \"quote\" and \\ and \q"][Site "a\"] b"]',
+        '  [White "Alice" ]\t[White "Eve"] [Black "Bob"\t',
+        '[Event "A"] [broken] [Site "ignored"]',
+        '[Site "an "inner" quote"]'
+    ]
+)
+def test_tag_pairs_read_and_export_as_python_chess_writes_them(headers: str):
+    """
+    Compares the tag pairs and their escaping with python-chess on input and
+    export, including lines with several pairs or a malformed suffix.
+    """
+    text = f"{headers}\n\n1. e4 *\n"
+    [(tags, moves, _, _)] = read(text)
+    expected              = read_game(StringIO(text))
+
+    assert tags == list(expected.headers.items())
+    assert pgn(tags, moves) == str(expected)
+
+
+@mark.parametrize(
     "text",
     [
         param("1. e4 hello e5 Qh9 *\n", id="words-naming-no-move"),
         param("[hello\n1. e4 *\n", id="line-holding-no-tag-pair"),
         param(
-            "1. e4 Qh5 ) e5 *\n",
+            "1. e4 Qh5 ) e5 1-0\n",
             id = "stray-close-past-an-illegal-move-stays-skipped"
         ),
+        param("1. e4 Qh5 (0-1) ) 1-0\n", id="nested-result-after-an-error"),
+        param('[Result "0-1"]\n\n1. e4 Qh5 ) 1-0\n', id="keep-explicit-result"),
+        param('1. e4 *\n\n  [Event "B"]\n\n1. d4 *\n', id="indented-next-game"),
         param("( 1. e4 ) e5 *\n", id="open-before-any-move"),
         param("1. e4 {a\n\nb} e5 *\n", id="comment-across-a-blank-line"),
         param(

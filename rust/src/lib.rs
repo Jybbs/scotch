@@ -1,5 +1,5 @@
 //! Reads chess games out of Portable Game Notation (PGN) text as
-//! python-chess 1.11.2's reader reads them and keys each position they reach
+//! python-chess 2.1.0's reader reads them and keys each position they reach
 //! by its Polyglot Zobrist hash, for Scotch's command line through `PyO3`
 //! and for its site through `wasm-bindgen`, and holds the positions of the
 //! stored games a game is matched against.
@@ -170,7 +170,7 @@ pub fn pgn(
     let mut lines: Vec<String> = held
         .pairs()
         .into_iter()
-        .map(|(name, value)| format!("[{name} \"{value}\"]"))
+        .map(|(name, value)| Tags::line(&name, &value))
         .collect();
 
     lines.push(String::new());
