@@ -4,11 +4,31 @@ import type { Mosaic } from '../../../../docs/.vitepress/lib/front/mosaic.ts'
 import { SPRITE_TUNING, glyphsOf, spritesOf } from '../../../../docs/.vitepress/lib/front/sprites.ts'
 import { DRAWINGS, type Piece } from '../../../../docs/.vitepress/lib/site/pieces.ts'
 
-const INK = { glyph: 0.5, page: 'white', stored: 'blue', strength: 0.25, submitted: 'red' }
-const WHOLE = { angle: 0, at: 0, black: 'q', cut: false, drift: 0, left: 0, light: true, top: 0, white: 'K' }
-const CUT = { ...WHOLE, cut: true, light: false, outside: [8, 8], within: [2, 2] }
-const BOX = { height: 10, width: 10, x: 0, y: 0 }
-const MOSAIC = { box: BOX, cells: [WHOLE, CUT], path: 'M0 0H10V10Z', rings: [], size: 10 }
+const INK = { accent: 'blue', glyph: 0.5, page: 'white', run: 'red', strength: 0.25 }
+const BASE = { angle: 0, at: 0, cut: false, drift: 0, piece: 'K', top: 0, x: 5, y: 5 }
+const WHOLE_RUN = { ...BASE, left: 0, parts: [{ at: [5, 5], piece: 'K', tone: 'run' }], tone: 'run' }
+const WHOLE_ACCENT = { ...BASE, left: 10, parts: [{ at: [5, 5], piece: 'q', tone: 'accent' }], piece: 'q', tone: 'accent' }
+const CUT_SINGLE = { ...BASE, cut: true, left: 20, parts: [{ at: [7, 3], piece: 'K', tone: 'run' }], tone: 'run' }
+const CUT_SEAM = {
+  ...BASE,
+  cut: true,
+  left: 30,
+  parts: [
+    { at: [7, 3], piece: 'K', tone: 'run' },
+    { at: [3, 7], piece: 'q', tone: 'accent' }
+  ],
+  tone: 'run'
+}
+const BOX = { height: 10, width: 40, x: 0, y: 0 }
+const PATHS = { accent: 'M10 0H20V10H10Z M30 0L40 10H30Z', run: 'M0 0H10V10H0Z M20 0H30V10Z M30 0H40V10Z' }
+const MOSAIC = {
+  box: BOX,
+  cells: [WHOLE_RUN, WHOLE_ACCENT, CUT_SINGLE, CUT_SEAM],
+  path: `${PATHS.run} ${PATHS.accent}`,
+  paths: PATHS,
+  rings: [],
+  size: 10
+}
 const PAD = 3
 const RATIO = 2
 const SCALE = 3
@@ -56,28 +76,43 @@ describe('spritesOf', () => {
     const made = drawn()
     expect(made.map(({ pad, side }) => [pad, side])).toEqual([
       [PAD, SIDE],
+      [PAD, SIDE],
+      [PAD, SIDE],
       [PAD, SIDE]
     ])
     expect(made[0]!.canvas.width).toBe(72)
   })
 
-  it('fills a whole cell in the game its shade names, rounded within its margin, and sets its piece in the middle', () => {
-    const { canvas } = drawn()[0]!
+  it('fills each whole cell in its landing ink, rounded within its margin, and sets its piece in the middle', () => {
+    const made = drawn()
     const size = SIDE * SPRITE_TUNING.whole
-    expect(canvas.getContext('2d')!.getImageData(0, 0, 1, 1).data[3]).toBe(0)
-    expect(pixelAt(canvas, 1, 1)[3]).toBe(0)
-    expect(pixelAt(canvas, SIDE / 2, 3)).toEqual(TINTED.red)
-    expect(drawnOver(canvas, TINTED.red, [(SIDE - size) / 2, (SIDE - size) / 2, size, size])).toBeGreaterThan(0)
+    for (const [index, tint] of [
+      [0, TINTED.red],
+      [1, TINTED.blue]
+    ] as const) {
+      const { canvas } = made[index]!
+      expect(canvas.getContext('2d')!.getImageData(0, 0, 1, 1).data[3]).toBe(0)
+      expect(pixelAt(canvas, 1, 1)[3]).toBe(0)
+      expect(pixelAt(canvas, SIDE / 2, 3)).toEqual(tint)
+      expect(drawnOver(canvas, tint, [(SIDE - size) / 2, (SIDE - size) / 2, size, size])).toBeGreaterThan(0)
+    }
   })
 
-  it("clips a cut cell along the mark's outline, its white piece within and its black outside", () => {
-    const { canvas } = drawn()[1]!
+  it('clips a single-tone cut cell strictly to its subpath, leaving outside the mark clear', () => {
+    const { canvas } = drawn()[2]!
     const size = SIDE * SPRITE_TUNING.cut
-    expect(pixelAt(canvas, 24, 6)).toEqual(TINTED.blue)
-    expect(pixelAt(canvas, 6, 24)).toEqual(TINTED.red)
-    expect(drawnOver(canvas, TINTED.blue, [16, 8, 10, 6])).toBe(0)
-    expect(drawnOver(canvas, TINTED.blue, [2 * SCALE - size / 2 + 8, 2 * SCALE - size / 2, size - 8, size - 8])).toBeGreaterThan(0)
-    expect(drawnOver(canvas, TINTED.red, [8 * SCALE - size / 2, 8 * SCALE - size / 2 + 6, size - 6, size - 6])).toBeGreaterThan(0)
+    expect(pixelAt(canvas, 24, 3)).toEqual(TINTED.red)
+    expect(pixelAt(canvas, 6, 24)[3]).toBe(0)
+    expect(drawnOver(canvas, TINTED.red, [7 * SCALE - size / 2, 3 * SCALE - size / 2, size, size])).toBeGreaterThan(0)
+  })
+
+  it('clips a seam cut cell cleanly between both mark inks, each side holding its own piece', () => {
+    const { canvas } = drawn()[3]!
+    const size = SIDE * SPRITE_TUNING.cut
+    expect(pixelAt(canvas, 24, 3)).toEqual(TINTED.red)
+    expect(pixelAt(canvas, 22, 27)).toEqual(TINTED.blue)
+    expect(drawnOver(canvas, TINTED.red, [7 * SCALE - size / 2, 3 * SCALE - size / 2, size, size])).toBeGreaterThan(0)
+    expect(drawnOver(canvas, TINTED.blue, [3 * SCALE - size / 2, 7 * SCALE - size / 2, size, size])).toBeGreaterThan(0)
   })
 })
 

@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
-import { MOSAIC_TUNING, insideOf, mosaicOf, ringsOf } from '../../../../docs/.vitepress/lib/front/mosaic.ts'
+import { MOSAIC_TUNING, type Mosaic, insideOf, mosaicOf, ringsOf } from '../../../../docs/.vitepress/lib/front/mosaic.ts'
 
 const SQUARE = '<svg viewBox="0 0 50 50"><path d="M0 0H50V50H0Z"/></svg>'
 const TRIANGLE = '<svg viewBox="0 0 50 50"><path d="M0 0L50 50H0Z"/></svg>'
+const SPLIT_HALF =
+  '<svg viewBox="0 0 50 50"><path fill="currentColor" d="M0 0H25V50H0Z"/><path data-role="mark_accent" fill="var(--sc-mark-accent)" d="M25 0H50V50H25Z"/></svg>'
+const SPLIT_SEAM =
+  '<svg viewBox="0 0 25 25"><path fill="currentColor" d="M0 0L25 25H0Z"/><path data-role="mark_accent" fill="var(--sc-mark-accent)" d="M0 0H25V25Z"/></svg>'
+
+function toneNear(mosaic: Mosaic, x: number, y: number): string {
+  return mosaic.cells.find((cell) => x >= cell.left && x < cell.left + mosaic.size && y >= cell.top && y < cell.top + mosaic.size)!.tone
+}
 
 describe('ringsOf', () => {
   it('reads each closed ring of a path in absolute commands', () => {
@@ -58,38 +66,55 @@ describe('insideOf', () => {
 })
 
 describe('mosaicOf', () => {
-  it('reads the box and every path the drawing writes', () => {
-    const split = '<svg viewBox="0 0 50 50"><path d="M0 0H25V50H0Z"/><path d="M25 0H50V50H25Z"/></svg>'
-    const mosaic = mosaicOf(split)
+  it('reads the box and separates lead and accent paths the drawing writes', () => {
+    const mosaic = mosaicOf(SPLIT_HALF)
     expect(mosaic.box).toEqual({ height: 50, width: 50, x: 0, y: 0 })
+    expect(mosaic.paths).toEqual({ accent: 'M25 0H50V50H25Z', run: 'M0 0H25V50H0Z' })
     expect(mosaic.path).toBe('M0 0H25V50H0Z M25 0H50V50H25Z')
     expect(mosaic.size).toBe(MOSAIC_TUNING.cell)
     expect(mosaic.cells).toHaveLength(4)
+    expect(mosaic.cells.filter((cell) => cell.left === 0).map((cell) => cell.tone)).toEqual(['run', 'run'])
+    expect(mosaic.cells.filter((cell) => cell.left === 25).map((cell) => cell.tone)).toEqual(['accent', 'accent'])
   })
 
-  it('fills every cell the mark covers whole with two different pieces, a white and a black', () => {
+  it('fills every whole cell with one chess piece and its landing tone', () => {
     const { cells } = mosaicOf(SQUARE)
     expect(cells).toHaveLength(4)
     for (const cell of cells) {
       expect(cell.cut).toBe(false)
-      expect(cell.white).toMatch(/^[KQRBNP]$/u)
-      expect(cell.black).toBe(cell.black.toLowerCase())
-      expect(cell.black.toUpperCase()).not.toBe(cell.white)
+      expect(cell.tone).toBe('run')
+      expect(cell.piece).toMatch(/^[KQRBNPkqrbnp]$/u)
+      expect(cell.parts).toEqual([{ at: [MOSAIC_TUNING.cell / 2, MOSAIC_TUNING.cell / 2], piece: cell.piece, tone: 'run' }])
     }
   })
 
-  it("cuts a cell the outline crosses, its white piece in the mark's lower left part", () => {
+  it("cuts a cell the outline crosses, placing its piece in the mark's lower left part", () => {
     const cut = mosaicOf(TRIANGLE).cells.find((cell) => cell.left + cell.top === 0)!
     expect(cut.cut).toBe(true)
-    expect(cut.within![0]).toBeLessThan(cut.outside![0])
-    expect(cut.within![1]).toBeGreaterThan(cut.outside![1])
+    expect(cut.parts).toHaveLength(1)
+    expect(cut.parts[0]!.tone).toBe('run')
+    expect(cut.parts[0]!.at[0]).toBeLessThan(MOSAIC_TUNING.cell / 2)
+    expect(cut.parts[0]!.at[1]).toBeGreaterThan(MOSAIC_TUNING.cell / 2)
   })
 
-  it("sets both pieces of a cut cell the mark fills whole at the cell's middle", () => {
+  it('splits a cell that straddles both tones into two parts with distinct pieces', () => {
+    const [cell] = mosaicOf(SPLIT_SEAM).cells
+    expect(cell!.cut).toBe(true)
+    expect(cell!.parts.map((part) => part.tone)).toEqual(['run', 'accent'])
+    const [runPart, accentPart] = cell!.parts
+    expect(runPart!.at[0]).toBeLessThan(accentPart!.at[0])
+    expect(runPart!.at[1]).toBeGreaterThan(accentPart!.at[1])
+    expect(runPart!.piece.toUpperCase()).not.toBe(accentPart!.piece.toUpperCase())
+  })
+})
+
+describe('mosaicOf layout and split-S mark', () => {
+  it("sets a cut cell's piece at the cell's middle when the mark fills it whole", () => {
     const middle = MOSAIC_TUNING.cell / 2
     for (const cell of mosaicOf(SQUARE, { ...MOSAIC_TUNING, whole: 2 }).cells) {
       expect(cell.cut).toBe(true)
-      expect(cell.outside).toEqual([middle, middle])
+      expect(cell.parts).toHaveLength(1)
+      expect(cell.parts[0]!.at).toEqual([middle, middle])
     }
   })
 
@@ -102,6 +127,31 @@ describe('mosaicOf', () => {
     const order = cells.toSorted((a, b) => a.at - b.at).map((cell) => cell.y)
     expect(order[0]).toBeGreaterThan(order.at(-1)!)
     expect(Math.min(...cells.map((cell) => cell.at))).toBe(MOSAIC_TUNING.first)
+  })
+
+  it('assigns every cell of the split-S mark to the exact subpath where it lands', () => {
+    const mosaic = mosaicOf()
+    const inside = { accent: insideOf(ringsOf(mosaic.paths.accent)), run: insideOf(ringsOf(mosaic.paths.run)) }
+    const opposite = { accent: 'run', run: 'accent' } as const
+
+    expect(mosaic.cells.filter((cell) => cell.tone === 'run').length).toBeGreaterThan(150)
+    expect(mosaic.cells.filter((cell) => cell.tone === 'accent').length).toBeGreaterThan(150)
+
+    const landings = mosaic.cells.flatMap((cell) =>
+      cell.parts.map((part) => {
+        const [px, py] = [cell.left + part.at[0], cell.top + part.at[1]]
+        return [inside[part.tone](px, py), inside[opposite[part.tone]](px, py)] as const
+      })
+    )
+    expect(landings).toAllEqual([true, false])
+    expect([
+      toneNear(mosaic, 110, -560),
+      toneNear(mosaic, 320, -266),
+      toneNear(mosaic, 320, -175),
+      toneNear(mosaic, 530, -210),
+      toneNear(mosaic, 320, -502),
+      toneNear(mosaic, 320, -595)
+    ]).toEqual(['run', 'run', 'run', 'accent', 'accent', 'accent'])
   })
 
   it('lays the mark out the same way on every call', () => {

@@ -1,16 +1,17 @@
 import * as pieces from '../site/pieces.ts'
-import type { Cell, Mosaic } from './mosaic.ts'
+import type { Cell, Mosaic, Tone } from './mosaic.ts'
 
 /**
- * The colors the mosaic is drawn in: the page's and each game's, the share of a
- * game's color laid over the page in a cell, and the opacity of each piece.
+ * The colors the mosaic is drawn in: the page's and the mark's two inks (`run`
+ * and `accent`), the share of each ink laid over the page in a cell, and the
+ * opacity of each piece.
  */
 export interface Ink {
+  accent: string
   glyph: number
   page: string
-  stored: string
+  run: string
   strength: number
-  submitted: string
 }
 
 /**
@@ -43,7 +44,7 @@ export interface SpriteTuning {
 export const SPRITE_TUNING: Readonly<SpriteTuning> = { cut: 0.62, gap: 0.06, margin: 0.1, round: 0.16, whole: 0.84 }
 
 /**
- * Fills a cell's square in a game's color laid over the page's.
+ * Fills a cell's square in one of the mark's inks laid over the page's.
  */
 function fill(context: CanvasRenderingContext2D, color: string, ink: Ink, side: number): void {
   context.fillStyle = ink.page
@@ -64,17 +65,16 @@ function place(context: CanvasRenderingContext2D, glyph: HTMLImageElement, ink: 
 }
 
 /**
- * Draws one cell: a whole cell as one square in one game's color holding its
- * piece, and a cut cell as the square in the other game's color holding the
- * black piece, then the part the mark fills in the first game's color holding
- * the white piece, so the mark's outline divides the two along its own curve.
+ * Draws one cell: clipped to its rounded square and to each inked part's own
+ * outline in the mark, filled with that part's ink (`run` or `accent`) over the
+ * page and holding its piece, leaving everything outside the mark clear.
  */
 function spriteOf(
   cell: Cell,
   glyphs: Readonly<Record<pieces.Piece, HTMLImageElement>>,
   ink: Ink,
   mosaic: Mosaic,
-  outline: Path2D,
+  outlines: Readonly<Record<Tone, Path2D>>,
   ratio: number,
   scale: number,
   tuning: SpriteTuning
@@ -85,27 +85,23 @@ function spriteOf(
   canvas.width = Math.ceil((side + pad * 2) * ratio)
   canvas.height = canvas.width
   const context = canvas.getContext('2d')!
-  const [one, other] = cell.light ? [ink.submitted, ink.stored] : [ink.stored, ink.submitted]
   const gap = side * tuning.gap
+  const size = side * (cell.cut ? tuning.cut : tuning.whole)
 
   context.setTransform(ratio, 0, 0, ratio, pad * ratio, pad * ratio)
   context.beginPath()
   context.roundRect(gap, gap, side - gap * 2, side - gap * 2, side * tuning.round)
   context.clip()
-  if (!cell.cut) {
-    fill(context, one, ink, side)
-    place(context, glyphs[cell.light ? cell.white : cell.black], ink, side * tuning.whole, side / 2, side / 2)
-    return { canvas, pad, side }
+  for (const part of cell.parts) {
+    const [px, py] = part.at
+    context.save()
+    context.setTransform(ratio * scale, 0, 0, ratio * scale, (pad - cell.left * scale) * ratio, (pad - cell.top * scale) * ratio)
+    context.clip(outlines[part.tone], 'nonzero')
+    context.setTransform(ratio, 0, 0, ratio, pad * ratio, pad * ratio)
+    fill(context, ink[part.tone], ink, side)
+    place(context, glyphs[part.piece], ink, size, px * scale, py * scale)
+    context.restore()
   }
-  const [ox, oy] = cell.outside!
-  const [wx, wy] = cell.within!
-  fill(context, other, ink, side)
-  place(context, glyphs[cell.black], ink, side * tuning.cut, ox * scale, oy * scale)
-  context.setTransform(ratio * scale, 0, 0, ratio * scale, (pad - cell.left * scale) * ratio, (pad - cell.top * scale) * ratio)
-  context.clip(outline, 'nonzero')
-  context.setTransform(ratio, 0, 0, ratio, pad * ratio, pad * ratio)
-  fill(context, one, ink, side)
-  place(context, glyphs[cell.white], ink, side * tuning.cut, wx * scale, wy * scale)
   return { canvas, pad, side }
 }
 
@@ -143,6 +139,6 @@ export function spritesOf(
   scale: number,
   tuning: SpriteTuning = SPRITE_TUNING
 ): Sprite[] {
-  const outline = new Path2D(mosaic.path)
-  return mosaic.cells.map((cell) => spriteOf(cell, glyphs, ink, mosaic, outline, ratio, scale, tuning))
+  const outlines: Record<Tone, Path2D> = { accent: new Path2D(mosaic.paths.accent), run: new Path2D(mosaic.paths.run) }
+  return mosaic.cells.map((cell) => spriteOf(cell, glyphs, ink, mosaic, outlines, ratio, scale, tuning))
 }

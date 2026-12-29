@@ -6,6 +6,9 @@ import { LAYER_TUNING, MarkLayer, useMarkLayer } from '../../../../docs/.vitepre
 import { type Mosaic, mosaicOf } from '../../../../docs/.vitepress/lib/front/mosaic.ts'
 import { POUR_TUNING, Pour } from '../../../../docs/.vitepress/lib/front/pour.ts'
 import { glyphsOf } from '../../../../docs/.vitepress/lib/front/sprites.ts'
+import { ROLES, resolve } from '../../../../docs/.vitepress/lib/identity/roles.ts'
+import { identitySheet } from '../../../../docs/.vitepress/lib/identity/sheet.ts'
+import { rolesSheet } from '../../../../docs/.vitepress/lib/identity/roles.ts'
 import { MOTION_KEY, type Motion, useMotion } from '../../../../docs/.vitepress/lib/motion/control.ts'
 import { drawnPixels } from '../../common/pixels.ts'
 
@@ -119,8 +122,38 @@ beforeEach(() => {
   sessionStorage.clear()
 })
 
+/**
+ * Parses a hex color (`#rrggbb`) into its three byte channels.
+ */
+function rgbOf(hex: string): [number, number, number] {
+  const value = Number.parseInt(hex.slice(1), 16)
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255]
+}
+
+/**
+ * Computes the sRGB byte channels of `ink` drawn at `strength` alpha over
+ * `page`, matching canvas 2D alpha compositing.
+ */
+function blended(page: string, ink: string, strength: number): [number, number, number] {
+  const bg = rgbOf(page)
+  const fg = rgbOf(ink)
+  return [0, 1, 2].map((channel) => Math.round(bg[channel]! * (1 - strength) + fg[channel]! * strength)) as [number, number, number]
+}
+
+/**
+ * Installs the identity and role custom properties with `light-dark()` scheme
+ * switching on `:root`, returning a cleanup handle.
+ */
+function installTheme(): HTMLStyleElement {
+  const style = document.createElement('style')
+  style.textContent = `:root { color-scheme: light; } :root.dark { color-scheme: dark; }\n${identitySheet()}${rolesSheet()}`
+  document.head.append(style)
+  return style
+}
+
 afterEach(() => {
   document.body.replaceChildren()
+  document.documentElement.classList.remove('dark')
 })
 
 let glyphs: Awaited<ReturnType<typeof glyphsOf>>
@@ -148,21 +181,74 @@ describe('MarkLayer', () => {
     const layer = new MarkLayer(canvas, glyphs, mosaic)
     layer.pour.advance(0, false, 0, 1)
     layer.paint(true, 1)
-    const { box, size } = mosaic
+    const { box } = mosaic
     const scale = LAYER_TUNING.fill * Math.min(600 / box.height, 800 / box.width)
-    const alphas = mosaic.cells.map(
-      (cell) =>
-        canvas
-          .getContext('2d')!
-          .getImageData(
-            Math.round((800 - box.width * scale) / 2 + (cell.left - box.x) * scale + (size * scale) / 2),
-            Math.round((600 - box.height * scale) / 2 + (cell.top - box.y) * scale + (size * scale) / 2),
-            1,
-            1
-          ).data[3]
-    )
+    const alphas = mosaic.cells.map((cell) => {
+      const [px, py] = cell.parts[0]!.at
+      return canvas
+        .getContext('2d')!
+        .getImageData(
+          Math.round((800 - box.width * scale) / 2 + (cell.left - box.x + px) * scale),
+          Math.round((600 - box.height * scale) / 2 + (cell.top - box.y + py) * scale),
+          1,
+          1
+        ).data[3]
+    })
     expect(alphas.every((alpha) => alpha! > 0)).toBe(true)
   })
+})
+
+describe('MarkLayer inks', () => {
+  const mosaic = mosaicOf()
+
+  it.each([
+    ['light', false],
+    ['dark', true]
+  ] as const)(
+    'lands every cell in the exact resolved %s-scheme mark ink for its subpath and keeps the diagonal split clear',
+    (scheme, dark) => {
+      const style = installTheme()
+      try {
+        document.documentElement.classList.toggle('dark', dark)
+        const { canvas } = canvasOf(800, 600)
+        const strength = LAYER_TUNING.inks[scheme].strength
+        const layer = new MarkLayer(canvas, glyphs, mosaic, {
+          ...LAYER_TUNING,
+          inks: {
+            dark: { glyph: 0, strength: LAYER_TUNING.inks.dark.strength },
+            light: { glyph: 0, strength: LAYER_TUNING.inks.light.strength }
+          }
+        })
+        layer.pour.advance(0, false, 0, 1)
+        layer.paint(dark, 1)
+
+        const { box } = mosaic
+        const scale = LAYER_TUNING.fill * Math.min(600 / box.height, 800 / box.width)
+        const left = (800 - box.width * scale) / 2
+        const top = (600 - box.height * scale) / 2
+        const expected = {
+          accent: blended(resolve(ROLES.page[scheme]), resolve(ROLES.mark_accent[scheme]), strength),
+          run: blended(resolve(ROLES.page[scheme]), resolve(ROLES.run[scheme]), strength)
+        }
+        const context = canvas.getContext('2d')!
+        const pixelAt = (mx: number, my: number): number[] => [
+          ...context.getImageData(Math.round(left + (mx - box.x) * scale), Math.round(top + (my - box.y) * scale), 1, 1).data
+        ]
+
+        for (const cell of mosaic.cells.filter((item) => !item.cut)) {
+          const [r, g, b, a] = pixelAt(cell.x, cell.y)
+          const want = expected[cell.tone]
+          expect(a).toBe(255)
+          expect(Math.abs(r! - want[0])).toBeLessThanOrEqual(2)
+          expect(Math.abs(g! - want[1])).toBeLessThanOrEqual(2)
+          expect(Math.abs(b! - want[2])).toBeLessThanOrEqual(2)
+        }
+        expect(pixelAt(322.5, -384.5)[3]).toBe(0)
+      } finally {
+        style.remove()
+      }
+    }
+  )
 })
 
 describe('MarkLayer on resize', () => {

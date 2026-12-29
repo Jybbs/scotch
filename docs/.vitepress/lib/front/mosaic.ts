@@ -6,43 +6,59 @@ import { seeded } from './random.ts'
 type Box = { height: number; width: number; x: number; y: number }
 
 /**
+ * Which of the mark's two inks fills a region: `run` for the lead paths in
+ * `currentColor`, and `accent` for the cobalt paths marked `mark_accent`.
+ */
+export type Tone = 'accent' | 'run'
+
+/**
+ * One inked region of the mark inside a cell: which of the mark's two inks
+ * fills it, which piece it holds, and where that piece stands inside the cell
+ * in the cell's own units.
+ */
+export interface Part {
+  at: Point
+  piece: Piece
+  tone: Tone
+}
+
+/**
  * One cell of the mosaic, in the mark's own units: its corner and its middle,
- * the white piece and the black piece it holds, whether the mark's outline cuts
- * it, which of its two pieces a whole cell shows, the share of the scroll at
- * which its piece pours in and the angle it pours in along, and its drift, a
- * share between 0 and 1 its course reads. A cut cell also holds where its two
- * pieces stand inside it, the white one in the part the mark fills.
+ * the dominant ink (`run` or `accent`) where it lands in the mark, the piece a
+ * whole cell shows, whether the mark's outline or the seam between its two inks
+ * cuts it, the share of the scroll at which its piece pours in and the angle it
+ * pours in along, its drift (a share between 0 and 1 its course reads), and the
+ * inked parts inside it.
  */
 export interface Cell {
   angle: number
   at: number
-  black: Piece
   cut: boolean
   drift: number
   left: number
-  light: boolean
+  parts: readonly Part[]
+  piece: Piece
+  tone: Tone
   top: number
-  white: Piece
   x: number
   y: number
-  outside?: Point
-  within?: Point
 }
 
 /**
- * Reads whether a point in the mark's own units lies inside the mark.
+ * Reads whether a point in the mark's own units lies inside a path.
  */
 export type Filled = (x: number, y: number) => boolean
 
 /**
  * The mark laid out as cells, in its own units: the box its drawing fills, each
- * cell, its path as the drawing writes it and as the rings that path closes,
- * and the side of one cell.
+ * cell, the combined path and the two ink paths as the drawing writes them, the
+ * rings those paths close, and the side of one cell.
  */
 export interface Mosaic {
   box: Box
   cells: readonly Cell[]
   path: string
+  paths: Readonly<Record<Tone, string>>
   rings: readonly (readonly Point[])[]
   size: number
 }
@@ -75,6 +91,7 @@ export interface MosaicTuning {
  */
 export type Point = readonly [number, number]
 
+const ACCENT_PATH = /\bdata-role="mark_accent"|\bfill="var\(--sc-mark-accent\)"/u
 /**
  * The pieces a cell draws from, each a white piece by its symbol.
  */
@@ -94,51 +111,84 @@ export const MOSAIC_TUNING: Readonly<MosaicTuning> = {
   samples: 6,
   seed: 21,
   spread: 0.9,
-  toward: 0.7,
+  toward: 1,
   turn: 1.4,
   whole: 0.8
 }
+
+type ToneAt = (x: number, y: number) => Tone | undefined
 
 function boxOf(svg: string): Box {
   const [x, y, width, height] = /viewBox="([^"]+)"/u.exec(svg)![1]!.split(' ').map(Number) as number[]
   return { height: height!, width: width!, x: x!, y: y! }
 }
 
+function pathsOf(svg: string): Record<Tone, string> {
+  const accent: string[] = []
+  const run: string[] = []
+  for (const [, attrs] of svg.matchAll(/<path\b([^>]*)>/gu)) {
+    const d = /\bd="([^"]+)"/u.exec(attrs!)?.[1]
+    if (!d) continue
+    if (ACCENT_PATH.test(attrs!)) accent.push(d)
+    else run.push(d)
+  }
+  return { accent: accent.join(' '), run: run.join(' ') }
+}
+
+function toneOf(inside: Readonly<Record<Tone, Filled>>): ToneAt {
+  return (x, y) => (inside.accent(x, y) ? 'accent' : inside.run(x, y) ? 'run' : undefined)
+}
+
 /**
- * Reads where the two pieces of a cut cell stand, each in the middle of the
- * part of the cell it sits in, moved from the cell's middle by `toward` of the
- * way, in the cell's own units.
+ * Reads where a part's piece stands inside a cut cell, in the middle of the
+ * region of that ink, moved from the cell's middle by `toward` of the way, in
+ * the cell's own units. When the region is concave or split across a gap so
+ * the mean lies outside it, snaps to the nearest sample inside the region.
  */
-function centersOf(filled: Filled, left: number, top: number, tuning: MosaicTuning): Point[] {
-  const sums = [
-    [0, 0, 0],
-    [0, 0, 0]
-  ] as [number, number, number][]
+function centerOf(toneAt: ToneAt, tone: Tone, left: number, top: number, tuning: MosaicTuning): Point {
+  const hits: Point[] = []
+  let sx = 0
+  let sy = 0
   for (let a = 0; a < STEPS; a++) {
     for (let b = 0; b < STEPS; b++) {
       const x = ((a + 0.5) * tuning.cell) / STEPS
       const y = ((b + 0.5) * tuning.cell) / STEPS
-      const sum = sums[filled(left + x, top + y) ? 0 : 1]!
-      sum[0] += x
-      sum[1] += y
-      sum[2] += 1
+      if (toneAt(left + x, top + y) !== tone) continue
+      hits.push([x, y])
+      sx += x
+      sy += y
     }
   }
   const middle = tuning.cell / 2
-  return sums.map(([x, y, count]): Point =>
-    count ? [middle + (x / count - middle) * tuning.toward, middle + (y / count - middle) * tuning.toward] : [middle, middle]
-  )
-}
-
-function filledShare(filled: Filled, left: number, top: number, tuning: MosaicTuning): number {
-  const step = tuning.cell / tuning.samples
-  let count = 0
-  for (let a = 0; a < tuning.samples; a++) {
-    for (let b = 0; b < tuning.samples; b++) {
-      if (filled(left + (a + 0.5) * step, top + (b + 0.5) * step)) count++
+  if (hits.length === 0) return [middle, middle]
+  const cx = middle + (sx / hits.length - middle) * tuning.toward
+  const cy = middle + (sy / hits.length - middle) * tuning.toward
+  if (toneAt(left + cx, top + cy) === tone) return [cx, cy]
+  let best = hits[0]!
+  let bestDist = Infinity
+  for (const hit of hits) {
+    const dist = (hit[0] - cx) ** 2 + (hit[1] - cy) ** 2
+    if (dist < bestDist) {
+      bestDist = dist
+      best = hit
     }
   }
-  return count / tuning.samples ** 2
+  return best
+}
+
+function sharesOf(toneAt: ToneAt, left: number, top: number, tuning: MosaicTuning): Record<Tone, number> {
+  const step = tuning.cell / tuning.samples
+  let accent = 0
+  let run = 0
+  for (let a = 0; a < tuning.samples; a++) {
+    for (let b = 0; b < tuning.samples; b++) {
+      const hit = toneAt(left + (a + 0.5) * step, top + (b + 0.5) * step)
+      if (hit === 'accent') accent++
+      else if (hit === 'run') run++
+    }
+  }
+  const total = tuning.samples ** 2
+  return { accent: accent / total, run: run / total }
 }
 
 /**
@@ -170,12 +220,12 @@ export function insideOf(rings: Mosaic['rings']): Filled {
 }
 
 /**
- * Lays the mark out as cells, each cell the mark fills holding one piece and
- * each cell its outline cuts holding a white piece in the part the mark fills
- * and a different black piece in the rest, a cell the outline only grazes left
- * out. The pours are ordered from the foot of the mark to its top, each piece's
- * place moved by its drift, and each piece pours in along the line out of the
- * mark's middle through its cell, turned by its drift.
+ * Lays the mark out as cells, each cell colored by the exact ink (`run` or
+ * `accent`) of the subpath where it lands and clipped to that ink's region,
+ * leaving out cells the outline only grazes. The pours are ordered from the
+ * foot of the mark to its top, each piece's place moved by its drift, and each
+ * piece pours in along the line out of the mark's middle through its cell,
+ * turned by its drift.
  *
  * Args:
  *   svg    : The mark's drawing, with one or more paths in a single `viewBox`.
@@ -183,30 +233,43 @@ export function insideOf(rings: Mosaic['rings']): Filled {
  */
 export function mosaicOf(svg = mark, tuning = MOSAIC_TUNING): Mosaic {
   const box = boxOf(svg)
-  const path = [...svg.matchAll(/ d="([^"]+)"/gu)].map(([, d]) => d!).join(' ')
-  const rings = ringsOf(path)
-  const filled = insideOf(rings)
+  const paths = pathsOf(svg)
+  const runRings = ringsOf(paths.run)
+  const accentRings = ringsOf(paths.accent)
+  const rings = [...runRings, ...accentRings]
+  const path = [paths.run, paths.accent].filter(Boolean).join(' ')
+  const toneAt = toneOf({ accent: insideOf(accentRings), run: insideOf(runRings) })
   const random = seeded(tuning.seed)
   const pick = (): Piece => KINDS[Math.floor(random() * KINDS.length)]!
   const middle = [box.x + box.width / 2, box.y + box.height / 2] as const
+  const center: Point = [tuning.cell / 2, tuning.cell / 2]
   const cells: Cell[] = []
 
   for (let top = box.y; top < box.y + box.height; top += tuning.cell) {
     for (let left = box.x; left < box.x + box.width; left += tuning.cell) {
-      const share = filledShare(filled, left, top, tuning)
+      const shares = sharesOf(toneAt, left, top, tuning)
+      const share = shares.run + shares.accent
       if (share < tuning.least) continue
       const white = pick()
       let black = pick()
       while (black === white) black = pick()
-      const cut = share < tuning.whole
       const light = random() < 0.5
       const drift = random()
+      const piece = light ? white : (black.toLowerCase() as Piece)
+      const other = light ? (black.toLowerCase() as Piece) : white
+      const both = shares.run > 0 && shares.accent > 0
+      const tone: Tone = shares.accent > shares.run ? 'accent' : 'run'
+      const cut = share < tuning.whole || both
       const x = left + tuning.cell / 2
       const y = top + tuning.cell / 2
       const angle = Math.atan2(y - middle[1], x - middle[0]) + (drift - 0.5) * tuning.turn
-      const [within, outside] = cut ? centersOf(filled, left, top, tuning) : []
-      const lower = black.toLowerCase() as Piece
-      cells.push({ angle, at: 0, black: lower, cut, drift, left, light, outside, top, white, within, x, y })
+      const parts: Part[] = both
+        ? [
+            { at: centerOf(toneAt, 'run', left, top, tuning), piece: tone === 'run' ? piece : other, tone: 'run' },
+            { at: centerOf(toneAt, 'accent', left, top, tuning), piece: tone === 'accent' ? piece : other, tone: 'accent' }
+          ]
+        : [{ at: cut ? centerOf(toneAt, tone, left, top, tuning) : center, piece, tone }]
+      cells.push({ angle, at: 0, cut, drift, left, parts, piece, tone, top, x, y })
     }
   }
 
@@ -214,7 +277,7 @@ export function mosaicOf(svg = mark, tuning = MOSAIC_TUNING): Mosaic {
   for (const [rank, cell] of cells.toSorted((a, b) => place(a) - place(b)).entries()) {
     cell.at = tuning.first + (rank / cells.length) * tuning.spread
   }
-  return { box, cells, path, rings, size: tuning.cell }
+  return { box, cells, path, paths, rings, size: tuning.cell }
 }
 
 /**
