@@ -273,8 +273,8 @@ struct Mainline {
     depth: u32,
     /// Whether a move has been played, which a variation needs to open.
     moved: bool,
-    /// Whether a move python-chess cannot read has been met, past which a
-    /// result ends the game wherever it stands.
+    /// Whether a mainline move failed to parse. At depth one after a failure,
+    /// a result ends the game. Results in nested variations are skipped.
     failed: bool,
     /// The bits of the mainline, written as each move is played, where the
     /// caller asks for them.
@@ -284,7 +284,7 @@ struct Mainline {
 impl Mainline {
     /// Reads the movetext from `line` to the blank line or the result ending
     /// the game, as the movetext loop of python-chess's reader does save for
-    /// the result, which ends the game on the mainline or past an illegal
+    /// the result, which ends the game on the mainline even after an illegal
     /// move and leaves the rest of its line unread.
     fn movetext<'a>(&mut self, lines: &mut Lines<'a>, mut line: &'a str) {
         let mut fresh = true;
