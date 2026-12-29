@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 
 import { IDENTITY } from '../../../docs/.vitepress/lib/identity/tokens.ts'
+import { MARKS } from '../../../docs/.vitepress/lib/reference/marks.ts'
 import { Notes } from '../../../docs/.vitepress/theme/components/notes.ts'
 import { Layout } from '../../../docs/.vitepress/theme/layout.ts'
 
@@ -65,6 +66,6 @@ describe('Layout', () => {
   it("sets the mark beside the site's title, hidden from a screen reader", () => {
     const mark = mount(Layout).find("[data-slot='nav-bar-title-before'] > span")
     expect(mark.attributes('aria-hidden')).toBe('true')
-    expect(mark.find('svg').exists()).toBe(true)
+    expect(mark.findAll('svg path').map((path) => path.attributes('d'))).toEqual(MARKS.mark_small.paths)
   })
 })

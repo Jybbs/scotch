@@ -647,8 +647,8 @@ def test_every_declared_output_renders_and_then_holds_its_rendering(
         'path[data-role="mark_accent"]{fill:#165587}'
         "@media (prefers-color-scheme:dark){path{fill:#e3c3a3}"
         'path[data-role="mark_accent"]{fill:#8db0d2}}</style>'
-        '<path d="M0 0M0 0M0 0"/>'
-        '<path data-role="mark_accent" d="M0 0M0 0M0 0"/></svg>'
+        '<path d="M1 1M1 1M1 1"/>'
+        '<path data-role="mark_accent" d="M1 1M1 1M1 1"/></svg>'
     )
 
 

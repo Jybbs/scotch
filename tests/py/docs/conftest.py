@@ -125,10 +125,11 @@ def checkout(
         docs = tmp_path / "docs"
         (docs / "assets").mkdir(parents=True)
         for asset in ("mark", "mark-small", "wordmark"):
+            d = "M1 1M1 1M1 1" if asset == "mark-small" else MARK
             (docs / "assets" / f"{asset}.svg").write_text(
-                f'<svg viewBox="0 0 1 1"><path fill="currentColor" d="{MARK}"/>'
+                f'<svg viewBox="0 0 1 1"><path fill="currentColor" d="{d}"/>'
                 f'<path data-role="mark_accent" fill="var(--sc-mark-accent)" '
-                f'd="{MARK}"/></svg>'
+                f'd="{d}"/></svg>'
             )
         (docs / "assets/lockup.svg").write_text(
             '<svg viewBox="0 0 1 1"><g data-role="run" fill="currentColor">'

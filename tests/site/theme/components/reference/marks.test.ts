@@ -53,13 +53,16 @@ describe('Marks', () => {
 
   test('follows the range to any place, reading the size at that scale', async ({ clock }) => {
     const drawn = settled(clock)
-    expect(drawn.findAll('svg g > path').map((path) => path.attributes('d'))).toContain(MARKS.mark.paths[0])
-    expect(drawn.findAll('svg g > path').map((path) => path.attributes('d'))).toContain(MARKS.mark.paths[1])
+    const paths = () => drawn.findAll('svg g > path:not([clip-path])').map((path) => path.attributes('d'))
+    expect(paths()).toEqual(MARKS.mark.paths)
     await drawn.find('input').setValue(0)
     expect(`${drawn.find('b').text()} ${drawn.find('small').text()}`).toBe('Favicon 12 by 16 px')
     expect(drawn.find('[data-at] > p').text()).toBe(MARKS.stops[0]!.sentence)
-    expect(drawn.findAll('svg g > path').map((path) => path.attributes('d'))).toContain(MARKS.mark_small.paths[0])
-    expect(drawn.findAll('svg g > path').map((path) => path.attributes('d'))).toContain(MARKS.mark_small.paths[1])
+    expect(paths()).toEqual(MARKS.mark_small.paths)
+    await drawn.find('input').setValue(100)
+    expect(`${drawn.find('b').text()} ${drawn.find('small').text()}`).toBe('Nav mark 17 by 24 px')
+    expect(paths()).toEqual(MARKS.mark_small.paths)
+    expect(drawn.findAll('svg g > path.fill-mark-accent')).toHaveLength(2)
   })
 })
 

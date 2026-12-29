@@ -90,6 +90,7 @@ def test_each_length_is_measured_from_the_marks_subpaths(marks: Marks):
     """
     assert len(marks.mark.paths) == 2
     assert len(marks.mark_small.paths) == 2
+    assert marks.mark_small.paths != marks.mark.paths
     assert len(marks.mark.boxes) == 6
     assert [guide.length for guide in marks.guides] == [
         553, 791, 11, 40, 562,

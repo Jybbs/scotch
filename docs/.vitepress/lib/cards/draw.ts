@@ -7,9 +7,9 @@ import * as rails from './rails.ts'
 type Child = Tree | string
 
 /**
- * What every card states about the site: the host and the version the manifest
- * declares, the wordmark's SVG drawn in `currentColor`, and the run the rails
- * draw, its start and length read from an example the index matched.
+ * Every card shows the host and version from the manifest, the SVG wordmark
+ * in `currentColor` and `var(--sc-mark-accent)`, and a run on the rails.
+ * The run's start and length come from an example the index matched.
  */
 export interface Edition {
   host: string

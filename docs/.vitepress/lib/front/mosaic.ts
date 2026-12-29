@@ -80,7 +80,7 @@ export type Point = readonly [number, number]
  */
 const KINDS = ['K', 'Q', 'R', 'B', 'N', 'P'] as const
 /**
- * The steps each quadratic curve of the mark's path is drawn in.
+ * The number of straight segments per quadratic (`Q`) or cubic (`C`) curve.
  */
 const STEPS = 8
 /**
@@ -178,7 +178,7 @@ export function insideOf(rings: Mosaic['rings']): Filled {
  * mark's middle through its cell, turned by its drift.
  *
  * Args:
- *   svg    : The mark's drawing, one path in a `viewBox`.
+ *   svg    : The mark's drawing, with one or more paths in a single `viewBox`.
  *   tuning : How the mosaic is laid out.
  */
 export function mosaicOf(svg = mark, tuning = MOSAIC_TUNING): Mosaic {
