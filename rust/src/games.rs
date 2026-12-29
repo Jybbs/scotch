@@ -558,12 +558,35 @@ mod tests {
     }
 
     #[test]
+    fn indented_tag_lines_open_the_next_game() {
+        let [first, second] = read("1. e4 *\n\n  [Event \"B\"]\n\t[Site \"C\"]\n\n1. d4 *\n")
+            .try_into()
+            .unwrap();
+
+        assert_eq!(moves(&first), ["e2e4"]);
+        assert_eq!(second.tags[0], ("Event".to_owned(), "B".to_owned()));
+        assert_eq!(second.tags[1], ("Site".to_owned(), "C".to_owned()));
+        assert_eq!(moves(&second), ["d2d4"]);
+        assert!(second.skipped.is_empty());
+    }
+
+    #[test]
     fn a_result_in_the_movetext_fills_an_open_result_tag() {
-        for text in ["1. e4 1-0\n", "1. e4 Qh5 ) 1-0\n"] {
+        for text in ["1. e4 1-0\n", "1. e4 Qh5 ) 1-0\n", "1. e4 Qh5 (0-1) 1-0\n"] {
             let [game] = read(text).try_into().unwrap();
 
             assert_eq!(game.tags[6], ("Result".to_owned(), "1-0".to_owned()));
         }
+    }
+
+    #[test]
+    fn a_stray_close_after_an_illegal_move_does_not_resume_play() {
+        let [game] = read("1. e4 Qh5 ) e5 1-0\n").try_into().unwrap();
+
+        assert_eq!(game.errors.len(), 1);
+        assert_eq!(moves(&game), ["e2e4"]);
+        assert!(game.skipped.is_empty());
+        assert_eq!(game.tags[6], ("Result".to_owned(), "1-0".to_owned()));
     }
 
     #[test]

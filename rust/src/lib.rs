@@ -219,6 +219,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn pgn_escapes_quotes_and_backslashes_in_tag_values() {
+        let tags = [("Event".to_owned(), r#"A "quote" and \B"#.to_owned())];
+        let text = pgn(&tags, None, None, ["e2e4"]);
+
+        assert_eq!(
+            text.lines().next(),
+            Some(r#"[Event "A \"quote\" and \\B"]"#)
+        );
+    }
+
+    #[test]
     fn a_variant_adds_one_problem_unless_it_names_standard_chess() {
         let unsupported = |variant: &str| vec![format!("unsupported variant: {variant}")];
 
