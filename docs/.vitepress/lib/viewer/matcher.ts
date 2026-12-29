@@ -1,6 +1,6 @@
 import type { InitInput } from '../games/crate/scotch.js'
 import { type Game, loadReader } from '../games/readers.ts'
-import { type Matches, Published } from '../games/store.ts'
+import { type Fetch, type Matches, Published } from '../games/store.ts'
 
 /**
  * Where matching a submitted game reads from: the WebAssembly module the reader
@@ -8,7 +8,7 @@ import { type Matches, Published } from '../games/store.ts'
  * every request goes through.
  */
 export interface Sources {
-  fetch?: typeof globalThis.fetch
+  fetch?: Fetch
   module?: InitInput
   origin?: string
 }

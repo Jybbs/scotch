@@ -1,5 +1,5 @@
 //! Holds `Game`, one game a PGN text carries, read by `read` as
-//! python-chess 1.11.2's `chess.pgn.read_game` reads it under a visitor that
+//! python-chess 2.1.0's `chess.pgn.read_game` reads it under a visitor that
 //! skips every variation, and keyed position by position through `Board::key`,
 //! save that each set of tags opens one game whatever the spacing around it.
 //! A game's movetext ends at its result, which the PGN standard, section
@@ -311,7 +311,7 @@ impl Mainline {
                         fresh = false;
                         break;
                     }
-                    Kind::Result if self.depth == 0 || self.failed => {
+                    Kind::Result if self.depth == 0 || (self.failed && self.depth == 1) => {
                         if self.depth == 0 && self.tags.get("Result") == Some("*") {
                             self.tags.set("Result", &line[start..end]);
                         }
@@ -319,7 +319,8 @@ impl Mainline {
                     }
                     Kind::Open if self.depth > 0 => self.depth += 1,
                     Kind::Open if self.moved => self.depth = 1,
-                    Kind::Close if self.depth > 0 => self.depth -= 1,
+                    Kind::Close if self.depth > u32::from(self.failed) => self.depth -= 1,
+                    Kind::Close if self.failed => {}
                     Kind::Open | Kind::Close => self.game.skipped.push(line[start..end].to_owned()),
                     _ if self.depth > 0 => {}
                     Kind::Rest => break,

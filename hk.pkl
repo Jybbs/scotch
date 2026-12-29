@@ -1,5 +1,5 @@
-amends "package://github.com/jdx/hk/releases/download/v1.58.1/hk@1.58.1#/Config.pkl"
-import "package://github.com/jdx/hk/releases/download/v1.58.1/hk@1.58.1#/Builtins.pkl"
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
 
 local typescript = List(".github/scripts/*.ts", "docs/.vitepress/**/*.ts", "tests/scripts/**/*.ts", "tests/site/**/*.ts")
 

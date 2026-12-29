@@ -209,7 +209,7 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           apiToken: ${{ secrets.CLOUDFLARE_TOKEN }}
           command: pages deploy --branch=main --project-name=scotch docs/.vitepress/dist
-          wranglerVersion: 4.164.0
+          wranglerVersion: 4.177.0
       - name: Mark the deploy
         if: ${{ steps.last.outputs.same != 'true' }}
         env:

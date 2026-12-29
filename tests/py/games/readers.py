@@ -363,7 +363,10 @@ def test_keys_reads_a_key_for_each_position_it_can_reach(
     [
         param("1. e4 hello e5 Qh9 *\n", id="words-naming-no-move"),
         param("[hello\n1. e4 *\n", id="line-holding-no-tag-pair"),
-        param("1. e4 Qh5 ) e5 *\n", id="stray-close-resumes-the-mainline"),
+        param(
+            "1. e4 Qh5 ) e5 *\n",
+            id = "stray-close-past-an-illegal-move-stays-skipped"
+        ),
         param("( 1. e4 ) e5 *\n", id="open-before-any-move"),
         param("1. e4 {a\n\nb} e5 *\n", id="comment-across-a-blank-line"),
         param(

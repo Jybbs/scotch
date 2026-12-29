@@ -9,9 +9,9 @@ Three faces set the site, one for headings, one for reading, and one for anythin
 <!-- faces -->
 | **Slot** | **Face** | **Package** | **License** | **Sets** |
 |---|---|---|---|---|
-| `body` | Petrona | `@fontsource-variable/petrona` 5.3.0 | SIL Open Font License 1.1 | The body text, a text serif with a weight axis from 100 to 900 and matching italics. |
-| `code` | JetBrains Mono | `@fontsource-variable/jetbrains-mono` 5.3.0 | SIL Open Font License 1.1 | The code, the move lists, and the figures, with tabular numerals wherever digits line up. |
-| `display` | Hedvig Letters Serif | `@fontsource-variable/hedvig-letters-serif` 5.3.1 | SIL Open Font License 1.1 | The headings and the wordmark, an old-style serif with an optical-size axis from 12 to 24 at its one weight. |
+| `body` | Petrona | `@fontsource-variable/petrona` 6.0.0 | SIL Open Font License 1.1 | The body text, a text serif with a weight axis from 100 to 900 and matching italics. |
+| `code` | JetBrains Mono | `@fontsource-variable/jetbrains-mono` 6.0.0 | SIL Open Font License 1.1 | The code, the move lists, and the figures, with tabular numerals wherever digits line up. |
+| `display` | Hedvig Letters Serif | `@fontsource-variable/hedvig-letters-serif` 6.0.0 | SIL Open Font License 1.1 | The headings and the wordmark, an old-style serif with an optical-size axis from 12 to 24 at its one weight. |
 <!-- /faces -->
 
 ## The Board and Pieces

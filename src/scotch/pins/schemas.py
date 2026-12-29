@@ -58,6 +58,81 @@ class Advisory(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         return f"[{self.id}]({self.link})"
 
 
+class Bulletin(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
+    """
+    One advisory `bun audit --json` reports against a package the site's
+    lockfile resolves.
+    """
+
+    url: str
+    """
+    The address of the advisory on GitHub's advisory database.
+    """
+
+    def advisory(self, package: str) -> Advisory:
+        """
+        Reads the advisory against `package`, named by the identifier
+        closing its address.
+        """
+        return Advisory(id=self.url.rpartition("/")[2], link=self.url, package=package)
+
+
+class Exact(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    One requirement a file pins to an exact version with `==`, such as the
+    build requirement or a dependency a task script declares inline.
+    """
+
+    follows: bool
+    """
+    Whether the pin moves with the version `uv.lock` resolves for its
+    package rather than with the newest release a scratch project resolves.
+    """
+
+    path: Path
+    """
+    The file declaring the pin, relative to the repository's root.
+    """
+
+    spelled: str
+    """
+    The package's name as the file writes it.
+    """
+
+    version: str
+    """
+    The version the file pins.
+    """
+
+    @property
+    def name(self) -> str:
+        """
+        Normalizes the package's name as PEP 503 does.
+        """
+        return normalized(self.spelled)
+
+    def lift(self, package: Package) -> Lift:
+        """
+        Builds the lift of the pin to the release `package` resolves, whose
+        rewrite writes that release beside the name as the file spells it.
+        """
+        return Lift(
+            current = self.version,
+            edits   = (
+                Edit(
+                    name     = self.spelled,
+                    path     = self.path,
+                    spelling = Spelling.REQUIREMENT,
+                    version  = package.version
+                ),
+            ),
+            name     = self.name,
+            newest   = package.version,
+            path     = self.path,
+            released = package.released
+        )
+
+
 class Exemption(StrEnum):
     """
     The resolvers that admit one release inside the window, each through the
@@ -167,7 +242,6 @@ class Spelling(StrEnum):
     ASSIGNMENT  = auto()
     INPUT       = auto()
     MEMBER      = auto()
-    PACKAGE     = auto()
     REF         = auto()
     REQUIREMENT = auto()
 
@@ -185,7 +259,6 @@ class Spelling(StrEnum):
         - An input a workflow step passes, such as `wranglerVersion:
           4.149.0`
         - A member of a JSON object, such as `"vitest": "5.0.5"`
-        - The release tag and package version in a Pkl package URL
         - The commit an action's `uses` names, such as
           `actions/checkout@` and forty hexadecimal digits
         - A requirement pinned with `==`, such as `hatchling==1.32.4`
@@ -201,31 +274,11 @@ class Spelling(StrEnum):
             case Spelling.INPUT:
                 return rf"(?m)^\s*{key}:\s*['\"]?(?P<version>[\w.+-]+)"
             case Spelling.MEMBER: return rf'"{key}"\s*:\s*"(?P<version>[^"]+)"'
-            case Spelling.PACKAGE:
-                return rf"(?:/{key}/releases/download/v|/{key}@)(?P<version>[\d.]+)"
-            case Spelling.REF: return rf"(?<![\w./-]){key}@(?P<version>[0-9a-f]{{40}})"
+            case Spelling.REF:
+                return rf"(?<![\w./-]){key}@(?P<version>[0-9a-f]{{40}})"
             case Spelling.REQUIREMENT:
                 return rf"(?<![\w.-]){key}==(?P<version>[\w.+!-]+)"
             case _: assert_never(self)
-
-
-class Bulletin(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=True):
-    """
-    One advisory `bun audit --json` reports against a package the site's
-    lockfile resolves.
-    """
-
-    url: str
-    """
-    The address of the advisory on GitHub's advisory database.
-    """
-
-    def advisory(self, package: str) -> Advisory:
-        """
-        Reads the advisory against `package`, named by the identifier
-        closing its address.
-        """
-        return Advisory(id=self.url.rpartition("/")[2], link=self.url, package=package)
 
 
 class CargoAdvisory(
@@ -683,62 +736,6 @@ class UvAudit(BaseModel, extra="ignore", frozen=True, use_attribute_docstrings=T
     """
     Each advisory the audit reports against a package the lockfile resolves.
     """
-
-
-class Exact(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    One requirement a file pins to an exact version with `==`, such as the
-    build requirement or a dependency a task script declares inline.
-    """
-
-    follows: bool
-    """
-    Whether the pin moves with the version `uv.lock` resolves for its
-    package rather than with the newest release a scratch project resolves.
-    """
-
-    path: Path
-    """
-    The file declaring the pin, relative to the repository's root.
-    """
-
-    spelled: str
-    """
-    The package's name as the file writes it.
-    """
-
-    version: str
-    """
-    The version the file pins.
-    """
-
-    @property
-    def name(self) -> str:
-        """
-        Normalizes the package's name as PEP 503 does.
-        """
-        return normalized(self.spelled)
-
-    def lift(self, package: Package) -> Lift:
-        """
-        Builds the lift of the pin to the release `package` resolves, whose
-        rewrite writes that release beside the name as the file spells it.
-        """
-        return Lift(
-            current = self.version,
-            edits   = (
-                Edit(
-                    name     = self.spelled,
-                    path     = self.path,
-                    spelling = Spelling.REQUIREMENT,
-                    version  = package.version
-                ),
-            ),
-            name     = self.name,
-            newest   = package.version,
-            path     = self.path,
-            released = package.released
-        )
 
 
 class Report(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
