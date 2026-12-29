@@ -16,7 +16,7 @@ export type Tone = 'accent' | 'run'
  * fills it, which piece it holds, and where that piece stands inside the cell
  * in the cell's own units.
  */
-export interface Part {
+interface Part {
   at: Point
   piece: Piece
   tone: Tone
@@ -144,8 +144,9 @@ function toneOf(inside: Readonly<Record<Tone, Filled>>): ToneAt {
  * region of that ink, moved from the cell's middle by `toward` of the way, in
  * the cell's own units. When the region is concave or split across a gap so
  * the mean lies outside it, snaps to the nearest sample inside the region.
+ * If this grid misses the region, the first sample that identified it stands in.
  */
-function centerOf(toneAt: ToneAt, tone: Tone, left: number, top: number, tuning: MosaicTuning): Point {
+function centerOf(toneAt: ToneAt, tone: Tone, left: number, top: number, tuning: MosaicTuning, fallback: Point): Point {
   const hits: Point[] = []
   let sx = 0
   let sy = 0
@@ -159,8 +160,8 @@ function centerOf(toneAt: ToneAt, tone: Tone, left: number, top: number, tuning:
       sy += y
     }
   }
+  if (hits.length === 0) return fallback
   const middle = tuning.cell / 2
-  if (hits.length === 0) return [middle, middle]
   const cx = middle + (sx / hits.length - middle) * tuning.toward
   const cy = middle + (sy / hits.length - middle) * tuning.toward
   if (toneAt(left + cx, top + cy) === tone) return [cx, cy]
@@ -176,19 +177,22 @@ function centerOf(toneAt: ToneAt, tone: Tone, left: number, top: number, tuning:
   return best
 }
 
-function sharesOf(toneAt: ToneAt, left: number, top: number, tuning: MosaicTuning): Record<Tone, number> {
+function sharesOf(toneAt: ToneAt, left: number, top: number, tuning: MosaicTuning) {
   const step = tuning.cell / tuning.samples
-  let accent = 0
-  let run = 0
+  const counts = { accent: 0, run: 0 }
+  const samples: Partial<Record<Tone, Point>> = {}
   for (let a = 0; a < tuning.samples; a++) {
     for (let b = 0; b < tuning.samples; b++) {
-      const hit = toneAt(left + (a + 0.5) * step, top + (b + 0.5) * step)
-      if (hit === 'accent') accent++
-      else if (hit === 'run') run++
+      const x = (a + 0.5) * step
+      const y = (b + 0.5) * step
+      const hit = toneAt(left + x, top + y)
+      if (!hit) continue
+      counts[hit]++
+      samples[hit] ??= [x, y]
     }
   }
   const total = tuning.samples ** 2
-  return { accent: accent / total, run: run / total }
+  return { accent: counts.accent / total, run: counts.run / total, samples }
 }
 
 /**
@@ -249,7 +253,7 @@ export function mosaicOf(svg = mark, tuning = MOSAIC_TUNING): Mosaic {
     for (let left = box.x; left < box.x + box.width; left += tuning.cell) {
       const shares = sharesOf(toneAt, left, top, tuning)
       const share = shares.run + shares.accent
-      if (share < tuning.least) continue
+      if (!share || share < tuning.least) continue
       const white = pick()
       let black = pick()
       while (black === white) black = pick()
@@ -263,12 +267,12 @@ export function mosaicOf(svg = mark, tuning = MOSAIC_TUNING): Mosaic {
       const x = left + tuning.cell / 2
       const y = top + tuning.cell / 2
       const angle = Math.atan2(y - middle[1], x - middle[0]) + (drift - 0.5) * tuning.turn
-      const parts: Part[] = both
-        ? [
-            { at: centerOf(toneAt, 'run', left, top, tuning), piece: tone === 'run' ? piece : other, tone: 'run' },
-            { at: centerOf(toneAt, 'accent', left, top, tuning), piece: tone === 'accent' ? piece : other, tone: 'accent' }
-          ]
-        : [{ at: cut ? centerOf(toneAt, tone, left, top, tuning) : center, piece, tone }]
+      const part = (ink: Tone): Part => ({
+        at: cut ? centerOf(toneAt, ink, left, top, tuning, shares.samples[ink]!) : center,
+        piece: tone === ink ? piece : other,
+        tone: ink
+      })
+      const parts = both ? [part('run'), part('accent')] : [part(tone)]
       cells.push({ angle, at: 0, cut, drift, left, parts, piece, tone, top, x, y })
     }
   }

@@ -97,6 +97,14 @@ describe('mosaicOf', () => {
     expect(cut.parts[0]!.at[1]).toBeGreaterThan(MOSAIC_TUNING.cell / 2)
   })
 
+  it('keeps a piece in a narrow strip that falls between placement samples', () => {
+    const svg = '<svg viewBox="25 25 25 25"><path d="M30 25H50V50H30Z"/><path data-role="mark_accent" d="M27 25H28V50H27Z"/></svg>'
+    const { cells, paths } = mosaicOf(svg)
+    const cell = cells[0]!
+    const [x, y] = cell.parts.find((part) => part.tone === 'accent')!.at
+    expect(insideOf(ringsOf(paths.accent))(cell.left + x, cell.top + y)).toBe(true)
+  })
+
   it('splits a cell that straddles both tones into two parts with distinct pieces', () => {
     const [cell] = mosaicOf(SPLIT_SEAM).cells
     expect(cell!.cut).toBe(true)

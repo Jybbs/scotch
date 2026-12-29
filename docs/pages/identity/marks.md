@@ -1,12 +1,12 @@
 # Marks
 
-The mark, the wordmark, and the lockup are drawn from one counterchanged, diagonal-split S in two tones, which the drawings below set at each size the site uses and then measure. Each reads the tracked SVGs through `mise run docs:render`, and the table folded beneath each one holds every value it shows.
+The mark, the wordmark, and the lockup are drawn from one counterchanged, diagonal-split S in two tones, which the drawings below set at each size the site uses and then measure. Each drawing uses the original SVGs, and the table folded beneath it lists every measurement.
 
 ## The Marks
 
 One two-tone S sets every mark, from the tab of a browser to the card a shared link shows. Heights of 32 pixels and below use a bolder small-size optical cut with a wider split channel and broader crowns, while display sizes pair the full cut with matching cobalt accents on the wordmark's `t` and `h`.
 
-The README nameplate uses the same wordmark. `mise run docs:render` sets its background, text, and two wordmark colors from the [palette and roles](palette.md) in both schemes, leaving the animation and its reduced-motion setting intact.
+The README nameplate uses the same wordmark. In both light and dark schemes, the background, text, and two wordmark colors come from the [palette and roles](palette.md). The animation pauses when readers prefer reduced motion.
 
 <!-- marks -->
 | **Mark** | **Width** | **Height** | **Where** |

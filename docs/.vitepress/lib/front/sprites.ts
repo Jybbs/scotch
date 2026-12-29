@@ -27,8 +27,9 @@ export interface Sprite {
 
 /**
  * How a cell is drawn, as shares of its side: the gap between two cells, the
- * rounding of a cell's corners, the margin around it, and the size of the one
- * piece a whole cell holds and of each of the two a cut cell holds.
+ * rounding of a cell's corners, the margin around it, and the sizes of pieces
+ * in whole and cut cells. A cell spanning both inks holds two pieces, one per
+ * ink. A single-ink cell holds one piece, even when the outline cuts it.
  */
 export interface SpriteTuning {
   cut: number

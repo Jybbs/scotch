@@ -3,7 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { defineComponent, h, shallowRef } from 'vue'
 
 import { LAYER_TUNING, MarkLayer, useMarkLayer } from '../../../../docs/.vitepress/lib/front/layer.ts'
-import { type Mosaic, mosaicOf } from '../../../../docs/.vitepress/lib/front/mosaic.ts'
+import { type Cell, type Filled, type Mosaic, type Point, mosaicOf } from '../../../../docs/.vitepress/lib/front/mosaic.ts'
 import { POUR_TUNING, Pour } from '../../../../docs/.vitepress/lib/front/pour.ts'
 import { glyphsOf } from '../../../../docs/.vitepress/lib/front/sprites.ts'
 import { ROLES, resolve } from '../../../../docs/.vitepress/lib/identity/roles.ts'
@@ -141,6 +141,56 @@ function blended(page: string, ink: string, strength: number): [number, number, 
 }
 
 /**
+ * Samples inside the rounded square, skipping the corners and points whose
+ * neighbors straddle the outline, where antialiasing blends the colors.
+ */
+function sampleIn(cell: Cell, size: number, inside: Filled, filled: boolean): Point {
+  const offsets = [-3, -2, 0, 2, 3]
+  const near = [-1, 0, 1]
+  for (const row of offsets) {
+    for (const column of offsets) {
+      if (Math.abs(row) === 3 && Math.abs(column) === 3) continue
+      const x = cell.x + (column * size) / 8
+      const y = cell.y + (row * size) / 8
+      if (near.every((dx) => near.every((dy) => inside(x + dx, y + dy) === filled))) return [x, y]
+    }
+  }
+  throw new Error(`No ${filled ? 'ink' : 'clear'} sample in cell at ${cell.left}, ${cell.top}`)
+}
+
+/**
+ * Locates ink in every cell and clear space inside each cut square using
+ * the mark's original curves, independently of the rendered pixels.
+ */
+function markSamples(mosaic: Mosaic, context: CanvasRenderingContext2D) {
+  context.resetTransform()
+  const outline = new Path2D(mosaic.path)
+  const inside = (x: number, y: number) => context.isPointInPath(outline, x, y)
+  const ink = mosaic.cells.map((cell) => ({
+    point: cell.cut ? sampleIn(cell, mosaic.size, inside, true) : ([cell.x, cell.y] as const),
+    tone: cell.tone
+  }))
+  const clear = mosaic.cells.filter((cell) => cell.cut).map((cell) => sampleIn(cell, mosaic.size, inside, false))
+  return { clear, ink }
+}
+
+/**
+ * Reads pixels at mark coordinates in the centered, fully poured layer.
+ */
+function pixelsOf(canvas: HTMLCanvasElement, box: Mosaic['box']) {
+  const { width, height } = canvas
+  const scale = LAYER_TUNING.fill * Math.min(height / box.height, width / box.width)
+  const left = (width - box.width * scale) / 2
+  const top = (height - box.height * scale) / 2
+  const context = canvas.getContext('2d')!
+  return (mx: number, my: number) => {
+    const x = Math.floor(left + (mx - box.x) * scale)
+    const y = Math.floor(top + (my - box.y) * scale)
+    return context.getImageData(x, y, 1, 1).data
+  }
+}
+
+/**
  * Installs the identity and role custom properties with `light-dark()` scheme
  * switching on `:root`, returning a cleanup handle.
  */
@@ -220,29 +270,25 @@ describe('MarkLayer inks', () => {
           }
         })
         layer.pour.advance(0, false, 0, 1)
-        layer.paint(dark, 1)
+        layer.paint(dark, 4)
 
-        const { box } = mosaic
-        const scale = LAYER_TUNING.fill * Math.min(600 / box.height, 800 / box.width)
-        const left = (800 - box.width * scale) / 2
-        const top = (600 - box.height * scale) / 2
         const expected = {
           accent: blended(resolve(ROLES.page[scheme]), resolve(ROLES.mark_accent[scheme]), strength),
           run: blended(resolve(ROLES.page[scheme]), resolve(ROLES.run[scheme]), strength)
         }
-        const context = canvas.getContext('2d')!
-        const pixelAt = (mx: number, my: number): number[] => [
-          ...context.getImageData(Math.round(left + (mx - box.x) * scale), Math.round(top + (my - box.y) * scale), 1, 1).data
-        ]
+        const { clear, ink } = markSamples(mosaic, canvas.getContext('2d')!)
+        const pixelAt = pixelsOf(canvas, mosaic.box)
 
-        for (const cell of mosaic.cells.filter((item) => !item.cut)) {
-          const [r, g, b, a] = pixelAt(cell.x, cell.y)
-          const want = expected[cell.tone]
+        for (const { point, tone } of ink) {
+          const [r, g, b, a] = pixelAt(...point)
+          const want = expected[tone]
           expect(a).toBe(255)
           expect(Math.abs(r! - want[0])).toBeLessThanOrEqual(2)
           expect(Math.abs(g! - want[1])).toBeLessThanOrEqual(2)
           expect(Math.abs(b! - want[2])).toBeLessThanOrEqual(2)
         }
+        expect(clear.length).toBeGreaterThan(0)
+        expect(clear.map((point) => pixelAt(...point)[3])).toAllEqual(0)
         expect(pixelAt(322.5, -384.5)[3]).toBe(0)
       } finally {
         style.remove()
