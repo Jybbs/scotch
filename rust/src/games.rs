@@ -540,14 +540,17 @@ mod tests {
 
     #[test]
     fn a_blank_line_before_more_tags_opens_another_game() {
-        let games = read("[Event \"A\"]\n\n\n[Event \"B\"]\n\n1. d4 *\n");
+        for text in [
+            "[Event \"A\"]\n\n\n[Event \"B\"]\n\n1. d4 *\n",
+            "[Event \"A\"]\n\n\n  [Event \"B\"]\n\n1. d4 *\n",
+        ] {
+            let [first, second] = read(text).try_into().unwrap();
 
-        assert_eq!(games.len(), 2);
-        assert_eq!(
-            (games[0].tags[0].1.as_str(), games[0].moves.len()),
-            ("A", 0)
-        );
-        assert_eq!(moves(&games[1]), ["d2d4"]);
+            assert_eq!(first.tags[0], ("Event".to_owned(), "A".to_owned()));
+            assert_eq!(first.moves, Vec::<String>::new());
+            assert_eq!(second.tags[0], ("Event".to_owned(), "B".to_owned()));
+            assert_eq!(moves(&second), ["d2d4"]);
+        }
     }
 
     #[test]
@@ -567,7 +570,7 @@ mod tests {
         assert_eq!(second.tags[0], ("Event".to_owned(), "B".to_owned()));
         assert_eq!(second.tags[1], ("Site".to_owned(), "C".to_owned()));
         assert_eq!(moves(&second), ["d2d4"]);
-        assert!(second.skipped.is_empty());
+        assert_eq!(second.skipped, Vec::<String>::new());
     }
 
     #[test]
@@ -585,7 +588,7 @@ mod tests {
 
         assert_eq!(game.errors.len(), 1);
         assert_eq!(moves(&game), ["e2e4"]);
-        assert!(game.skipped.is_empty());
+        assert_eq!(game.skipped, Vec::<String>::new());
         assert_eq!(game.tags[6], ("Result".to_owned(), "1-0".to_owned()));
     }
 
