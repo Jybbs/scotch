@@ -164,6 +164,19 @@
         "ground"
       ]
     },
+    "mark_accent": {
+      "dark": [
+        "series_2",
+        52,
+        "white"
+      ],
+      "kind": "mark",
+      "light": [
+        "series_2",
+        86,
+        "black"
+      ]
+    },
     "page": {
       "dark": "dark",
       "kind": "ground",
@@ -309,6 +322,7 @@
       "glyph_light": "The glyph a light square draws under a page's text.",
       "ink": "The text of a page.",
       "lit_number": "The move number heading the row the cursor stands on.",
+      "mark_accent": "The complementary cobalt accent paired with the run color in the mark and the wordmark.",
       "page": "The ground of a page.",
       "quiet": "The text of a caption or a label.",
       "raised": "The ground of a card standing over a page.",

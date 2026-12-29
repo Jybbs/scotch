@@ -70,6 +70,8 @@ describe('the nameplate', () => {
     const [, width, label] = /^<svg [^>]*\swidth="(\d+)"[^>]*\saria-label="([^"]+)"/u.exec(drawn)!
     const tag = `<img src="../docs/assets/nameplate.svg" alt="${label}" width="${width}">`
     expect(read('.github/README.md')).toContain(tag)
+    expect(drawn).toContain('--c3:rgb(22, 85, 135)')
+    expect(drawn).toContain('--c3:rgb(141, 176, 210)')
   })
 })
 

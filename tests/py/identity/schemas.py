@@ -1,9 +1,9 @@
 """
 Pins the identity the site and its cards are drawn in, meaning the font
 stack each face writes, the colors a palette entry accepts, the fills
-`Identity.filled` and the stylesheet `Palette.schemed` set on an SVG drawn
-in `currentColor`, the contrast the lockup holds on GitHub's grounds, and
-the JSON the site's stylesheets import.
+`Identity.filled` and the stylesheet `Identity.schemed` set on an SVG drawn
+in `currentColor` and role custom properties, the contrast the lockup holds
+on GitHub's grounds, and the JSON the site's stylesheets import.
 """
 
 from pydantic import ValidationError
@@ -85,18 +85,21 @@ def test_the_lockup_holds_its_contrast_on_github(
     scheme       : str
 ):
     """
-    Asserts that the lockup's wordmark holds 3:1 and its tagline 4.5:1
-    on the ground GitHub draws a README on in the scheme, in the roles
-    `Identity.filled` fills, the wordmark's run before the tagline's quiet.
+    Asserts that both roles of the lockup's wordmark hold 3:1 and its
+    tagline holds 4.5:1 on the ground GitHub draws a README on in the
+    scheme, in the roles `Identity.filled` fills, `run` and `mark_accent`
+    before `quiet`.
     """
-    drawn             = (pytestconfig.rootpath / "docs/assets/lockup.svg").read_text()
-    page              = Color(hex=ground, name="GitHub")
-    roles             = findall(r'data-role="(\w+)" fill="currentColor"', drawn)
-    wordmark, tagline = (
+    drawn = (pytestconfig.rootpath / "docs/assets/lockup.svg").read_text()
+    page  = Color(hex=ground, name="GitHub")
+    roles = findall(r'data-role="(\w+)" fill="currentColor"', drawn)
+
+    wordmark, accent, tagline = (
         Identity().colored(role, scheme).contrast(page) for role in roles
     )
 
-    assert roles == ["run", "quiet"] and wordmark >= 3 and tagline >= 4.5
+    assert roles == ["run", "mark_accent", "quiet"]
+    assert wordmark >= 3 and accent >= 3 and tagline >= 4.5
 
 
 def test_a_palette_names_the_tokens_its_series_take():
@@ -165,16 +168,21 @@ def test_byte_encodes_a_channel_and_holds_it_in_the_gamut(channel: float, encode
 
 def test_schemed_colors_a_current_color_drawing_in_each_schemes_lead():
     """
-    Asserts that `schemed` sets a stylesheet filling every path in
-    Walnut on a light ground and in Cashmere on a dark one, and drops the
-    `currentColor` fill the drawing carried.
+    Asserts that `schemed` sets a stylesheet filling default paths in `run`
+    and each `data-role` path in its declared role across light and dark
+    schemes, stripping `currentColor` and custom-property fills.
     """
-    svg = '<svg viewBox="0 0 1 1"><path fill="currentColor" d="M0 0"/></svg>'
+    svg = (
+        '<svg viewBox="0 0 1 1"><path fill="currentColor" d="M0 0"/>'
+        '<path data-role="mark_accent" fill="var(--sc-mark-accent)" d="M1 1"/></svg>'
+    )
 
-    assert Palette().schemed(svg) == (
+    assert Identity().schemed(svg) == (
         '<svg viewBox="0 0 1 1"><style>path{fill:#764017}'
-        "@media (prefers-color-scheme:dark){path{fill:#e3c3a3}}</style>"
-        '<path d="M0 0"/></svg>'
+        'path[data-role="mark_accent"]{fill:#165587}'
+        "@media (prefers-color-scheme:dark){path{fill:#e3c3a3}"
+        'path[data-role="mark_accent"]{fill:#8db0d2}}</style>'
+        '<path d="M0 0"/><path data-role="mark_accent" d="M1 1"/></svg>'
     )
 
 

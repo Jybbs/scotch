@@ -614,8 +614,10 @@ def test_every_declared_output_renders_and_then_holds_its_rendering(
 
     for scheme, hexed in (
         ("dark", "#e3c3a3"),
+        ("dark", "#8db0d2"),
         ("dark", "#a1a09e"),
         ("light", "#764017"),
+        ("light", "#165587"),
         ("light", "#4f4e4e")
     ):
         with subtests.test(color=hexed, scheme=scheme):
@@ -634,8 +636,11 @@ def test_every_declared_output_renders_and_then_holds_its_rendering(
     ) == {"ceiling": readers.CEILING}
     assert (root / "docs/assets/favicon.svg").read_text() == (
         '<svg viewBox="0 0 1 1"><style>path{fill:#764017}'
-        "@media (prefers-color-scheme:dark){path{fill:#e3c3a3}}</style>"
-        '<path d="M0 0M0 0M0 0M0 0M0 0"/></svg>'
+        'path[data-role="mark_accent"]{fill:#165587}'
+        "@media (prefers-color-scheme:dark){path{fill:#e3c3a3}"
+        'path[data-role="mark_accent"]{fill:#8db0d2}}</style>'
+        '<path d="M0 0M0 0M0 0"/>'
+        '<path data-role="mark_accent" d="M0 0M0 0M0 0"/></svg>'
     )
 
 

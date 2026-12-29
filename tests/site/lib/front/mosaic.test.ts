@@ -28,6 +28,13 @@ describe('ringsOf', () => {
     expect(ring![4]).toEqual([7.5, 2.5])
     expect(ring!.at(-1)).toEqual([10, 10])
   })
+
+  it('draws a cubic curve in straight steps ending on its end point', () => {
+    const [ring] = ringsOf('M0 0C0 16 16 16 16 0Z')
+    expect(ring).toHaveLength(9)
+    expect(ring![4]).toEqual([8, 12])
+    expect(ring!.at(-1)).toEqual([16, 0])
+  })
 })
 
 describe('insideOf', () => {
@@ -51,11 +58,13 @@ describe('insideOf', () => {
 })
 
 describe('mosaicOf', () => {
-  it('reads the box and the path the drawing writes', () => {
-    const mosaic = mosaicOf(SQUARE)
+  it('reads the box and every path the drawing writes', () => {
+    const split = '<svg viewBox="0 0 50 50"><path d="M0 0H25V50H0Z"/><path d="M25 0H50V50H25Z"/></svg>'
+    const mosaic = mosaicOf(split)
     expect(mosaic.box).toEqual({ height: 50, width: 50, x: 0, y: 0 })
-    expect(mosaic.path).toBe('M0 0H50V50H0Z')
+    expect(mosaic.path).toBe('M0 0H25V50H0Z M25 0H50V50H25Z')
     expect(mosaic.size).toBe(MOSAIC_TUNING.cell)
+    expect(mosaic.cells).toHaveLength(4)
   })
 
   it('fills every cell the mark covers whole with two different pieces, a white and a black', () => {

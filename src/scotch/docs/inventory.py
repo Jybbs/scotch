@@ -438,7 +438,6 @@ class Outputs(RootModel[list[Output]]):
         pages      = tracked(root)
         project    = Project.installed()
         references = cache(partial(References.shipped, root))
-        palette    = identity.palette
         reference  = Reference(identity=identity, root=root)
         described  = Commands(app=app)
         stops      = Stops.read()
@@ -502,8 +501,10 @@ class Outputs(RootModel[list[Output]]):
                 ),
                 Document(
                     path   = Path("docs/assets/favicon.svg"),
-                    render = lambda: palette.schemed(
-                        (root / "docs/assets/mark.svg").read_text(encoding="utf-8")
+                    render = lambda: identity.schemed(
+                        (root / "docs/assets/mark-small.svg").read_text(
+                            encoding = "utf-8"
+                        )
                     )
                 ),
                 *(

@@ -163,59 +163,61 @@ class Drawing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
     @property
     def boxes(self) -> list[Box]:
         """
-        Measures the box of each subpath of the first path, in the order the
-        path holds them.
+        Measures the box of each subpath across every path of the drawing,
+        in the order the file holds them.
         """
-        return [Box.around(points) for points in subpaths(self.paths[0])]
+        return [Box.around(points) for path in self.paths for points in subpaths(path)]
 
     @property
     def guides(self) -> tuple[Guide, ...]:
         """
         Lays each length of the mark out from the boxes of its subpaths,
-        which the mark holds in the order the S, the waist the two kings
-        share, the lower opening, the upper opening, and the cross.
+        held across its two rotational halves as the upper S bowl, the lower
+        crown, the lower collar bar, the lower S bowl, the upper crown, and
+        the upper collar bar.
         """
-        boxes = self.boxes
-        letter, waist, _, _, cross = boxes
+        upper, lower_crown, _, lower, upper_crown, upper_collar = self.boxes
+        left   = min(upper.left, lower.left)
+        bottom = max(upper.bottom, lower.bottom)
 
         return (
             Guide(
                 at     = -850,
                 axis   = "x",
-                end    = letter.right,
+                end    = max(upper.right, lower.right),
                 label  = (322, -866),
                 name   = "The S's width",
                 note   = "From the bowl on the left to the bowl on the right",
-                owners = (0,),
-                start  = letter.left
+                owners = (0, 3),
+                start  = left
             ),
             Guide(
                 anchor = "end",
                 at     = -30,
                 axis   = "y",
-                end    = letter.bottom,
+                end    = bottom,
                 label  = (-44, -384),
                 name   = "The S's height",
                 note   = "From the top arc to the foot of the lower bowl",
-                owners = (0,),
-                start  = letter.top
+                owners = (0, 3),
+                start  = min(upper.top, lower.top)
             ),
             Guide(
                 anchor = "start",
                 at     = 650,
                 axis   = "y",
-                end    = letter.bottom,
+                end    = bottom,
                 label  = (664, 14),
                 name   = "The drop under the baseline",
                 note   = "How far the lower bowl passes the baseline",
-                owners = (0,),
+                owners = (3,),
                 start  = 0
             ),
             Guide(
                 anchor = "end",
                 at     = -384,
                 axis   = "x",
-                end    = letter.left,
+                end    = left,
                 label  = (-44, -344),
                 name   = "The margin beside the ink",
                 note   = "From the viewBox's edge to the ink",
@@ -226,55 +228,55 @@ class Drawing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
                 anchor = "start",
                 at     = 322,
                 axis   = "y",
-                end    = boxes[2].bottom,
+                end    = lower_crown.bottom,
                 label  = (664, -384),
                 name   = "The kings' reach",
                 note   = "From the top cross to the bottom cross, a half-turn apart",
-                owners = (4, 2),
-                start  = cross.top
+                owners = (4, 1),
+                start  = upper_crown.top
             ),
             Guide(
                 at     = -800,
                 axis   = "x",
-                end    = cross.right,
+                end    = upper_crown.right,
                 label  = (322, -812),
-                name   = "The cross, across",
-                note   = "The width of the arms",
+                name   = "The crown, across",
+                note   = "The widest span of a faceted crown",
                 owners = (4,),
-                start  = cross.left
+                start  = upper_crown.left
             ),
             Guide(
                 anchor = "start",
-                at     = 400,
+                at     = 416,
                 axis   = "y",
-                end    = cross.bottom,
-                label  = (664, -730),
-                name   = "The cross, up",
-                note   = "From the top of the cross to the foot of its arms",
+                end    = upper_crown.bottom,
+                label  = (664, -596),
+                name   = "The crown, up",
+                note   = "From the top of the cross to the base of the crown",
                 owners = (4,),
-                start  = cross.top
+                start  = upper_crown.top
             ),
             Guide(
                 anchor = "start",
-                at     = -384,
+                at     = -502,
                 axis   = "x",
-                end    = waist.right,
-                label  = (664, -300),
-                name   = "The waist, across",
-                note   = "The widest the two kings stand where they meet",
-                owners = (1,),
-                start  = waist.left
+                end    = upper_collar.right,
+                label  = (664, -492),
+                name   = "The collar, across",
+                note   = "The width of a detached beveled collar bar",
+                owners = (5,),
+                start  = upper_collar.left
             ),
             Guide(
                 anchor = "start",
-                at     = 426,
+                at     = 416,
                 axis   = "y",
-                end    = waist.bottom,
-                label  = (664, -216),
-                name   = "The waist, up",
-                note   = "The span the two bodies share",
-                owners = (1,),
-                start  = waist.top
+                end    = upper_collar.bottom,
+                label  = (664, -456),
+                name   = "The collar, up",
+                note   = "The height of a detached beveled collar bar",
+                owners = (5,),
+                start  = upper_collar.top
             )
         )
 
@@ -316,12 +318,17 @@ class Marks(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     lockup: Drawing
     """
-    The lockup, holding the wordmark's two paths and the tagline's.
+    The lockup, holding the two-tone wordmark paths and the tagline's.
     """
 
     mark: Drawing
     """
-    The mark, one compound path of five subpaths.
+    The display-cut mark, two rotational halves of three subpaths each.
+    """
+
+    mark_small: Drawing
+    """
+    The small-size optical cut of the mark for heights of 32 pixels and below.
     """
 
     stops: tuple[Stop, ...]
@@ -331,7 +338,7 @@ class Marks(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
 
     wordmark: Drawing
     """
-    The wordmark, holding the S and the letters beside it.
+    The wordmark, holding the two-tone S and the accented letters beside it.
     """
 
     @property
@@ -368,40 +375,41 @@ class Marks(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         subpaths.
         """
         card = Identity().card
-        lockup, mark, wordmark = (
+        lockup, mark, mark_small, wordmark = (
             Drawing.read(root / "docs/assets" / f"{name}.svg")
-            for name in ("lockup", "mark", "wordmark")
+            for name in ("lockup", "mark", "mark-small", "wordmark")
         )
 
         return cls(
-            guides = mark.guides,
-            lockup = lockup,
-            mark   = mark,
-            stops  = (
+            guides     = mark.guides,
+            lockup     = lockup,
+            mark       = mark,
+            mark_small = mark_small,
+            stops      = (
                 Stop(
                     height   = 16,
                     name     = "Favicon",
                     sentence = (
-                        "The favicon is the S alone at 16 pixels tall, in the "
-                        "browser's tab."
+                        "The favicon is the small-size S cut at 16 pixels tall, "
+                        "in the browser's tab."
                     ),
-                    width = mark.width(16)
+                    width = mark_small.width(16)
                 ),
                 Stop(
                     height   = 24,
                     name     = "Nav mark",
                     sentence = (
-                        "The nav mark is the same S at 24 pixels tall, beside the "
-                        "site's name."
+                        "The nav mark is the same small-size S cut at 24 pixels "
+                        "tall, beside the site's name."
                     ),
-                    width = mark.width(24)
+                    width = mark_small.width(24)
                 ),
                 Stop(
                     height   = wordmark.height(384),
                     name     = "Wordmark",
                     sentence = (
-                        "The front page sets the wordmark at 24rem wide, the letters "
-                        "added beside the same S."
+                        "The front page sets the wordmark at 24rem wide, the "
+                        "accented letters added beside the display-cut S."
                     ),
                     width = 384
                 ),
@@ -432,6 +440,27 @@ class Marks(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
         )
 
 
+def cubic(
+    far        : float,
+    near_far   : float,
+    near_start : float,
+    start      : float,
+    step       : float
+) -> float:
+    """
+    Reads one coordinate of a cubic curve at `step`, a share of the way from
+    `start` to `far` under the control points `near_start` and `near_far`.
+    """
+    rest = 1 - step
+
+    return (
+        rest ** 3 * start
+        + 3 * rest ** 2 * step * near_start
+        + 3 * rest * step ** 2 * near_far
+        + step ** 3 * far
+    )
+
+
 def quadratic(far: float, near: float, start: float, step: float) -> float:
     """
     Reads one coordinate of a quadratic curve at `step`, a share of the way
@@ -443,13 +472,13 @@ def quadratic(far: float, near: float, start: float, step: float) -> float:
 def subpaths(d: str) -> Iterator[list[tuple[float, float]]]:
     """
     Yields the points each subpath of the path data `d` passes through,
-    reading the absolute `M`, `L`, `H`, `V`, and `Q` commands the tracked
-    SVGs hold and sampling each quadratic curve at 64 steps.
+    reading the absolute `M`, `L`, `H`, `V`, `Q`, and `C` commands the
+    tracked SVGs hold and sampling each curve at 64 steps.
     """
     points: list[tuple[float, float]] = []
     at = (0.0, 0.0)
 
-    for command, numbers in findall(r"([HLMQV])([^A-Z]*)", d):
+    for command, numbers in findall(r"([CHLMQV])([^A-Z]*)", d):
         values = list(map(float, findall(r"-?[\d.]+", numbers)))
 
         if command == "M" and points:
@@ -457,6 +486,32 @@ def subpaths(d: str) -> Iterator[list[tuple[float, float]]]:
             points = []
 
         match command:
+            case "C":
+                drawn = []
+                for first_x, first_y, second_x, second_y, far_x, far_y in batched(
+                    values,
+                    6
+                ):
+                    drawn += [
+                        (
+                            cubic(
+                                far        = far_x,
+                                near_far   = second_x,
+                                near_start = first_x,
+                                start      = at[0],
+                                step       = step
+                            ),
+                            cubic(
+                                far        = far_y,
+                                near_far   = second_y,
+                                near_start = first_y,
+                                start      = at[1],
+                                step       = step
+                            )
+                        )
+                        for step in (count / 64 for count in range(1, 65))
+                    ]
+                    at = far_x, far_y
             case "H" : drawn = [(value, at[1]) for value in values]
             case "V" : drawn = [(at[0], value) for value in values]
             case "Q":

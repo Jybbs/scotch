@@ -39,6 +39,7 @@ export const CARD = { height: IDENTITY.card.height, width: IDENTITY.card.width }
  */
 const COLORS = {
   ink: resolve(ROLES.ink.dark),
+  markAccent: resolve(ROLES.mark_accent.dark),
   page: resolve(ROLES.page.dark),
   run: resolve(ROLES.run.dark),
   stored: resolve(ROLES.stored.dark),
@@ -141,7 +142,7 @@ function twoDigits(value: number): string {
 
 function wordmark(svg: string, width: number): Tree {
   const box = /viewBox="[^ ]+ [^ ]+ ([^ ]+) ([^"]+)"/u.exec(svg)
-  const colored = svg.replaceAll('currentColor', COLORS.run)
+  const colored = svg.replaceAll('currentColor', COLORS.run).replaceAll('var(--sc-mark-accent)', COLORS.markAccent)
   return {
     type: 'img',
     props: {

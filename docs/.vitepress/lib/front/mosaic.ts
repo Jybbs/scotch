@@ -183,7 +183,7 @@ export function insideOf(rings: Mosaic['rings']): Filled {
  */
 export function mosaicOf(svg = mark, tuning = MOSAIC_TUNING): Mosaic {
   const box = boxOf(svg)
-  const path = / d="([^"]+)"/u.exec(svg)![1]!
+  const path = [...svg.matchAll(/ d="([^"]+)"/gu)].map(([, d]) => d!).join(' ')
   const rings = ringsOf(path)
   const filled = insideOf(rings)
   const random = seeded(tuning.seed)
@@ -218,8 +218,8 @@ export function mosaicOf(svg = mark, tuning = MOSAIC_TUNING): Mosaic {
 }
 
 /**
- * Reads a path written in absolute `M`, `L`, `H`, `V`, `Q`, and `Z` commands as
- * the rings it closes, each a list of points, every quadratic curve drawn as
+ * Reads a path written in absolute `M`, `L`, `H`, `V`, `Q`, `C`, and `Z`
+ * commands as the rings it closes, each a list of points, every curve drawn as
  * straight steps along it.
  */
 export function ringsOf(path: string): Point[][] {
@@ -227,7 +227,7 @@ export function ringsOf(path: string): Point[][] {
   let ring: Point[] = []
   let at: Point = [0, 0]
 
-  for (const [, command, values] of path.matchAll(/([MLHVQZ])([^MLHVQZ]*)/gu)) {
+  for (const [, command, values] of path.matchAll(/([MLHVQCZ])([^MLHVQCZ]*)/gu)) {
     const numbers = values!
       .trim()
       .split(/[\s,]+/u)
@@ -244,6 +244,19 @@ export function ringsOf(path: string): Point[][] {
         const t = step / STEPS
         const u = 1 - t
         ring.push([u * u * sx + 2 * u * t * cx + t * t * x, u * u * sy + 2 * u * t * cy + t * t * y])
+      }
+      at = [x, y]
+    }
+    if (command === 'C') {
+      const [c1x, c1y, c2x, c2y, x, y] = numbers as [number, number, number, number, number, number]
+      const [sx, sy] = at
+      for (let step = 1; step <= STEPS; step++) {
+        const t = step / STEPS
+        const u = 1 - t
+        ring.push([
+          u ** 3 * sx + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t ** 3 * x,
+          u ** 3 * sy + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t ** 3 * y
+        ])
       }
       at = [x, y]
     }

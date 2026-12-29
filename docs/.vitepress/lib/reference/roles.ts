@@ -17,6 +17,7 @@ export const ORDER = [
   'start_submitted',
   'start_stored',
   'lit_number',
+  'mark_accent',
   'submitted',
   'stored',
   'data_black',

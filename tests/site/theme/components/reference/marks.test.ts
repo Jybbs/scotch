@@ -53,9 +53,13 @@ describe('Marks', () => {
 
   test('follows the range to any place, reading the size at that scale', async ({ clock }) => {
     const drawn = settled(clock)
+    expect(drawn.findAll('svg g > path').map((path) => path.attributes('d'))).toContain(MARKS.mark.paths[0])
+    expect(drawn.findAll('svg g > path').map((path) => path.attributes('d'))).toContain(MARKS.mark.paths[1])
     await drawn.find('input').setValue(0)
     expect(`${drawn.find('b').text()} ${drawn.find('small').text()}`).toBe('Favicon 12 by 16 px')
     expect(drawn.find('[data-at] > p').text()).toBe(MARKS.stops[0]!.sentence)
+    expect(drawn.findAll('svg g > path').map((path) => path.attributes('d'))).toContain(MARKS.mark_small.paths[0])
+    expect(drawn.findAll('svg g > path').map((path) => path.attributes('d'))).toContain(MARKS.mark_small.paths[1])
   })
 })
 
