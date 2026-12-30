@@ -27,10 +27,11 @@ pytest_plugins = ["common.isolation"]
 @fixture(autouse=True)
 def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     """
-    Points `HOME` at an empty directory, sets each variable `PINNED` names
-    to its value, and clears each variable `CLEARED` names beside each one
-    `Settings` reads, whose name opens on its `env_prefix` in any case,
-    since pydantic-settings matches a name without regard to case.
+    Points `HOME` and `MISE_SYSTEM_CONFIG_DIR` each at an empty directory,
+    sets each variable `PINNED` names to its value, and clears each variable
+    `CLEARED` names beside each one `Settings` reads, whose name opens on
+    its `env_prefix` in any case, since pydantic-settings matches a name
+    without regard to case.
     """
     prefix = Settings.model_config["env_prefix"].casefold()
 
@@ -43,8 +44,11 @@ def environment(monkeypatch: MonkeyPatch, tmp_path_factory: TempPathFactory):
     ):
         monkeypatch.delenv(name, raising=False)
 
-    for name, value in {**PINNED, "HOME": str(tmp_path_factory.mktemp("home"))}.items():
+    for name, value in PINNED.items():
         monkeypatch.setenv(name, value)
+
+    for name in ("HOME", "MISE_SYSTEM_CONFIG_DIR"):
+        monkeypatch.setenv(name, str(tmp_path_factory.mktemp(name.casefold())))
 
 
 @fixture
