@@ -10,7 +10,7 @@ from common.sources   import FULL, fill, serve, zipped
 from fcntl            import LOCK_EX, LOCK_NB, flock
 from os               import O_RDONLY, close, open as descriptor
 from pathlib          import Path
-from pytest           import CaptureFixture, MonkeyPatch, raises
+from pytest           import CaptureFixture, MonkeyPatch, mark, raises
 from re               import DOTALL, escape, sub
 from responses        import RequestsMock
 from subprocess       import run
@@ -20,6 +20,7 @@ from tomllib          import loads
 from scotch.cli.index       import Indexed, Tally, code
 from scotch.cli.settings    import root
 from scotch.cli.style       import plain
+from scotch.games           import readers
 from scotch.games.schemas   import Origin
 from scotch.index.schemas   import Note
 from scotch.index.tables    import PositionIndex
@@ -438,6 +439,59 @@ def test_an_index_build_with_nothing_fetched_exits_naming_the_folder(data: Path)
     )
 
 
+@mark.parametrize(
+    "changed",
+    [
+        "games/schemas.py",
+        f"games/{Path(readers.__file__).name}",
+        "index/tables.py", "sources/schemas.py"
+    ]
+)
+def test_an_installed_digest_changes_with_the_installed_code(
+    changed   : str,
+    installed : Path
+):
+    """
+    Asserts that the digest of the code a batch runs under, taken from
+    an install outside the checkout, changes where an installed module
+    `code.txt` lists or the native reader beside it does, and returns once
+    the file does.
+    """
+    path = installed / changed
+    path.parent.mkdir(exist_ok=True)
+    path.write_text("one")
+
+    before = code()
+
+    path.write_text("two")
+
+    assert code() != before
+
+    path.write_text("one")
+
+    assert code() == before
+
+
+def test_an_installed_digest_reads_no_file_of_the_checkout(
+    installed : Path,
+    tmp_path  : Path
+):
+    """
+    Asserts that the digest an install outside the checkout takes stays put
+    where a module of the checkout the command runs in is added or changes.
+    """
+    tables = tmp_path / "checkout/src/scotch/index/tables.py"
+    before = code()
+
+    tables.write_text("one")
+
+    assert code() == before
+
+    tables.write_text("two")
+
+    assert code() == before
+
+
 def test_every_reader_of_a_batchs_code_reads_the_one_list():
     """
     Asserts that `data:index` reads `pyproject.toml`, `sources.toml`,
@@ -505,6 +559,10 @@ def test_the_code_digest_changes_with_the_code_a_batch_runs(
         (root() / "src/scotch/index/code.txt").read_text()
     )
     monkeypatch.setattr("scotch.cli.index.root", lambda: tmp_path)
+    monkeypatch.setattr(
+        "scotch.cli.index.__file__",
+        str(tmp_path / "src/scotch/cli/index.py")
+    )
 
     before = code()
 

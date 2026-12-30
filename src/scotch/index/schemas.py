@@ -15,17 +15,18 @@ index leaves out, each under one of the `REASONS`, and `RUNS`, the runs
 `PositionIndex.runs` finds.
 """
 
-from base64   import urlsafe_b64encode
-from pathlib  import Path
-from polars   import Binary, Enum, Int64, List, Schema, String, Struct, UInt16, UInt32, UInt64
-from pydantic import BaseModel, NonNegativeInt, PositiveInt
-from re       import fullmatch
-from typing   import Self
-from zlib     import compress
+from base64             import urlsafe_b64encode
+from importlib.metadata import metadata
+from pathlib            import Path
+from polars             import Binary, Enum, Int64, List, Schema, String, Struct, UInt16, UInt32, UInt64
+from pydantic           import BaseModel, NonNegativeInt, PositiveInt
+from re                 import fullmatch
+from typing             import Self
+from zlib               import compress
 
-from scotch.docs.project    import Project
-from scotch.games.schemas   import Game, Origin
-from scotch.sources.schemas import Download
+from scotch.games.schemas    import Game, Origin
+from scotch.imports.metadata import addresses
+from scotch.sources.schemas  import Download
 
 COLUMNS = {
     "game"   : (UInt32, "The game's place in the index's order, from 0"),
@@ -401,7 +402,8 @@ class Export(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tr
             padded = False
         )
 
-        return f"{Project.installed().homepage}/viewer#match={packed.decode()}"
+        homepage = addresses(metadata("scotch"))["Homepage"]
+        return f"{homepage}/viewer#match={packed.decode()}"
 
     @classmethod
     def from_match(cls, match: Match | None, submitted: Game) -> Self:

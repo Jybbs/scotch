@@ -7,16 +7,11 @@ authors = [{ name = "James Parkington" }]
 dependencies = [
     "bibtexparser",
     "cyclopts",
-    "markdown-it-py",
-    "mdit-py-plugins",
-    "more-itertools",
-    "packaging",
     "polars",
     "pydantic",
     "pydantic-settings",
     "requests",
     "rich",
-    "tomlkit",
     "urllib3"
 ]
 description = "Finds the grandmaster game sharing the longest run of positions with a submitted chess game and shows how that game continued."
@@ -46,7 +41,11 @@ Repository = "https://github.com/Jybbs/scotch"
 [dependency-groups]
 dev = [
     "chess",
+    "markdown-it-py",
+    "mdit-py-plugins",
     "minijinja",
+    "more-itertools",
+    "packaging",
     "prose-formatter",
     "pytest",
     "pytest-cov",
@@ -57,7 +56,8 @@ dev = [
     "pytest-xdist",
     "pyyaml",
     "responses",
-    "syrupy"
+    "syrupy",
+    "tomlkit"
 ]
 
 [tool.coverage.html]
@@ -78,12 +78,13 @@ source         = ["src/scotch"]
 [tool.maturin]
 data = "src/scotch.data"
 exclude = [
+    { format = "wheel", path = "src/scotch/citations/pages.py" },
     { format = "wheel", path = "src/scotch/cli/apply.py" },
     { format = "wheel", path = "src/scotch/cli/audit.py" },
     { format = "wheel", path = "src/scotch/cli/lift.py" },
     { format = "wheel", path = "src/scotch/cli/render.py" },
-    { format = "wheel", path = "src/scotch/docs/inventory.py" },
-    { format = "wheel", path = "src/scotch/docs/reference.py" },
+    { format = "wheel", path = "src/scotch/docs/**/*" },
+    { format = "wheel", path = "src/scotch/identity/**/*" },
     { format = "wheel", path = "src/scotch/pins/**/*" },
     { format = "wheel", path = "src/scotch/repo/**/*" }
 ]

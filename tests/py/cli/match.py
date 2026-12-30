@@ -19,7 +19,9 @@ from os               import strerror
 from pathlib          import Path
 from pytest           import CaptureFixture, MonkeyPatch, mark, param, raises
 from rich.console     import Console
+from subprocess       import run
 from syrupy.assertion import SnapshotAssertion
+from sys              import executable
 from types            import SimpleNamespace
 from zlib             import decompress
 
@@ -383,6 +385,39 @@ def test_link_prints_after_the_games_top_lists(
 
     assert any("Other" in line for line in printed[:-1])
     assert "/viewer#match=" in printed[-1]
+
+
+@mark.parametrize(
+    "flag",
+    [param(("--json", "-"), id="json"), param(("--link",), id="link")]
+)
+def test_an_export_imports_none_of_the_site_generator(
+    flag    : tuple[str, ...],
+    indexed : Game,
+    pgn     : Callable[..., Path]
+):
+    """
+    Asserts that `scotch match game` exports a match as JSON or as a
+    Viewer link in an interpreter of its own without importing a module of
+    `scotch.docs` or `scotch.identity`, which the wheel leaves out.
+    """
+    source = (
+        "import sys; from scotch.cli import app; "
+        "app(sys.argv[1:], result_action='return_value'); "
+        "print(*sys.modules, sep='\\n', file=sys.stderr)"
+    )
+    imported = run(
+        [executable, "-c", source, "match", "game", str(pgn("1. e4 e5 *")), *flag],
+        capture_output = True,
+        check          = True,
+        text           = True
+    )
+
+    assert {
+        module.split(".")[1]
+        for module in imported.stderr.split()
+        if module.startswith("scotch.")
+    } & {"docs", "identity"} == set()
 
 
 def test_link_prints_the_address_opening_the_export_last(

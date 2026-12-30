@@ -1,33 +1,98 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Install the wheel with only runtime dependencies and check the extension, public commands, and absence of repository tooling"
+#MISE description = "Install the wheel with only runtime dependencies and check the extension, public commands, declared dependencies, absence of repository and site tooling, citations, index builds with cached batches, and match exports"
 #MISE sources     = ["pyproject.toml", "rust/**", "src/**", "uv.lock", "!@gitignore"]
 
 uv run --exact --locked --isolated --no-dev --no-editable --reinstall-package scotch \
   python -I - <<'PY'
+from base64 import urlsafe_b64decode
 from importlib import import_module
 from importlib.machinery import ExtensionFileLoader
+from importlib.metadata import requires
 from importlib.util import find_spec
-from subprocess import run
+from json import loads
+from os import environ
+from pathlib import Path
+from subprocess import PIPE, run
 from sys import prefix
+from zlib import decompress
 
 from scotch.cli import app
 from scotch.games import readers
+from scotch.sources.schemas import Download, Manifest, Sources
 
 if not isinstance(readers.__spec__.loader, ExtensionFileLoader):
     raise SystemExit("Missing native extension")
 
 for module in (
-    "repo", "pins", "cli.apply", "cli.audit", "cli.lift", "cli.render",
-    "docs.inventory", "docs.reference"
+    "citations.pages", "cli.apply", "cli.audit", "cli.lift", "cli.render",
+    "docs", "identity", "pins", "repo"
 ):
     if find_spec(f"scotch.{module}") is not None:
         raise SystemExit(f"Wheel contains scotch.{module}")
 
-for verb in ("cite", "fetch", "index", "match", "show"):
+runtime = {
+    "bibtexparser", "cyclopts", "polars", "pydantic", "pydantic-settings",
+    "requests", "rich", "urllib3"
+}
+if difference := set(requires("scotch")) ^ runtime:
+    raise SystemExit(f"Unexpected change to runtime requirements: {sorted(difference)}")
+
+for verb, nouns in {
+    "cite": ("source",),
+    "fetch": ("games",),
+    "index": ("games",),
+    "match": ("game", "games"),
+    "publish": ("store",),
+    "show": ("game", "position", "store")
+}.items():
     import_module(f"scotch.cli.{verb}")
-    if verb not in app:
+    if verb not in app or not set(nouns) <= set(app[verb]):
         raise SystemExit(f"Missing public command: {verb}")
 
-for args in (["--help"], ["--version"], ["cite", "source", "zobrist1970"]):
-    run(["bin/scotch", *args], check=True, cwd=prefix)
+data = Path(prefix) / "data"
+downloads = data / "downloads"
+source = next(row for row in Sources.read().sources if row.file.endswith(".pgn"))
+path = source.path(downloads)
+path.parent.mkdir(parents=True)
+
+
+def scotch(*args: str) -> str:
+    return run(
+        ["bin/scotch", *args],
+        check=True,
+        cwd=prefix,
+        env={**environ, "SCOTCH_DATA": str(data)},
+        stdout=PIPE,
+        text=True
+    ).stdout
+
+
+def fetched(moves: str):
+    path.write_text(moves)
+    download = Download.from_file(path, etag=None)
+    Manifest(downloads={source.address: download}).write(downloads)
+
+
+scotch("--help")
+scotch("--version")
+if not scotch("cite", "source", "zobrist1970").startswith("[^zobrist1970]:"):
+    raise SystemExit("Missing bibliography entry")
+
+fetched("1. e4 e5 *\n")
+scotch("index", "games")
+path.rename(data / "query.pgn")
+scotch("index", "games")
+match = ("match", "game", "data/query.pgn")
+if loads(scotch(*match, "--json", "-"))["stored"]["moves"] != ["e4", "e5"]:
+    raise SystemExit("Missing cached game")
+
+fetched("1. e4 c5 *\n")
+scotch("index", "games")
+export = loads(scotch(*match, "--json", "-"))
+if export["stored"]["moves"] != ["e4", "c5"]:
+    raise SystemExit("Reused a stale batch")
+link = scotch(*match, "--link").splitlines()[-1]
+packed = link.partition("/viewer#match=")[2]
+if loads(decompress(urlsafe_b64decode(packed))) != export:
+    raise SystemExit("Viewer link and JSON disagree")
 PY
