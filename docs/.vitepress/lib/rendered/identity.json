@@ -305,7 +305,7 @@
       "dark": "The dark ground, and body text on the light ground.",
       "ground": "The light ground, and light text on the dark ground.",
       "light": "The board's light squares, and the lead on the dark ground.",
-      "primary": "The lead color, the logo's piece, links on the light ground, and the board's dark squares.",
+      "primary": "The lead color, one half of the mark and links on the light ground, and the board's dark squares.",
       "series_1": "The first series color.",
       "series_2": "The second series color.",
       "series_3": "The third series color, the clock's brass.",

@@ -13,7 +13,7 @@ Every color on the site comes from this palette or from white and black, alone o
 | Near Black | `dark` | `#1a1a1a` | The dark ground, and body text on the light ground. | `ink`, `page`, mixed in `alert`, `data_black`, `data_edge`, `glyph_dark`, `glyph_light`, `lit_number`, `quiet`, `raised`, `rule`, `side`, `start_stored`, `start_submitted`, `tint` |
 | Cararra | `ground` | `#f2f1ee` | The light ground, and light text on the dark ground. | `ink`, `page`, mixed in `alert`, `data_edge`, `glyph_dark`, `glyph_light`, `lit_number`, `quiet`, `raised`, `rule`, `side`, `start_stored`, `start_submitted`, `submitted`, `tint` |
 | Cashmere | `light` | `#e3c3a3` | The board's light squares, and the lead on the dark ground. | `run`, mixed in `glyph_dark`, `glyph_light`, `tint` |
-| Walnut | `primary` | `#764017` | The lead color, the logo's piece, links on the light ground, and the board's dark squares. | `run`, mixed in `glyph_dark`, `tint` |
+| Walnut | `primary` | `#764017` | The lead color, one half of the mark and links on the light ground, and the board's dark squares. | `run`, mixed in `glyph_dark`, `tint` |
 | Persian Green | `series_1` | `#009b98` | The first series color. | No role, a chart series |
 | Matisse | `series_2` | `#1e69a6` | The second series color. | mixed in `mark_accent`, `start_submitted`, `submitted` |
 | Buttered Rum | `series_3` | `#a17b0d` | The third series color, the clock's brass. | `stored`, mixed in `start_stored` |

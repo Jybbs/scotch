@@ -1,8 +1,9 @@
 import type { RoleName } from './palette.ts'
 
 /**
- * The roles in the order the drawing steps through them, the grounds first, then
- * the rule and the text, then what a chart and a board draw.
+ * The roles in the order the drawing steps through them, the grounds first,
+ * then the rule and the text, then the mark's cobalt accent, and finally what
+ * a chart and a board draw.
  */
 export const ORDER = [
   'page',

@@ -65,13 +65,15 @@ export interface Mosaic {
 
 /**
  * How the mosaic is laid out: the side of a cell and the samples taken along
- * each of its edges, the share of a cell the mark must fill for the cell to
- * hold a piece and the share past which it holds one whole, how far each cut
- * piece moves from its cell's middle toward the middle of its part, the seed
- * the pieces are drawn from, twice the widest turn a piece's course takes from
- * the line out of the mark's middle, the share of the scroll at which the first
- * piece pours and the share the pours spread across from it, and how many
- * units of height a cell's drift moves its place in the order by.
+ * each of its edges, the least share of a cell the mark must fill for it to
+ * hold a piece and the least share for a cell with only one ink to hold a whole
+ * piece, how far each cut piece moves from its cell's middle toward the middle
+ * of its part, the seed the pieces are drawn from, twice the widest turn a
+ * piece's course takes from the line out of the mark's middle, the share of the
+ * scroll at which the first piece pours and the share the pours spread across
+ * from it, and how many units of height a cell's drift moves its place in the
+ * order by. The seam cuts a cell that holds both inks even when the mark fills
+ * it.
  */
 export interface MosaicTuning {
   cell: number
@@ -196,11 +198,11 @@ function sharesOf(toneAt: ToneAt, left: number, top: number, tuning: MosaicTunin
 }
 
 /**
- * Builds the reading of whether a point lies inside the mark under the nonzero
- * rule its path declares, by the winding number of its rings about the point.
- * Each row the reading meets is read once, as where every edge crosses it and
- * the way each one crosses, so a point on that row sums only the crossings to
- * its right.
+ * Builds a reading of whether a point lies inside the region traced by the
+ * rings of the whole mark or of one ink alone. A point lies inside when the
+ * winding number of the rings about it is nonzero. Each row the reading meets
+ * is read once, as where every edge crosses it and the way each one crosses, so
+ * a point on that row sums only the crossings to its right.
  */
 export function insideOf(rings: Mosaic['rings']): Filled {
   const rows = new Map<number, (readonly [number, number])[]>()
@@ -224,12 +226,13 @@ export function insideOf(rings: Mosaic['rings']): Filled {
 }
 
 /**
- * Lays the mark out as cells, each cell colored by the exact ink (`run` or
- * `accent`) of the subpath where it lands and clipped to that ink's region,
- * leaving out cells the outline only grazes. The pours are ordered from the
- * foot of the mark to its top, each piece's place moved by its drift, and each
- * piece pours in along the line out of the mark's middle through its cell,
- * turned by its drift.
+ * Lays the mark out as cells, leaving out those the outline only grazes. Each
+ * cell holds one part for each ink it meets, so a cell the seam cuts holds both
+ * a `run` part and an `accent` part. Each part is clipped to its ink's region.
+ *
+ * The pours are ordered from the foot of the mark to its top, each piece's
+ * place moved by its drift, and each piece pours in along the line out of the
+ * mark's middle through its cell, turned by its drift.
  *
  * Args:
  *   svg    : The mark's drawing, with one or more paths in a single `viewBox`.

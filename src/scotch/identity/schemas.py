@@ -307,8 +307,8 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     primary: Color = Color(hex="#764017", name="Walnut")
     """
-    The lead color, the logo's piece, links on the light ground, and the
-    board's dark squares.
+    The lead color, one half of the mark and links on the light ground,
+    and the board's dark squares.
     """
 
     series_1: Color = Color(hex="#009b98", name="Persian Green")
