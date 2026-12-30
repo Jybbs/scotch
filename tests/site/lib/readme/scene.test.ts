@@ -55,9 +55,13 @@ describe('matchOf', () => {
 })
 
 describe('sceneOf', () => {
-  it('finishes every slide on a frame boundary and holds the part for reading', () => {
-    const { frames, loaded } = sceneOf()
-    expect(frames.every(({ span }) => span % PACE.frame === 0)).toBe(true)
+  const { frames, loaded } = sceneOf()
+
+  it.each(frames)('ends the leg containing frame %# on a frame boundary', ({ span }) => {
+    expect(span % PACE.frame).toBe(0)
+  })
+
+  it('holds the part for reading and returns to the opening position', () => {
     expect(frames.at(-1)!.t).toBe(PACE.back)
     expect(frames.at(-1)!.to).toBe(frames[0]!.from)
     const hold = frames.filter(({ from, to }) => from === to).filter(({ to }) => to === loaded.shared!.part)
@@ -65,10 +69,9 @@ describe('sceneOf', () => {
   })
 
   it('plays the example up to where its games part and back, at the pace the preview keeps', () => {
-    const scene = sceneOf()
-    const part = scene.loaded.shared!.part
-    expect(scene.frames.at(-1)).toMatchObject({ from: part, to: 0 })
+    const part = loaded.shared!.part
+    expect(frames.at(-1)).toMatchObject({ from: part, to: 0 })
     const played = PACE.rest + part * PACE.step + PACE.hold - PACE.step + PACE.back
-    expect(scene.frames.length * PACE.frame).toBe(played)
+    expect(frames.length * PACE.frame).toBe(played)
   })
 })
