@@ -2,7 +2,8 @@
 Holds `Marks`, what the Marks page draws of the SVGs tracked under
 `docs/assets/`, meaning the `Drawing` of each one, the `Stop` of each
 place the site sets a mark, and the `Guide` of each length of the mark's
-construction, each measured from the `Box` of one subpath of `mark.svg`.
+construction. The guides use the bounding boxes of the subpaths in both
+halves of `mark.svg`.
 """
 
 from collections.abc import Iterable, Iterator

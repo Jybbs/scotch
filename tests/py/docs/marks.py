@@ -46,9 +46,9 @@ def test_subpaths_reads_each_subpaths_points(
 
 def test_a_drawing_reads_its_view_and_paths_and_scales_by_its_ratio(tmp_path: Path):
     """
-    Asserts that a drawing reads its `viewBox` and each path's data, each
-    box around one subpath of the first, and that it rounds a size at its
-    ratio.
+    Asserts that a drawing reads its `viewBox` and both paths, measures a
+    box for each subpath in order, and rounds scaled dimensions to whole
+    units.
     """
     svg = tmp_path / "a.svg"
     svg.write_text(
