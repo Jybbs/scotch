@@ -63,6 +63,10 @@ describe('Marks', () => {
     expect(`${drawn.find('b').text()} ${drawn.find('small').text()}`).toBe('Nav mark 17 by 24 px')
     expect(paths()).toEqual(MARKS.mark_small.paths)
     expect(drawn.findAll('svg g > path.fill-mark-accent')).toHaveLength(2)
+    await drawn.find('input').setValue(120)
+    expect(paths()).toEqual(MARKS.mark_small.paths)
+    await drawn.find('input').setValue(121)
+    expect(paths()).toEqual(MARKS.mark.paths)
   })
 })
 

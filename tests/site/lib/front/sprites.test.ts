@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Mosaic } from '../../../../docs/.vitepress/lib/front/mosaic.ts'
 import { SPRITE_TUNING, glyphsOf, spritesOf } from '../../../../docs/.vitepress/lib/front/sprites.ts'
@@ -20,7 +20,7 @@ const CUT_SEAM = {
   tone: 'run'
 }
 const BOX = { height: 10, width: 40, x: 0, y: 0 }
-const PATHS = { accent: 'M10 0H20V10H10Z M30 0L40 10H30Z', run: 'M0 0H10V10H0Z M20 0H30V10Z M30 0H40V10Z' }
+const PATHS = { accent: 'M10 0H20V10H10Z M30 0L40 10H30Z', run: 'M0 0H8V10H0Z M20 0H30V10Z M30 0H40V10Z' }
 const MOSAIC = {
   box: BOX,
   cells: [WHOLE_RUN, WHOLE_ACCENT, CUT_SINGLE, CUT_SEAM],
@@ -89,6 +89,7 @@ describe('spritesOf', () => {
 
   it('fills each whole cell in its landing ink, rounded within its margin, and sets its piece in the middle', () => {
     const made = drawn()
+    expect(pixelAt(made[0]!.canvas, 26, 15)[3]).toBe(0)
     const plain = drawn(0)
     const size = SIDE * SPRITE_TUNING.whole
     for (const [index, tint] of [
@@ -113,9 +114,14 @@ describe('spritesOf', () => {
   })
 
   it('clips a seam cut cell cleanly between both mark inks, each side holding its own piece', () => {
-    const { canvas } = drawn()[3]!
     const plain = drawn(0)[3]!.canvas
+    const draw = vi.spyOn(CanvasRenderingContext2D.prototype, 'drawImage')
+    const { canvas } = drawn()[3]!
     const size = SIDE * SPRITE_TUNING.cut
+    expect(draw.mock.calls.slice(-2)).toEqual([
+      [glyphs.K, 7 * SCALE - size / 2, 3 * SCALE - size / 2, size, size],
+      [glyphs.q, 3 * SCALE - size / 2, 7 * SCALE - size / 2, size, size]
+    ])
     expect(pixelAt(canvas, 24, 3)).toEqual(TINTED.red)
     expect(pixelAt(canvas, 22, 27)).toEqual(TINTED.blue)
     expect(drawnOver(canvas, plain, TINTED.red, [7 * SCALE - size / 2, 3 * SCALE - size / 2, size, size])).toBeGreaterThan(0)
