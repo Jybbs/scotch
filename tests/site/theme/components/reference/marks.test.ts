@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
 import { PLACED } from '../../../../../docs/.vitepress/lib/markdown/placements.ts'
-import { MARKS } from '../../../../../docs/.vitepress/lib/reference/marks.ts'
+import * as marks from '../../../../../docs/.vitepress/lib/reference/marks.ts'
 import { cardOf } from '../../../../../docs/.vitepress/lib/site/routes.ts'
 import { Marks } from '../../../../../docs/.vitepress/theme/components/reference/marks.ts'
 import { test } from '../../../common/clock.ts'
@@ -15,6 +15,8 @@ vi.mock('@vueuse/core', async (original) => ({
   ...(await original<typeof import('@vueuse/core')>()),
   useElementSize: (await import('../../../common/size.ts')).useElementSize
 }))
+
+const { MARKS, frameAt } = marks
 
 function settled(clock: typeof vi): ReturnType<typeof mount> {
   onScreen()
@@ -67,6 +69,12 @@ describe('Marks', () => {
     expect(paths()).toEqual(MARKS.mark_small.paths)
     await drawn.find('input').setValue(121)
     expect(paths()).toEqual(MARKS.mark.paths)
+  })
+
+  test('keeps the small cut at exactly 32 pixels tall', ({ clock }) => {
+    vi.spyOn(marks, 'frameAt').mockImplementation((...args) => ({ ...frameAt(...args), unitsH: 32 }))
+    const paths = settled(clock).findAll('svg g > path:not([clip-path])')
+    expect(paths.map((path) => path.attributes('d'))).toEqual(MARKS.mark_small.paths)
   })
 })
 
