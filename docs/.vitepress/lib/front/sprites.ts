@@ -1,5 +1,5 @@
 import * as pieces from '../site/pieces.ts'
-import type { Cell, Mosaic, Tone } from './mosaic.ts'
+import type { Cell, Mosaic } from './mosaic.ts'
 
 /**
  * The colors the mosaic is drawn in: the page's and the mark's two inks (`run`
@@ -26,83 +26,50 @@ export interface Sprite {
 }
 
 /**
- * How a cell is drawn, as shares of its side: the gap between two cells, the
- * rounding of a cell's corners, the margin around it, and the sizes of pieces
- * in whole and cut cells. A cell spanning both inks holds two pieces, one per
- * ink. A single-ink cell holds one piece, even when the outline cuts it.
+ * The inset on each edge, the margin around the tile, and the size of its
+ * piece, each as a share of the cell's side.
  */
 export interface SpriteTuning {
-  cut: number
   gap: number
   margin: number
-  round: number
-  whole: number
+  piece: number
 }
 
 /**
- * The cells every reader meets.
+ * The proportions of each tile on the front page.
  */
-export const SPRITE_TUNING: Readonly<SpriteTuning> = { cut: 0.62, gap: 0.06, margin: 0.1, round: 0.16, whole: 0.84 }
+export const SPRITE_TUNING: Readonly<SpriteTuning> = { gap: 0.06, margin: 0.1, piece: 0.84 }
 
 /**
- * Fills a cell's square in one of the mark's inks laid over the page's.
- */
-function fill(context: CanvasRenderingContext2D, color: string, ink: Ink, side: number): void {
-  context.fillStyle = ink.page
-  context.fillRect(0, 0, side, side)
-  context.globalAlpha = ink.strength
-  context.fillStyle = color
-  context.fillRect(0, 0, side, side)
-  context.globalAlpha = 1
-}
-
-/**
- * Sets a piece centered on a point of the cell at a share of its side.
- */
-function place(context: CanvasRenderingContext2D, glyph: HTMLImageElement, ink: Ink, share: number, x: number, y: number): void {
-  context.globalAlpha = ink.glyph
-  context.drawImage(glyph, x - share / 2, y - share / 2, share, share)
-  context.globalAlpha = 1
-}
-
-/**
- * Draws one cell: clipped to its rounded square and to each inked part's own
- * outline in the mark, filled with that part's ink (`run` or `accent`) over the
- * page and holding its piece, leaving everything outside the mark clear.
+ * Fills the square with the cell's ink over the page color and centers one
+ * piece on it.
  */
 function spriteOf(
   cell: Cell,
   glyphs: Readonly<Record<pieces.Piece, HTMLImageElement>>,
   ink: Ink,
-  mosaic: Mosaic,
-  outlines: Readonly<Record<Tone, Path2D>>,
+  side: number,
   ratio: number,
-  scale: number,
   tuning: SpriteTuning
 ): Sprite {
-  const side = mosaic.size * scale
   const pad = Math.ceil(side * tuning.margin)
   const canvas = document.createElement('canvas')
   canvas.width = Math.ceil((side + pad * 2) * ratio)
   canvas.height = canvas.width
   const context = canvas.getContext('2d')!
   const gap = side * tuning.gap
-  const size = side * (cell.cut ? tuning.cut : tuning.whole)
+  const tile = side - 2 * gap
+  const size = side * tuning.piece
+  const inset = (side - size) / 2
 
   context.setTransform(ratio, 0, 0, ratio, pad * ratio, pad * ratio)
-  context.beginPath()
-  context.roundRect(gap, gap, side - gap * 2, side - gap * 2, side * tuning.round)
-  context.clip()
-  for (const part of cell.parts) {
-    const [px, py] = part.at
-    context.save()
-    context.setTransform(ratio * scale, 0, 0, ratio * scale, (pad - cell.left * scale) * ratio, (pad - cell.top * scale) * ratio)
-    context.clip(outlines[part.tone], 'nonzero')
-    context.setTransform(ratio, 0, 0, ratio, pad * ratio, pad * ratio)
-    fill(context, ink[part.tone], ink, side)
-    place(context, glyphs[part.piece], ink, size, px * scale, py * scale)
-    context.restore()
-  }
+  context.fillStyle = ink.page
+  context.fillRect(gap, gap, tile, tile)
+  context.globalAlpha = ink.strength
+  context.fillStyle = ink[cell.tone]
+  context.fillRect(gap, gap, tile, tile)
+  context.globalAlpha = ink.glyph
+  context.drawImage(glyphs[cell.piece], inset, inset, size, size)
   return { canvas, pad, side }
 }
 
@@ -140,6 +107,6 @@ export function spritesOf(
   scale: number,
   tuning: SpriteTuning = SPRITE_TUNING
 ): Sprite[] {
-  const outlines: Record<Tone, Path2D> = { accent: new Path2D(mosaic.paths.accent), run: new Path2D(mosaic.paths.run) }
-  return mosaic.cells.map((cell) => spriteOf(cell, glyphs, ink, mosaic, outlines, ratio, scale, tuning))
+  const side = mosaic.size * scale
+  return mosaic.cells.map((cell) => spriteOf(cell, glyphs, ink, side, ratio, tuning))
 }

@@ -3,11 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { MOSAIC_TUNING, type Mosaic, insideOf, mosaicOf, ringsOf } from '../../../../docs/.vitepress/lib/front/mosaic.ts'
 
 const SQUARE = '<svg viewBox="0 0 50 50"><path d="M0 0H50V50H0Z"/></svg>'
-const TRIANGLE = '<svg viewBox="0 0 50 50"><path d="M0 0L50 50H0Z"/></svg>'
 const SPLIT_HALF =
   '<svg viewBox="0 0 50 50"><path fill="currentColor" d="M0 0H25V50H0Z"/><path data-role="mark_accent" fill="var(--sc-mark-accent)" d="M25 0H50V50H25Z"/></svg>'
-const SPLIT_SEAM =
-  '<svg viewBox="0 0 25 25"><path fill="currentColor" d="M0 0L25 25H0Z"/><path data-role="mark_accent" fill="var(--sc-mark-accent)" d="M0 0H25V25Z"/></svg>'
+const EDGES = 'M0 0H10V25H0Z M15 0H25V25H15Z'
+const CENTER = 'M10 0H15V25H10Z'
 
 function toneNear(mosaic: Mosaic, x: number, y: number): string {
   return mosaic.cells.find((cell) => x >= cell.left && x < cell.left + mosaic.size && y >= cell.top && y < cell.top + mosaic.size)!.tone
@@ -66,70 +65,33 @@ describe('insideOf', () => {
 })
 
 describe('mosaicOf', () => {
-  it('reads the box and separates lead and accent paths the drawing writes', () => {
+  it('reads the box and assigns the two inks to their halves', () => {
     const mosaic = mosaicOf(SPLIT_HALF)
     expect(mosaic.box).toEqual({ height: 50, width: 50, x: 0, y: 0 })
-    expect(mosaic.paths).toEqual({ accent: 'M25 0H50V50H25Z', run: 'M0 0H25V50H0Z' })
-    expect(mosaic.path).toBe('M0 0H25V50H0Z M25 0H50V50H25Z')
     expect(mosaic.size).toBe(MOSAIC_TUNING.cell)
     expect(mosaic.cells).toHaveLength(4)
     expect(mosaic.cells.filter((cell) => cell.left === 0).map((cell) => cell.tone)).toEqual(['run', 'run'])
     expect(mosaic.cells.filter((cell) => cell.left === 25).map((cell) => cell.tone)).toEqual(['accent', 'accent'])
   })
 
-  it('fills every whole cell with one chess piece and its landing tone', () => {
-    const { cells } = mosaicOf(SQUARE)
-    expect(cells).toHaveLength(4)
-    for (const cell of cells) {
-      expect(cell.cut).toBe(false)
-      expect(cell.tone).toBe('run')
-      expect(cell.piece).toMatch(/^[KQRBNPkqrbnp]$/u)
-      expect(cell.parts).toEqual([{ at: [MOSAIC_TUNING.cell / 2, MOSAIC_TUNING.cell / 2], piece: cell.piece, tone: 'run' }])
-    }
+  it.each([
+    [EDGES, CENTER, 'run'],
+    [CENTER, EDGES, 'accent'],
+    ['M0 0H12.5V25H0Z', 'M12.5 0H25V25H12.5Z', 'run']
+  ])('assigns the whole tile to the dominant ink for %s and %s', (run, accent, tone) => {
+    const svg = `<svg viewBox="0 0 25 25"><path d="${run}"/><path data-role="mark_accent" d="${accent}"/></svg>`
+    const { cells } = mosaicOf(svg)
+    expect(cells).toHaveLength(1)
+    expect(cells[0]!.tone).toBe(tone)
   })
 
-  it("cuts a cell the outline crosses, placing its piece in the mark's lower left part", () => {
-    const cut = mosaicOf(TRIANGLE).cells.find((cell) => cell.left + cell.top === 0)!
-    expect(cut.cut).toBe(true)
-    expect(cut.parts).toHaveLength(1)
-    expect(cut.parts[0]!.tone).toBe('run')
-    expect(cut.parts[0]!.at[0]).toBeLessThan(MOSAIC_TUNING.cell / 2)
-    expect(cut.parts[0]!.at[1]).toBeGreaterThan(MOSAIC_TUNING.cell / 2)
-  })
-
-  it('keeps a piece in a narrow strip that falls between placement samples', () => {
-    const svg = '<svg viewBox="25 25 25 25"><path d="M30 25H50V50H30Z"/><path data-role="mark_accent" d="M27 25H28V50H27Z"/></svg>'
-    const { cells, paths } = mosaicOf(svg)
-    const cell = cells[0]!
-    const [x, y] = cell.parts.find((part) => part.tone === 'accent')!.at
-    expect(insideOf(ringsOf(paths.accent))(cell.left + x, cell.top + y)).toBe(true)
-  })
-
-  it('splits a cell that straddles both tones into two parts with distinct pieces', () => {
-    const [cell] = mosaicOf(SPLIT_SEAM).cells
-    expect(cell!.cut).toBe(true)
-    expect(cell!.parts.map((part) => part.tone)).toEqual(['run', 'accent'])
-    const [runPart, accentPart] = cell!.parts
-    expect(runPart!.at[0]).toBeLessThan(accentPart!.at[0])
-    expect(runPart!.at[1]).toBeGreaterThan(accentPart!.at[1])
-    expect(runPart!.piece.toUpperCase()).not.toBe(accentPart!.piece.toUpperCase())
+  it('counts both inks toward coverage and leaves out a cell the outline only grazes', () => {
+    const svg = '<svg viewBox="0 0 50 25"><path d="M0 0H8V25H0Z"/><path data-role="mark_accent" d="M8 0H13V25H8Z M25 0H29V25H25Z"/></svg>'
+    expect(mosaicOf(svg).cells.map(({ left, tone }) => [left, tone])).toEqual([[0, 'run']])
   })
 })
 
 describe('mosaicOf layout and split-S mark', () => {
-  it("sets a cut cell's piece at the cell's middle when the mark fills it whole", () => {
-    const middle = MOSAIC_TUNING.cell / 2
-    for (const cell of mosaicOf(SQUARE, { ...MOSAIC_TUNING, whole: 2 }).cells) {
-      expect(cell.cut).toBe(true)
-      expect(cell.parts).toHaveLength(1)
-      expect(cell.parts[0]!.at).toEqual([middle, middle])
-    }
-  })
-
-  it('leaves out a cell the outline only grazes', () => {
-    expect(mosaicOf(TRIANGLE).cells.map((cell) => [cell.left, cell.top])).not.toContainEqual([25, 0])
-  })
-
   it('pours from the foot of the mark to its top, spread across the scroll', () => {
     const { cells } = mosaicOf(SQUARE, { ...MOSAIC_TUNING, jitter: 0 })
     const order = cells.toSorted((a, b) => a.at - b.at).map((cell) => cell.y)
@@ -137,21 +99,17 @@ describe('mosaicOf layout and split-S mark', () => {
     expect(Math.min(...cells.map((cell) => cell.at))).toBe(MOSAIC_TUNING.first)
   })
 
-  it('assigns every cell of the split-S mark to the exact subpath where it lands', () => {
+  it('places one piece in one ink at each distinct cell across both halves of the split S', () => {
     const mosaic = mosaicOf()
-    const inside = { accent: insideOf(ringsOf(mosaic.paths.accent)), run: insideOf(ringsOf(mosaic.paths.run)) }
-    const opposite = { accent: 'run', run: 'accent' } as const
-
-    expect(mosaic.cells.filter((cell) => cell.tone === 'run').length).toBeGreaterThan(150)
-    expect(mosaic.cells.filter((cell) => cell.tone === 'accent').length).toBeGreaterThan(150)
-
-    const landings = mosaic.cells.flatMap((cell) =>
-      cell.parts.map((part) => {
-        const [px, py] = [cell.left + part.at[0], cell.top + part.at[1]]
-        return [inside[part.tone](px, py), inside[opposite[part.tone]](px, py)] as const
-      })
-    )
-    expect(landings).toAllEqual([true, false])
+    const { cells, size } = mosaic
+    expect(new Set(cells.map(({ left, top }) => `${left},${top}`)).size).toBe(cells.length)
+    for (const cell of cells) {
+      expect(cell.piece).toMatch(/^[KQRBNPkqrbnp]$/u)
+      expect(['run', 'accent']).toContain(cell.tone)
+      expect([cell.x, cell.y]).toEqual([cell.left + size / 2, cell.top + size / 2])
+    }
+    expect(cells.filter((cell) => cell.tone === 'run').length).toBeGreaterThan(150)
+    expect(cells.filter((cell) => cell.tone === 'accent').length).toBeGreaterThan(150)
     expect([
       toneNear(mosaic, 110, -560),
       toneNear(mosaic, 320, -266),
