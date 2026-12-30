@@ -14,6 +14,17 @@ describe('sessionOf', () => {
 })
 
 describe('stepsOf', () => {
+  it('types one character per beat and holds the result across the loop', () => {
+    const steps = stepsOf(sessionOf('wide'))
+    const typing = steps.slice(
+      2,
+      steps.findIndex(({ beat }) => beat.suggested)
+    )
+    expect(typing.map(({ beat }) => beat.typed)).toEqual(Array.from({ length: typing.length }, (_, at) => at + 1))
+    expect(new Set(typing.map(({ hold }) => hold))).toEqual(new Set([100]))
+    expect(steps.at(-1)!.hold + steps[0]!.hold).toBeGreaterThanOrEqual(6000)
+  })
+
   it('opens on the finished run and ends on it after typing, suggesting, and printing each part', () => {
     const session = sessionOf('wide')
     const steps = stepsOf(session)

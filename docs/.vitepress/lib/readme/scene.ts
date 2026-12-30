@@ -40,11 +40,9 @@ export interface Pace {
 }
 
 /**
- * The pace the preview plays at, its frame the 20 milliseconds a GIF stores as
- * two hundredths of a second, the shortest delay every browser plays at its
- * true speed.
+ * Each slide, pause, and return lasts a whole number of frames at 25 fps.
  */
-export const PACE: Readonly<Pace> = { back: 1100, frame: 20, hold: 3200, rest: 1400, slide: 620, step: 1100 }
+export const PACE: Readonly<Pace> = { back: 1080, frame: 40, hold: 4200, rest: 1400, slide: 600, step: 1080 }
 
 /**
  * Writes the placement field of a FEN from the pieces standing on a position's

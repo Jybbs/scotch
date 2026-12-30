@@ -25,12 +25,12 @@ function lastMoveOf(game: Game, ply: number, shot: parts.Shot): string {
           const [left, top] = squareAt(square)
           return parts.rect({
             fill: 'none',
-            height: size * 0.88,
+            height: size - 4,
             stroke: colors[game],
-            'stroke-width': size * 0.08,
-            width: size * 0.88,
-            x: left + size * 0.06,
-            y: top + size * 0.06
+            'stroke-width': 3,
+            width: size - 4,
+            x: left + 2,
+            y: top + 2
           })
         })
         .join('')
@@ -56,7 +56,7 @@ export async function boardOf(game: Game, shot: parts.Shot, x: number): Promise<
   const squares = Array.from({ length: 64 }, (_, square) => {
     const [left, top] = squareAt(square)
     const shade = (square + Math.floor(square / 8)) % 2 ? 'light' : 'dark'
-    return parts.rect({ fill: SQUARES[shade], height: size + 0.2, width: size + 0.2, x: left, y: top })
+    return parts.rect({ fill: SQUARES[shade], height: size, width: size, x: left, y: top })
   })
   const pieces = [...new Set([...before.keys(), ...after.keys()])].map((id) => {
     const [a, b] = [before.get(id), after.get(id)]

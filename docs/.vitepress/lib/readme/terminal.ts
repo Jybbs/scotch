@@ -83,10 +83,10 @@ export const GROUNDS = {
 /**
  * How long each beat of the session shows in milliseconds: the opening on the
  * finished run, the empty prompt, each character typed, the suggestion shown,
- * the suggestion taken, the command entered, each part printed, and the
- * finished run before the loop starts over.
+ * the suggestion taken, each part printed, and the finished run before the
+ * loop starts over.
  */
-const HOLDS = { accepted: 600, entered: 350, finished: 3500, opening: 1500, part: 420, prompt: 700, suggest: 1100, typed: 90 } as const
+const HOLDS = { accepted: 600, finished: 4800, opening: 1200, part: 400, prompt: 600, suggest: 800, typed: 100 } as const
 
 /**
  * The characters the shell has typed when it first suggests the rest of the
@@ -183,7 +183,6 @@ export function stepsOf(session: Session): Step[] {
     ...typing,
     { beat: { parts: 0, suggested: true, typed: SUGGESTS }, hold: HOLDS.suggest },
     { beat: { parts: 0, suggested: false, typed: command.length }, hold: HOLDS.accepted },
-    { beat: { parts: 0, suggested: false, typed: command.length }, hold: HOLDS.entered },
     ...Array.from({ length: all }, (_, at): Step => ({
       beat: { ...done, parts: at + 1 },
       hold: at + 1 === all ? HOLDS.finished : HOLDS.part

@@ -103,23 +103,13 @@ export function packed(pixels: Uint8Array, at: number): Packed {
 }
 
 /**
- * Averages each two-by-two block of an RGBA image drawn at twice the size into
- * one RGB pixel, as a screenshot at a device scale of 2 is shown at its CSS size.
+ * Counts the colors of an opaque RGBA render at its native resolution.
  */
-export function halve(rgba: Uint8Array, width: number, height: number): Uint8Array {
-  const out = new Uint8Array(width * height * 3)
-  const wide = width * 2 * 4
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const from = 2 * y * wide + 8 * x
-      for (let channel = 0; channel < 3; channel++) {
-        const at = from + channel
-        const sum = rgba[at]! + rgba[at + 4]! + rgba[at + wide]! + rgba[at + wide + 4]!
-        out[(y * width + x) * 3 + channel] = (sum + 2) >> 2
-      }
-    }
+export function countColors(counts: Map<Packed, number>, rgba: Uint8Array): void {
+  for (let at = 0; at < rgba.length; at += 4) {
+    const color = packed(rgba, at)
+    counts.set(color, (counts.get(color) ?? 0) + 1)
   }
-  return out
 }
 
 /**
@@ -155,14 +145,15 @@ export class Encoder {
   }
 
   /**
-   * Adds a frame as RGB bytes at the GIF's size, shown for `delay`
+   * Adds an opaque RGBA frame at the GIF's size, shown for `delay`
    * milliseconds, a multiple of ten, or for the encoder's own delay.
    */
   add(pixels: Uint8Array, delay = this.#delay): void {
+    if (pixels.length !== 4 * this.#shown.length) throw new RangeError('The RGBA frame must match the GIF dimensions')
     const indices = new Uint8Array(this.#width * this.#height)
     let [left, top, right, bottom] = [this.#width, this.#height, -1, -1]
     for (let at = 0; at < indices.length; at++) {
-      indices[at] = this.#indexOf(packed(pixels, 3 * at))
+      indices[at] = this.#indexOf(packed(pixels, 4 * at))
       if (indices[at] === this.#shown[at]) continue
       const [x, y] = [at % this.#width, Math.floor(at / this.#width)]
       ;[left, top] = [Math.min(left, x), Math.min(top, y)]

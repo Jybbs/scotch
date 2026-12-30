@@ -66,7 +66,7 @@ async function trackOf(shot: parts.Shot): Promise<string> {
     stroke: colors.ink,
     'stroke-width': 2,
     width: head.width + 2,
-    x: (x - 1).toFixed(2),
+    x: parts.snap(x) - 1,
     y: head.top - 1
   })
   const fade =

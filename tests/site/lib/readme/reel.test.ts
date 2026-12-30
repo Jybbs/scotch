@@ -29,13 +29,14 @@ vi.mock('@resvg/resvg-js', async (original) => {
 
 describe('encodePreview', () => {
   it('encodes each frame into a looping GIF at the preview’s size and the pace’s delay', async () => {
-    const frames = [0, 400, 400].map((at) => scene.frames[at]!)
+    const finish = scene.frames.findLast(({ to }) => to === scene.loaded.shared!.part)!
+    const frames = [scene.frames[0]!, finish, finish]
     const shooting = { concurrency: 2, sample: 2 }
     const read = decoded(await encodePreview(import.meta.url, 'light', { ...scene, frames }, shooting))
-    expect(read).toMatchObject({ height: HEIGHT, loops: 0, width: LAYOUT.width })
+    expect(read).toMatchObject({ height: 2 * HEIGHT, loops: 0, width: 2 * LAYOUT.width })
     expect(read.delays).toEqual([PACE.frame, PACE.frame, PACE.frame])
-    expect(read.frames[1]).not.toEqual(read.frames[0])
-    expect(read.frames[2]).toEqual(read.frames[1])
+    expect(Buffer.from(read.frames[1]!).equals(read.frames[0]!)).toBe(false)
+    expect(Buffer.from(read.frames[2]!).equals(read.frames[1]!)).toBe(true)
   }, 60_000)
 
   it('draws no more frames at once than its concurrency allows', async () => {
