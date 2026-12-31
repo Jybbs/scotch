@@ -115,9 +115,10 @@ export function countColors(counts: Map<Packed, number>, rgba: Uint8Array): void
 /**
  * Writes frames into a GIF on one palette shared by every frame, each frame
  * storing only the rectangle of pixels that changed, every unchanged pixel
- * inside it transparent, and a frame that changes nothing storing one
- * transparent pixel, so a held position repeats its frame at the delay every
- * frame takes.
+ * inside it transparent, and a frame that changes nothing lengthening the
+ * frame before it, so a held position shows as one frame. The first frame
+ * always changes the screen, whose pixels start on the transparent index no
+ * color maps to.
  */
 export class Encoder {
   readonly #delay: number
@@ -160,7 +161,7 @@ export class Encoder {
       ;[right, bottom] = [Math.max(right, x), Math.max(bottom, y)]
     }
     if (right < 0) {
-      this.#patches.push({ delay, height: 1, indices: Uint8Array.of(CLEAR), left: 0, top: 0, width: 1 })
+      this.#patches.at(-1)!.delay += delay
       return
     }
     const [width, height] = [right - left + 1, bottom - top + 1]

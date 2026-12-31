@@ -1,7 +1,7 @@
 import { CURVES, DURATIONS, bezier } from '../motion/timing.ts'
 import { TRACK_HEIGHT, type TrackColors } from '../viewer/track.ts'
 import type { Outliner } from './outline.ts'
-import type { Frame, Scene } from './scene.ts'
+import { type Frame, PACE, type Pace, type Scene } from './scene.ts'
 
 /**
  * What a part of a frame draws from: the scene, the frame, the colors of its
@@ -75,6 +75,23 @@ export async function crossfade(frame: Frame, draw: (ply: number) => Promise<str
  */
 export function progress(frame: Frame, span = frame.span): number {
   return frame.from === frame.to ? 1 : glide(Math.min(1, frame.t / span))
+}
+
+/**
+ * Reads how far a frame has carried a mark that travels `pixels` device pixels,
+ * along the site's glide over `span` milliseconds, in whole pixels, each frame
+ * moving it at least one pixel further until it arrives, and 1 while the frame
+ * holds or the mark travels nowhere.
+ */
+export function stride(frame: Frame, pixels: number, pace: Readonly<Pace> = PACE, span = frame.span): number {
+  const length = Math.round(pixels)
+  if (frame.from === frame.to || !length) return progress(frame, span)
+  let reached = 0
+  for (let step = 1; step <= Math.round(frame.t / pace.frame); step++) {
+    const eased = Math.round(length * glide(Math.min(1, (step * pace.frame) / span)))
+    reached = Math.min(length, Math.max(reached + 1, eased))
+  }
+  return reached / length
 }
 
 /**

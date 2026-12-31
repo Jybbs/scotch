@@ -2,13 +2,17 @@ import { describe, expect, it } from 'vitest'
 
 import { sceneOf } from '../../../../docs/.vitepress/lib/readme/scene.ts'
 import { sheetsOf } from '../../../../docs/.vitepress/lib/readme/sheets.ts'
-import { scene, shotAt } from '../../common/shots.ts'
+import { scene, shotAt, slidesOf } from '../../common/shots.ts'
 
 /**
  * The chip both sheets draw under the move the cursor reached.
  */
 const CHIP = /<g [^>]*><rect [^>]*rx="3"[^>]*\/><\/g>/gu
 const { part } = scene.loaded.shared!
+/**
+ * Each slide the preview plays from one move on the sheets to the next.
+ */
+const ADVANCES = slidesOf().filter(({ frames: [first] }) => first!.from > 0 && first!.to > first!.from)
 /**
  * The preview's scene with the stored game ending on the position where the
  * games part, so its sheet has no move for the ply the games part on.
@@ -34,6 +38,11 @@ describe('sheetsOf', () => {
   it('leaves a cell empty where a game has no move for its ply', async () => {
     const [full, short] = await Promise.all([sheetsOf(shotAt(0, 0, 50, scene), 300, 0), sheetsOf(shotAt(0, 0, 50, ended), 300, 0)])
     expect([movesIn(full), movesIn(short)]).toEqual([28, 27])
+  })
+
+  it.each(ADVANCES)('slides the chips one device pixel or more each frame of slide $name until they land', async ({ frames }) => {
+    const drawn = await Promise.all(frames.map((frame) => sheetsOf({ ...shotAt(0), frame }, 300, 0)))
+    expect(drawn.map((svg) => svg.match(CHIP))).toMoveUntilSettled()
   })
 
   it.each([

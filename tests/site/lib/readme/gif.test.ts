@@ -75,20 +75,19 @@ describe('Encoder', () => {
     expect(() => encoder.add(stripes)).toThrow(RangeError)
   })
 
-  it('writes a looping GIF whose frames decode to the frames added, at their delay', () => {
+  it('writes a looping GIF of the frames added, a repeated one lengthening the frame before', () => {
     const encoder = new gif.Encoder(20, 4, PALETTE, 6)
     for (const frame of [stripes, moved, moved, stripes]) encoder.add(frame)
     const read = decoded(encoder.bytes())
-    expect(read).toMatchObject({ delays: [20, 20, 20, 20], disposals: [1, 1, 1, 1], height: 4, loops: 0, width: 6 })
-    expect(read.frames).toEqual([stripes, moved, moved, stripes].map((frame) => frame.filter((_, at) => at % 4 !== 3)))
+    expect(read).toMatchObject({ delays: [20, 40, 20], disposals: [1, 1, 1], height: 4, loops: 0, width: 6 })
+    expect(read.frames).toEqual([stripes, moved, stripes].map((frame) => frame.filter((_, at) => at % 4 !== 3)))
   })
 
-  it('stores only the rectangle that changed, and one pixel for a frame that changes nothing', () => {
+  it('stores only the rectangle that changed', () => {
     const encoder = new gif.Encoder(20, 4, PALETTE, 6)
-    for (const frame of [stripes, moved, moved]) encoder.add(frame)
+    for (const frame of [stripes, moved]) encoder.add(frame)
     expect(decoded(encoder.bytes()).sizes).toEqual([
       [6, 4],
-      [1, 1],
       [1, 1]
     ])
   })

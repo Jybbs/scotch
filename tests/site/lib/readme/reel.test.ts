@@ -4,7 +4,7 @@ import { HEIGHT, LAYOUT } from '../../../../docs/.vitepress/lib/readme/parts.ts'
 import { encodePreview } from '../../../../docs/.vitepress/lib/readme/reel.ts'
 import { PACE } from '../../../../docs/.vitepress/lib/readme/scene.ts'
 import { decoded } from '../../common/gif.ts'
-import { scene } from '../../common/shots.ts'
+import { scene, slidesOf } from '../../common/shots.ts'
 
 /**
  * The renders running now and the most that ran at once, which the mock of
@@ -28,15 +28,16 @@ vi.mock('@resvg/resvg-js', async (original) => {
 })
 
 describe('encodePreview', () => {
-  it('encodes each frame into a looping GIF at the preview’s size and the pace’s delay', async () => {
+  it('encodes each moving frame at 50 fps and a held frame as one, at the preview’s size', async () => {
+    const [first, ...slide] = slidesOf()[0]!.frames
     const finish = scene.frames.findLast(({ to }) => to === scene.loaded.shared!.part)!
-    const frames = [scene.frames[0]!, finish, finish]
+    const frames = [first!, ...slide.slice(0, 2), finish, finish]
     const shooting = { concurrency: 2, sample: 2 }
     const read = decoded(await encodePreview(import.meta.url, 'light', { ...scene, frames }, shooting))
     expect(read).toMatchObject({ height: 2 * HEIGHT, loops: 0, width: 2 * LAYOUT.width })
-    expect(read.delays).toEqual([PACE.frame, PACE.frame, PACE.frame])
-    expect(Buffer.from(read.frames[1]!).equals(read.frames[0]!)).toBe(false)
-    expect(Buffer.from(read.frames[2]!).equals(read.frames[1]!)).toBe(true)
+    expect(PACE.frame).toBe(20)
+    expect(read.delays).toEqual([20, 20, 20, 40])
+    expect(new Set(read.frames.map((each) => Buffer.from(each).toString('base64'))).size).toBe(4)
   }, 60_000)
 
   it('draws no more frames at once than its concurrency allows', async () => {

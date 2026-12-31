@@ -5,6 +5,7 @@ import { DURATIONS } from '../motion/timing.ts'
 import * as games from '../viewer/games.ts'
 import { moveTo } from '../viewer/placements.ts'
 import * as parts from './parts.ts'
+import { PACE } from './scene.ts'
 
 /**
  * The colors the board's squares take, its light squares and its dark ones.
@@ -37,6 +38,13 @@ function lastMoveOf(game: Game, ply: number, shot: parts.Shot): string {
     : ''
 }
 
+/**
+ * Reads the byte of a `#rrggbb` color starting at character `at`.
+ */
+function byteAt(hex: string, at: number): number {
+  return Number.parseInt(hex.slice(at, at + 2), 16)
+}
+
 function squareAt(square: number): [number, number] {
   const size = parts.LAYOUT.board / 8
   return [(square % 8) * size, (7 - Math.floor(square / 8)) * size]
@@ -45,7 +53,8 @@ function squareAt(square: number): [number, number] {
 /**
  * Draws one game's board at the frame's moment: its squares, the outlines of
  * the move the cursor reached, and each piece sliding from its square before
- * the move to its square after, a piece the move takes fading out.
+ * the move to its square after in whole device pixels, a piece the move takes
+ * fading out.
  */
 export async function boardOf(game: Game, shot: parts.Shot, x: number): Promise<string> {
   const { frame, scene } = shot
@@ -63,7 +72,8 @@ export async function boardOf(game: Game, shot: parts.Shot, x: number): Promise<
     const [ax, ay] = squareAt((a ?? b)!.square)
     const [bx, by] = squareAt((b ?? a)!.square)
     const piece = `<use href="#piece-${(b ?? a)!.piece}" transform="scale(${size / 45})"/>`
-    return parts.at(ax + (bx - ax) * u, ay + (by - ay) * u, piece, a ? (b ? 1 : 1 - u) : u)
+    const v = parts.stride(frame, Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * parts.SCALE)
+    return parts.at(ax + (bx - ax) * v, ay + (by - ay) * v, piece, a ? (b ? 1 : 1 - u) : u)
   })
   const marks = await parts.crossfade(frame, (ply) => lastMoveOf(game, ply, shot))
   return parts.at(x, parts.TOPS.board, squares.join('') + marks + pieces.join(''))
@@ -96,14 +106,16 @@ export async function captionOf(game: Game, name: string, shot: parts.Shot, x: n
 
 /**
  * Rings one game's board in its game's color, mixed toward the color of a run
- * while the two games show one position, around a hairline in the rule's color.
+ * while the two games show one position, around a hairline in the rule's color,
+ * the mix turning one level of its widest channel or more each frame it moves.
  */
 export function ringOf(game: Game, shot: parts.Shot, x: number): string {
   const { colors, frame, scene } = shot
   const { board, ring } = parts.LAYOUT
   const was = Number(scene.loaded.sharing(frame.from))
   const is = Number(scene.loaded.sharing(frame.to))
-  const share = was + (is - was) * parts.progress(frame, DURATIONS.settle)
+  const levels = Math.max(...[1, 3, 5].map((at) => Math.abs(byteAt(colors.run, at) - byteAt(colors[game], at))))
+  const share = was + (is - was) * parts.stride(frame, levels, PACE, DURATIONS.settle)
   const band = mix(colors.run, 100 * share, colors[game], 'srgb')
   const outer = board + 2 * ring
   const inner = board + 2
