@@ -39,36 +39,6 @@ What a count of none is written as, which keeps the column its digits.
 """
 
 
-class Tally(NamedTuple):
-    """
-    The games of the files of one section, counted as the index meets them.
-    """
-
-    below   : int = 0
-    files   : int = 0
-    indexed : int = 0
-    read    : int = 0
-    repeats : int = 0
-    unread  : int = 0
-
-    def __add__(self, other: Tally) -> Tally:
-        return Tally(*map(add, self, other))
-
-    @property
-    def cells(self) -> tuple[Text, ...]:
-        """
-        Writes each count with its thousands separated, a dash where it
-        is none.
-        """
-        return tuple(
-            Text(f"{count:,}" if count else NONE)
-            for count in (
-                self.files, self.read, self.below,
-                self.repeats, self.unread, self.indexed
-            )
-        )
-
-
 class Indexed:
     """
     What `scotch index games` prints once it has built the index: a row of
@@ -258,6 +228,36 @@ class Indexed:
         )
 
         return table
+
+
+class Tally(NamedTuple):
+    """
+    The games of the files of one section, counted as the index meets them.
+    """
+
+    below   : int = 0
+    files   : int = 0
+    indexed : int = 0
+    read    : int = 0
+    repeats : int = 0
+    unread  : int = 0
+
+    def __add__(self, other: Tally) -> Tally:
+        return Tally(*map(add, self, other))
+
+    @property
+    def cells(self) -> tuple[Text, ...]:
+        """
+        Writes each count with its thousands separated, a dash where it
+        is none.
+        """
+        return tuple(
+            Text(f"{count:,}" if count else NONE)
+            for count in (
+                self.files, self.read, self.below,
+                self.repeats, self.unread, self.indexed
+            )
+        )
 
 
 def code() -> str:

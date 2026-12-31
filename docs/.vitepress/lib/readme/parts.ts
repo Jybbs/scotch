@@ -1,7 +1,7 @@
 import { CURVES, DURATIONS, bezier } from '../motion/timing.ts'
 import { TRACK_HEIGHT, type TrackColors } from '../viewer/track.ts'
 import type { Outliner } from './outline.ts'
-import type { Frame, Scene } from './scene.ts'
+import { type Frame, PACE, type Pace, type Scene } from './scene.ts'
 
 /**
  * What a part of a frame draws from: the scene, the frame, the colors of its
@@ -21,7 +21,8 @@ export interface Shot {
  * track's swatches take on its left, and the preview's width, the README
  * column's at its widest.
  */
-export const LAYOUT = { board: 286, caption: 24, columns: 16, gutter: 14, line: 22, ring: 3, swatch: 19, width: 838 } as const
+export const LAYOUT = { board: 288, caption: 24, columns: 16, gutter: 14, line: 22, ring: 3, swatch: 19, width: 838 } as const
+export const SCALE = 2
 const glide = bezier(CURVES.glide)
 /**
  * Where each part of a frame starts down it: the boards and the sheets under
@@ -30,8 +31,8 @@ const glide = bezier(CURVES.glide)
 export const TOPS = {
   board: LAYOUT.ring,
   side: LAYOUT.board + LAYOUT.gutter,
-  status: 2 * LAYOUT.ring + LAYOUT.board + 62 + TRACK_HEIGHT,
-  track: 2 * LAYOUT.ring + LAYOUT.board + 50
+  status: 2 * LAYOUT.ring + LAYOUT.board + 60 + TRACK_HEIGHT,
+  track: 2 * LAYOUT.ring + LAYOUT.board + 48
 } as const
 /**
  * The frame's height, from the top of the boards' rings to the foot of the
@@ -40,13 +41,20 @@ export const TOPS = {
 export const HEIGHT = TOPS.status + LAYOUT.line
 
 /**
+ * Aligns an SVG coordinate to a pixel of the rendered frame.
+ */
+export function snap(value: number, scale = SCALE): number {
+  return Math.round(value * scale) / scale
+}
+
+/**
  * Places a drawing at a point, at an opacity below 1 where one is given, and
  * drops it once it has faded out.
  */
 export function at(x: number, y: number, body: string, opacity = 1): string {
   if (opacity <= 0.002) return ''
   const faded = opacity < 0.998 ? ` opacity="${opacity.toFixed(3)}"` : ''
-  return `<g transform="translate(${x} ${y})"${faded}>${body}</g>`
+  return `<g transform="translate(${snap(x)} ${snap(y)})"${faded}>${body}</g>`
 }
 
 /**
@@ -67,6 +75,23 @@ export async function crossfade(frame: Frame, draw: (ply: number) => Promise<str
  */
 export function progress(frame: Frame, span = frame.span): number {
   return frame.from === frame.to ? 1 : glide(Math.min(1, frame.t / span))
+}
+
+/**
+ * Reads how far a frame has carried a mark that travels `pixels` device pixels,
+ * along the site's glide over `span` milliseconds, in whole pixels, each frame
+ * moving it at least one pixel further until it arrives, and 1 while the frame
+ * holds or the mark travels nowhere.
+ */
+export function stride(frame: Frame, pixels: number, pace: Readonly<Pace> = PACE, span = frame.span): number {
+  const length = Math.round(pixels)
+  if (frame.from === frame.to || !length) return progress(frame, span)
+  let reached = 0
+  for (let step = 1; step <= Math.round(frame.t / pace.frame); step++) {
+    const eased = Math.round(length * glide(Math.min(1, (step * pace.frame) / span)))
+    reached = Math.min(length, Math.max(reached + 1, eased))
+  }
+  return reached / length
 }
 
 /**

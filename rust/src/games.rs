@@ -1,5 +1,5 @@
 //! Holds `Game`, one game a PGN text carries, read by `read` as
-//! python-chess 1.11.2's `chess.pgn.read_game` reads it under a visitor that
+//! python-chess 2.1.0's `chess.pgn.read_game` reads it under a visitor that
 //! skips every variation, and keyed position by position through `Board::key`,
 //! save that each set of tags opens one game whatever the spacing around it.
 //! A game's movetext ends at its result, which the PGN standard, section
@@ -44,7 +44,7 @@ pub struct Game {
     pub errors: Vec<String>,
     /// What python-chess's reader passes over with no error, meaning each
     /// word of the movetext holding no token and reading as no move number,
-    /// each line opening on `[` that holds no tag pair, a `{` the text never
+    /// the unparsed suffix of each tag line, a `{` the text never
     /// closes, a `(` the text never closes or that opens before any move, and
     /// a `)` with no `(` open.
     pub skipped: Vec<String>,
@@ -95,16 +95,20 @@ pub fn trails(text: &str, at: usize) -> bool {
     !past(&mut Lines::new(&text[at..])).is_empty()
 }
 
+/// A tag line starts with a bracket after optional whitespace.
+fn is_header(line: &str) -> bool {
+    line.trim_start_matches(is_space).starts_with('[')
+}
+
 /// Reads the next game of `lines`, or `None` where no line is left to open
 /// one, as one call of python-chess's `read_game` does, save that a game
-/// past the `first` of its text opens only on a line opening on `[`, every
-/// line before it passed over, and that blank lines after the tags lead to
-/// the game's movetext unless a line opening on `[` follows them, which opens
-/// the next game and leaves this one with no movetext.
+/// past the `first` of its text opens only on a tag line. Blank lines after
+/// the tags lead to the game's movetext unless another tag line follows
+/// them, which opens the next game and leaves this one with no movetext.
 fn next(lines: &mut Lines<'_>, first: bool, encode: bool) -> Option<Game> {
     let mut line = lines.next_line().trim_start_matches('\u{feff}');
 
-    while passed_over(line) || !(first || line.is_empty() || line.starts_with('[')) {
+    while passed_over(line) || !(first || line.is_empty() || is_header(line)) {
         line = lines.next_line().trim_start_matches('\u{feff}');
     }
 
@@ -122,7 +126,7 @@ fn next(lines: &mut Lines<'_>, first: bool, encode: bool) -> Option<Game> {
             let mut ahead = lines.clone();
             let after = past(&mut ahead);
 
-            if after.starts_with('[') {
+            if is_header(after) {
                 line = "";
                 break;
             }
@@ -134,14 +138,17 @@ fn next(lines: &mut Lines<'_>, first: bool, encode: bool) -> Option<Game> {
 
         found = true;
 
-        if !line.starts_with('[') {
+        if !is_header(line) {
             break;
         }
 
-        if let Some((name, value)) = Tags::parse(line) {
+        let mut rest = line.trim_start_matches(is_space);
+        while let Some((name, value, tail)) = Tags::parse(rest) {
             tags.set(name, value);
-        } else {
-            skipped.push(line.trim_matches(is_space).to_owned());
+            rest = tail.trim_start_matches(is_space);
+        }
+        if !rest.is_empty() {
+            skipped.push(rest.trim_end_matches(is_space).to_owned());
         }
 
         line = lines.next_line();
@@ -266,8 +273,8 @@ struct Mainline {
     depth: u32,
     /// Whether a move has been played, which a variation needs to open.
     moved: bool,
-    /// Whether a move python-chess cannot read has been met, past which a
-    /// result ends the game wherever it stands.
+    /// Whether a mainline move failed to parse. At depth one after a failure,
+    /// a result ends the game. Results in nested variations are skipped.
     failed: bool,
     /// The bits of the mainline, written as each move is played, where the
     /// caller asks for them.
@@ -277,7 +284,7 @@ struct Mainline {
 impl Mainline {
     /// Reads the movetext from `line` to the blank line or the result ending
     /// the game, as the movetext loop of python-chess's reader does save for
-    /// the result, which ends the game on the mainline or past an illegal
+    /// the result, which ends the game on the mainline even after an illegal
     /// move and leaves the rest of its line unread.
     fn movetext<'a>(&mut self, lines: &mut Lines<'a>, mut line: &'a str) {
         let mut fresh = true;
@@ -311,15 +318,16 @@ impl Mainline {
                         fresh = false;
                         break;
                     }
-                    Kind::Result if self.depth == 0 || self.failed => {
-                        if self.depth == 0 && self.tags.get("Result") == Some("*") {
+                    Kind::Result if self.depth == 0 || (self.failed && self.depth == 1) => {
+                        if self.tags.get("Result") == Some("*") {
                             self.tags.set("Result", &line[start..end]);
                         }
                         return;
                     }
                     Kind::Open if self.depth > 0 => self.depth += 1,
                     Kind::Open if self.moved => self.depth = 1,
-                    Kind::Close if self.depth > 0 => self.depth -= 1,
+                    Kind::Close if self.depth > u32::from(self.failed) => self.depth -= 1,
+                    Kind::Close if self.failed => {}
                     Kind::Open | Kind::Close => self.game.skipped.push(line[start..end].to_owned()),
                     _ if self.depth > 0 => {}
                     Kind::Rest => break,
@@ -532,14 +540,17 @@ mod tests {
 
     #[test]
     fn a_blank_line_before_more_tags_opens_another_game() {
-        let games = read("[Event \"A\"]\n\n\n[Event \"B\"]\n\n1. d4 *\n");
+        for text in [
+            "[Event \"A\"]\n\n\n[Event \"B\"]\n\n1. d4 *\n",
+            "[Event \"A\"]\n\n\n  [Event \"B\"]\n\n1. d4 *\n",
+        ] {
+            let [first, second] = read(text).try_into().unwrap();
 
-        assert_eq!(games.len(), 2);
-        assert_eq!(
-            (games[0].tags[0].1.as_str(), games[0].moves.len()),
-            ("A", 0)
-        );
-        assert_eq!(moves(&games[1]), ["d2d4"]);
+            assert_eq!(first.tags[0], ("Event".to_owned(), "A".to_owned()));
+            assert_eq!(first.moves, Vec::<String>::new());
+            assert_eq!(second.tags[0], ("Event".to_owned(), "B".to_owned()));
+            assert_eq!(moves(&second), ["d2d4"]);
+        }
     }
 
     #[test]
@@ -550,9 +561,34 @@ mod tests {
     }
 
     #[test]
-    fn a_result_in_the_movetext_fills_an_open_result_tag() {
-        let [game] = read("1. e4 1-0\n").try_into().unwrap();
+    fn indented_tag_lines_open_the_next_game() {
+        let [first, second] = read("1. e4 *\n\n  [Event \"B\"]\n\t[Site \"C\"]\n\n1. d4 *\n")
+            .try_into()
+            .unwrap();
 
+        assert_eq!(moves(&first), ["e2e4"]);
+        assert_eq!(second.tags[0], ("Event".to_owned(), "B".to_owned()));
+        assert_eq!(second.tags[1], ("Site".to_owned(), "C".to_owned()));
+        assert_eq!(moves(&second), ["d2d4"]);
+        assert_eq!(second.skipped, Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_result_in_the_movetext_fills_an_open_result_tag() {
+        for text in ["1. e4 1-0\n", "1. e4 Qh5 ) 1-0\n", "1. e4 Qh5 (0-1) 1-0\n"] {
+            let [game] = read(text).try_into().unwrap();
+
+            assert_eq!(game.tags[6], ("Result".to_owned(), "1-0".to_owned()));
+        }
+    }
+
+    #[test]
+    fn a_stray_close_after_an_illegal_move_does_not_resume_play() {
+        let [game] = read("1. e4 Qh5 ) e5 1-0\n").try_into().unwrap();
+
+        assert_eq!(game.errors.len(), 1);
+        assert_eq!(moves(&game), ["e2e4"]);
+        assert_eq!(game.skipped, Vec::<String>::new());
         assert_eq!(game.tags[6], ("Result".to_owned(), "1-0".to_owned()));
     }
 
@@ -738,14 +774,14 @@ mod tests {
     }
 
     #[test]
-    fn a_line_opening_on_a_bracket_with_no_tag_pair_is_reported_whole() {
+    fn only_the_unparsed_part_of_a_tag_line_is_reported() {
         let [game] = read("[Event \"A\"] 1. e4\n[hello\n1. d4 *\n")
             .try_into()
             .unwrap();
 
         assert_eq!(moves(&game), ["d2d4"]);
-        assert_eq!(game.tags[0], ("Event".to_owned(), "?".to_owned()));
-        assert_eq!(game.skipped, ["[Event \"A\"] 1. e4", "[hello"]);
+        assert_eq!(game.tags[0], ("Event".to_owned(), "A".to_owned()));
+        assert_eq!(game.skipped, ["1. e4", "[hello"]);
     }
 
     #[test]
@@ -788,6 +824,7 @@ mod tests {
         use std::fmt::Write;
 
         use super::read;
+        use crate::tags::Tags;
 
         const ENDINGS: [&str; 3] = ["\n", "\r", "\r\n"];
         const SPACES: [&str; 6] = [" ", "  ", "\t", "\n", "\r", "\r\n"];
@@ -1077,7 +1114,8 @@ mod tests {
 
             let mut text = String::new();
             for (at, (name, value)) in tags.iter().enumerate() {
-                write!(text, "[{name} \"{value}\"]{}", ending(at)).expect("a String takes a write");
+                text.push_str(&Tags::line(name, value));
+                text.push_str(ending(at));
             }
             text.push_str(ending(0));
             for (at, (word, space)) in writer.words.iter().enumerate() {
@@ -1096,7 +1134,6 @@ mod tests {
                 .map(|(_, value)| value.as_str());
             writer.expected.outcome = match tagged {
                 Some(value) if value != "*" => value.to_owned(),
-                _ if writer.stopped => "*".to_owned(),
                 _ => result.to_owned(),
             };
 

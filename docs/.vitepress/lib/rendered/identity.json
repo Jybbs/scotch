@@ -164,6 +164,19 @@
         "ground"
       ]
     },
+    "mark_accent": {
+      "dark": [
+        "series_2",
+        52,
+        "white"
+      ],
+      "kind": "mark",
+      "light": [
+        "series_2",
+        86,
+        "black"
+      ]
+    },
     "page": {
       "dark": "dark",
       "kind": "ground",
@@ -292,7 +305,7 @@
       "dark": "The dark ground, and body text on the light ground.",
       "ground": "The light ground, and light text on the dark ground.",
       "light": "The board's light squares, and the lead on the dark ground.",
-      "primary": "The lead color, the logo's piece, links on the light ground, and the board's dark squares.",
+      "primary": "The lead color, one half of the mark and links on the light ground, and the board's dark squares.",
       "series_1": "The first series color.",
       "series_2": "The second series color.",
       "series_3": "The third series color, the clock's brass.",
@@ -309,6 +322,7 @@
       "glyph_light": "The glyph a light square draws under a page's text.",
       "ink": "The text of a page.",
       "lit_number": "The move number heading the row the cursor stands on.",
+      "mark_accent": "The complementary cobalt accent paired with the run color in the mark and the wordmark.",
       "page": "The ground of a page.",
       "quiet": "The text of a caption or a label.",
       "raised": "The ground of a card standing over a page.",

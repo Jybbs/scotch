@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { loadReader } from '../../../../docs/.vitepress/lib/games/readers.ts'
-import { Published } from '../../../../docs/.vitepress/lib/games/store.ts'
+import { type Fetch, Published } from '../../../../docs/.vitepress/lib/games/store.ts'
 import { EXAMPLES } from '../../../../docs/.vitepress/lib/viewer/examples.ts'
 import { ORIGIN, bucket, module, viewer } from '../../common/store.ts'
 
@@ -105,7 +105,7 @@ function damaged(fault: string) {
 /**
  * Adds the range metadata a server may expose to the browser.
  */
-function visible(fetch: typeof globalThis.fetch): typeof globalThis.fetch {
+function visible(fetch: Fetch): Fetch {
   return async (input, init) => {
     const response = await fetch(input, init)
     const range = new Headers(init?.headers).get('Range')

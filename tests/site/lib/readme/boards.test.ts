@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest'
 import { mix } from '../../../../docs/.vitepress/lib/identity/colors.ts'
 import { boardOf, captionOf, ringOf } from '../../../../docs/.vitepress/lib/readme/boards.ts'
 import { sceneOf } from '../../../../docs/.vitepress/lib/readme/scene.ts'
-import { scene, shotAt } from '../../common/shots.ts'
+import { scene, shotAt, slidesOf } from '../../common/shots.ts'
+
+/**
+ * The two games the preview draws a board for.
+ */
+const GAMES = ['submitted', 'stored'] as const
 
 /**
  * The preview's scene with the submitted game's first position missing the
@@ -17,7 +22,22 @@ const capturing = (() => {
   return sceneOf({ ...front, example: { ...front.example, submitted } })
 })()
 const { meet, part } = scene.loaded.shared!
-
+/**
+ * Each slide the preview plays on each board where a piece moves and none is
+ * taken or comes back, so every piece drawn stays opaque throughout.
+ */
+const SLIDES = slidesOf().flatMap(({ frames, name }) =>
+  GAMES.filter((game) => {
+    const [before, after] = [frames[0]!.from, frames[0]!.to].map((ply) => scene.front.example[game][ply]!.standing)
+    const squares = new Map(before!.map(({ id, square }) => [id, square]))
+    const kept = after!.length === squares.size && after!.every(({ id }) => squares.has(id))
+    return kept && after!.some(({ id, square }) => squares.get(id) !== square)
+  }).map((game) => ({ frames, game, name }))
+)
+/**
+ * Each slide the preview plays into or out of the run the two games share.
+ */
+const TURNS = slidesOf().filter(({ frames: [first] }) => scene.loaded.sharing(first!.from) !== scene.loaded.sharing(first!.to))
 /**
  * Lists each piece a board draws, as the group placing it.
  */
@@ -44,6 +64,14 @@ describe('boardOf', () => {
     expect(uses(back).filter((use) => use.includes('opacity'))).toHaveLength(1)
   })
 
+  it.each(SLIDES)(
+    'moves the $game board one device pixel or more each frame of slide $name until every piece lands',
+    async ({ frames, game }) => {
+      const drawn = await Promise.all(frames.map((frame) => boardOf(game, { ...shotAt(0), frame }, 0)))
+      expect(drawn.map((svg) => uses(svg))).toMoveUntilSettled()
+    }
+  )
+
   it.each([
     { marks: 0, ply: 0, where: 'at the starting position' },
     { marks: 2, ply: 1, where: 'after a move' }
@@ -65,6 +93,10 @@ describe('captionOf', () => {
 })
 
 describe('ringOf', () => {
+  it.each(TURNS)('turns the ring one level of a channel or more each frame of slide $name until it settles', ({ frames }) => {
+    expect(frames.map((frame) => ringOf('submitted', { ...shotAt(0), frame }, 3))).toMoveUntilSettled()
+  })
+
   it.each([
     { ply: meet, share: 100, where: 'in the run' },
     { ply: part, share: 0, where: 'where the games part' }

@@ -1,9 +1,9 @@
 import { MARKS } from './marks.ts'
 
 /**
- * Each subpath of the mark's one compound path, as path data of its own.
+ * Each subpath across the mark's two rotational halves, as path data of its own.
  */
-export const SUBPATHS = MARKS.mark.paths[0]!.split(/(?=M)/u)
+export const SUBPATHS = MARKS.mark.paths.flatMap((d) => d.split(/(?=M)/u))
 /**
  * The box the construction's drawing shows, wide enough for the figures beside
  * the mark.

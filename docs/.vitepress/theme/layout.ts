@@ -1,7 +1,7 @@
 import DefaultTheme from 'vitepress/theme-without-fonts'
 import { type VNode, h } from 'vue'
 
-import mark from '../../assets/mark.svg?raw'
+import mark from '../../assets/mark-small.svg?raw'
 import wordmark from '../../assets/wordmark.svg?raw'
 import { IDENTITY } from '../lib/identity/tokens.ts'
 import { Colophon, PieceSet } from './components/colophon.ts'

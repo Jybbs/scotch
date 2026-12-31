@@ -15,6 +15,11 @@ const ORIGIN = 'https://store.scotch.fyi'
 type Shelf = readonly Readonly<Record<string, string>>[]
 
 /**
+ * The callable shape of `fetch` a caller supplies to read the published store.
+ */
+export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+
+/**
  * The stored games sharing the longest run with a submitted game: the tags of
  * each, the first beside every game tied with it in the order `scotch match
  * game` ranks them, and the match the game at a place among them makes with
@@ -72,7 +77,7 @@ function manifest(value: unknown): { head: number; store: string } {
  * Reads the bytes of `url` from `from` to the one before `to` through a range
  * request, refusing an answer holding other than the range.
  */
-async function ranged(fetch: typeof globalThis.fetch, from: bigint, to: bigint, url: string): Promise<Uint8Array<ArrayBuffer>> {
+async function ranged(fetch: Fetch, from: bigint, to: bigint, url: string): Promise<Uint8Array<ArrayBuffer>> {
   if (from < 0n || from >= to || to - from > 0xffff_ffffn) throw new Error('Invalid store range')
   const answered = await fetch(url, { headers: { Range: `bytes=${from}-${to - 1n}` } })
   if (answered.status !== 206) throw new Error(`The store answered ${answered.status} to a range request`)
@@ -99,17 +104,17 @@ function sideOf(game: Game): Side {
  * lookup has reached, and the tags each game piece's block carries.
  */
 export class Published {
-  private static readonly opening = new WeakMap<typeof globalThis.fetch, Map<string, Promise<Published>>>()
+  private static readonly opening = new WeakMap<Fetch, Map<string, Promise<Published>>>()
   private static readonly results = new FinalizationRegistry<Published>((owner) => owner.release())
   private users = 0
-  private readonly fetch: typeof globalThis.fetch
+  private readonly fetch: Fetch
   private readonly head: bigint
   private readonly pending = new Map<string, Promise<void>>()
   private readonly shelves = new Map<number, Shelf>()
   private readonly store: Store
   private readonly url: string
 
-  private constructor(fetch: typeof globalThis.fetch, head: Uint8Array, url: string) {
+  private constructor(fetch: Fetch, head: Uint8Array, url: string) {
     this.fetch = fetch
     this.head = BigInt(head.byteLength)
     this.store = new Store(head)
@@ -121,7 +126,7 @@ export class Published {
    * first two requests a match makes. Each caller owns one reference even
    * when two callers share a single opening request.
    */
-  static async open(origin = ORIGIN, fetch = globalThis.fetch): Promise<Published> {
+  static async open(origin = ORIGIN, fetch: Fetch = globalThis.fetch): Promise<Published> {
     const openings = Published.opening.get(fetch) ?? new Map<string, Promise<Published>>()
     Published.opening.set(fetch, openings)
     const current = openings.get(origin) ?? Published.load(origin, fetch).finally(() => openings.delete(origin))
@@ -159,7 +164,7 @@ export class Published {
     if (this.users === 0) this.store[Symbol.dispose]()
   }
 
-  private static async load(origin: string, fetch: typeof globalThis.fetch): Promise<Published> {
+  private static async load(origin: string, fetch: Fetch): Promise<Published> {
     const answered = await fetch(`${origin}/manifest.json`, { cache: 'no-cache' })
     if (!answered.ok) throw new Error(`The store’s manifest answered ${answered.status}`)
     const { head, store } = manifest(await answered.json())

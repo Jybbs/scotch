@@ -29,17 +29,19 @@ function cellOf(ply: number, rows: readonly SheetRow[], ruling: Ruling): [number
 
 /**
  * Draws the chip under the move the cursor reached on both sheets, sliding
- * from the move it leaves to the move it reaches, fading in from the starting
- * position and out past the last move on the sheet.
+ * from the move it leaves to the move it reaches in whole device pixels,
+ * fading in from the starting position and out past the last move on the
+ * sheet.
  */
 function chipOf(rows: readonly SheetRow[], ruling: Ruling, shot: parts.Shot): string {
   const { colors, frame } = shot
   const u = parts.progress(frame)
   const [from, to] = [cellOf(frame.from, rows, ruling), cellOf(frame.to, rows, ruling)]
   const [start, end] = [from ?? to ?? [0, 0], to ?? from ?? [0, 0]]
-  const [x, y] = [0, 1].map((axis) => start[axis]! + (end[axis]! - start[axis]!) * u)
+  const v = parts.stride(frame, Math.max(...[0, 1].map((axis) => Math.abs(end[axis]! - start[axis]!))) * parts.SCALE)
+  const [x, y] = [0, 1].map((axis) => start[axis]! + (end[axis]! - start[axis]!) * v)
   const shown = from && to ? 1 : to ? u : from ? 1 - u : 0
-  const chip = parts.rect({ fill: colors.ink, height: 0.6 * ruling.height, rx: 3, width: ruling.column - 4 })
+  const chip = parts.rect({ fill: colors.ink, height: parts.snap(0.6 * ruling.height), rx: 3, width: ruling.column - 4 })
   return [0, ruling.half + SHEET.gap].map((left) => parts.at(left + x! - 3, y! + 0.2 * ruling.height, chip, shown)).join('')
 }
 
@@ -108,7 +110,7 @@ export async function sheetsOf(shot: parts.Shot, width: number, x: number): Prom
   const { loaded } = shot.scene
   const rows = sheetOf(loaded).rows.slice(0, Math.ceil(loaded.shared!.part / 2))
   const half = (width - SHEET.gap) / 2
-  const ruling = { column: (half - SHEET.numbers) / 2, half, height: parts.LAYOUT.board / rows.length }
+  const ruling = { column: (half - SHEET.numbers) / 2, half, height: parts.snap(parts.LAYOUT.board / rows.length) }
   const texts = await Promise.all(rows.map((row, index) => rowOf(index, row, ruling, shot)))
   const drawn = [
     parts.rect({ fill: shot.colors.ink, height: 2, width, x: 0, y: 0 }),

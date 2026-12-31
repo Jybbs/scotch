@@ -10,16 +10,16 @@ const [RED, GREEN, BLUE] = [0xff0000, 0x00ff00, 0x0000ff]
 const PALETTE = [RED, GREEN, BLUE]
 
 /**
- * Draws a frame of `width` by `height` as RGB bytes, each pixel the color the
+ * Draws a frame of `width` by `height` as RGBA bytes, each pixel the color the
  * callback names for its column and row.
  */
 function frameOf(width: number, height: number, color: (x: number, y: number) => number): Uint8Array {
   return Array.from({ length: width * height }, (_, at) => color(at % width, Math.floor(at / width))).reduce(
     (rgb, packed, at) => {
-      rgb.set([packed >> 16, (packed >> 8) & 255, packed & 255], 3 * at)
+      rgb.set([packed >> 16, (packed >> 8) & 255, packed & 255, 255], 4 * at)
       return rgb
     },
-    new Uint8Array(3 * width * height)
+    new Uint8Array(4 * width * height)
   )
 }
 
@@ -40,12 +40,23 @@ describe('paletteOf', () => {
   })
 })
 
-describe('halve', () => {
-  it('averages each two-by-two block into one pixel, rounding to the nearest', () => {
-    const rgba = Uint8Array.from([
-      0, 10, 20, 255, 2, 10, 20, 255, 100, 0, 0, 255, 100, 0, 0, 255, 0, 10, 20, 255, 1, 11, 20, 255, 100, 0, 0, 255, 100, 0, 0, 255
-    ])
-    expect([...gif.halve(rgba, 2, 1)]).toEqual([1, 10, 20, 100, 0, 0])
+describe('countColors', () => {
+  it('counts adjacent pixels separately across renders without mixing their colors', () => {
+    const counts = new Map<number, number>()
+    gif.countColors(
+      counts,
+      frameOf(2, 2, (x) => [BLUE, RED][x]!)
+    )
+    gif.countColors(
+      counts,
+      frameOf(1, 1, () => RED)
+    )
+    expect(counts).toEqual(
+      new Map([
+        [BLUE, 2],
+        [RED, 3]
+      ])
+    )
   })
 })
 
@@ -59,27 +70,31 @@ describe('Encoder', () => {
   const stripes = frameOf(6, 4, (x) => PALETTE[x % 3]!)
   const moved = frameOf(6, 4, (x, y) => (x === 4 && y === 2 ? RED : PALETTE[x % 3]!))
 
-  it('writes a looping GIF whose frames decode to the frames added, at their delay', () => {
+  it('rejects a render at half the encoded width and height', () => {
+    const encoder = new gif.Encoder(40, 8, PALETTE, 12)
+    expect(() => encoder.add(stripes)).toThrow(RangeError)
+  })
+
+  it('writes a looping GIF of the frames added, a repeated one lengthening the frame before', () => {
     const encoder = new gif.Encoder(20, 4, PALETTE, 6)
     for (const frame of [stripes, moved, moved, stripes]) encoder.add(frame)
     const read = decoded(encoder.bytes())
-    expect(read).toMatchObject({ delays: [20, 20, 20, 20], disposals: [1, 1, 1, 1], height: 4, loops: 0, width: 6 })
-    expect(read.frames).toEqual([stripes, moved, moved, stripes])
+    expect(read).toMatchObject({ delays: [20, 40, 20], disposals: [1, 1, 1], height: 4, loops: 0, width: 6 })
+    expect(read.frames).toEqual([stripes, moved, stripes].map((frame) => frame.filter((_, at) => at % 4 !== 3)))
   })
 
-  it('stores only the rectangle that changed, and one pixel for a frame that changes nothing', () => {
+  it('stores only the rectangle that changed', () => {
     const encoder = new gif.Encoder(20, 4, PALETTE, 6)
-    for (const frame of [stripes, moved, moved]) encoder.add(frame)
+    for (const frame of [stripes, moved]) encoder.add(frame)
     expect(decoded(encoder.bytes()).sizes).toEqual([
       [6, 4],
-      [1, 1],
       [1, 1]
     ])
   })
 
   it('maps a color the palette lacks to its nearest color', () => {
     const encoder = new gif.Encoder(20, 1, PALETTE, 1)
-    encoder.add(Uint8Array.from([250, 20, 10]))
+    encoder.add(Uint8Array.from([250, 20, 10, 255]))
     expect(decoded(encoder.bytes()).frames).toEqual([Uint8Array.from([255, 0, 0])])
   })
 })

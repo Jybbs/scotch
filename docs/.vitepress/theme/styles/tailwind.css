@@ -64,6 +64,7 @@
   --color-glyph-light     : var(--sc-glyph-light);
   --color-ink             : var(--sc-ink);
   --color-lit-number      : var(--sc-lit-number);
+  --color-mark-accent     : var(--sc-mark-accent);
   --color-page            : var(--sc-page);
   --color-quiet           : var(--sc-quiet);
   --color-raised          : var(--sc-raised);

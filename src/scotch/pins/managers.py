@@ -777,20 +777,11 @@ class MisePins(Pins):
         in each task script's own `requires-python`, and in
         `[tool.prose].target-version`, the `uv` version in
         `[tool.uv].required-version`, and the `wasm-bindgen` version the
-        crate requires, and both package URLs in `hk.pkl`.
+        crate requires.
         """
         manifest = self.tree.relative(self.tree.checkout.pyproject.path)
 
         match tool:
-            case "hk":
-                return (
-                    Edit(
-                        name     = tool,
-                        path     = Path("hk.pkl"),
-                        spelling = Spelling.PACKAGE,
-                        version  = version
-                    ),
-                )
             case "python":
                 return (
                     Edit(

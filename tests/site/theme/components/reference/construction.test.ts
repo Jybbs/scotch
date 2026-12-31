@@ -34,7 +34,10 @@ describe('Construction', () => {
   })
 
   test('draws each subpath as an outline of its own', ({ clock }) => {
-    expect(settled(clock).findAll('svg > path[stroke-dasharray]').length).toBe(SUBPATHS.length)
+    const drawn = settled(clock)
+    expect(drawn.findAll('svg > path[stroke-dasharray]')).toHaveLength(SUBPATHS.length)
+    expect(drawn.findAll('svg > path.fill-mark-accent')).toHaveLength(1)
+    expect(drawn.findAll('svg > path.stroke-mark-accent')).toHaveLength(3)
   })
 
   test('draws the length a reader presses, naming it, and lights the subpaths it measures', async ({ clock }) => {

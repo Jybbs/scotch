@@ -9,7 +9,7 @@ const EDITION: draw.Edition = {
   host: 'scotch.fyi',
   run: { length: 6, start: 7 },
   version: '0.1.0',
-  wordmark: '<svg viewBox="0 -840 3350 890"><path fill="currentColor" d="M0 0"/></svg>'
+  wordmark: '<svg viewBox="0 -840 3350 890"><path fill="currentColor" d="M0 0"/><path fill="var(--sc-mark-accent)" d="M1 1"/></svg>'
 }
 
 /**
@@ -83,11 +83,12 @@ describe('siteCard', () => {
     expect(texts(card)).toContain(text)
   })
 
-  it('draws the wordmark in Cashmere at the height its viewBox gives its width', () => {
+  it('draws the wordmark in Cashmere and dark cobalt at the height its viewBox gives its width', () => {
     const mark = nodes(card).find((node) => node.type === 'img')
     expect(mark?.props).toMatchObject({ height: (480 * 890) / 3350, width: 480 })
     const svg = Buffer.from(String(mark?.props.src).replace(/^[^,]+,/u, ''), 'base64').toString()
     expect(svg).toContain('fill="#e3c3a3"')
+    expect(svg).toContain('fill="#8db0d2"')
   })
 })
 

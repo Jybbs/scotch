@@ -1,11 +1,11 @@
 #!/usr/bin/env -S uv run --exact --locked --script
 # MISE description = "Create or refresh the draft release of the version on `main`"
 # /// script
-# dependencies = ["pyyaml==6.0.3"]
+# dependencies = ["pyyaml==6.0.5"]
 # requires-python = ">=3.15"
 #
 # [tool.uv]
-# build-constraint-dependencies = ["cython==3.3.1", "setuptools==84.2.1"]
+# build-constraint-dependencies = ["cython==3.3.2", "setuptools==84.2.1"]
 # exclude-newer = "3 days"
 # ///
 """

@@ -1,6 +1,6 @@
 [build-system]
 build-backend = "maturin"
-requires      = ["maturin==1.16.0"]
+requires      = ["maturin==1.17.1"]
 
 [project]
 authors = [{ name = "James Parkington" }]
@@ -138,7 +138,7 @@ strict = true
 testpaths = ["tests/py"]
 
 [tool.uv]
-build-constraint-dependencies = ["cython==3.3.1", "setuptools==84.2.1", "tomlkit==0.15.2"]
+build-constraint-dependencies = ["cython==3.3.2", "setuptools==84.2.1", "tomlkit==0.15.3"]
 cache-keys = [
     { file = "pyproject.toml" },
     { file = "rust/Cargo.lock" },
@@ -149,4 +149,4 @@ cache-keys = [
 exclude-newer = "3 days"
 python-downloads = "never"
 python-preference = "only-system"
-required-version = "==0.13.13"
+required-version = "==0.14.0"

@@ -19,9 +19,10 @@ from scotch.games.schemas     import Game, Origin
 from scotch.identity.schemas  import Identity
 from scotch.index.tables      import PositionIndex
 
-MARK = "M0 0M0 0M0 0M0 0M0 0"
+MARK = "M0 0M0 0M0 0"
 """
-Path data holding the five subpaths `Marks.read` measures the mark's lengths from.
+Path data holding the three subpaths each half of `mark.svg` carries for
+`Marks.read` to measure the mark's lengths from.
 """
 
 
@@ -107,7 +108,7 @@ def checkout(
 ) -> Callable[..., Path]:
     """
     Builds a writer that lays out a checkout under `tmp_path` holding the
-    mark, the wordmark, and the lockup, the repository's bibliography and
+    marks, the wordmark, the lockup, the nameplate, the bibliography, and
     its mise configuration, a manifest pinning each face's package, a README
     holding the markers of its badges and its install steps, each page it
     is given, and every example line, each the demo game but the Viewer's,
@@ -123,14 +124,21 @@ def checkout(
         """
         docs = tmp_path / "docs"
         (docs / "assets").mkdir(parents=True)
-        for asset in ("mark", "wordmark"):
+        for asset in ("mark", "mark-small", "wordmark"):
+            d = "M1 1M1 1M1 1" if asset == "mark-small" else MARK
             (docs / "assets" / f"{asset}.svg").write_text(
-                f'<svg viewBox="0 0 1 1"><path fill="currentColor" d="{MARK}"/></svg>'
+                f'<svg viewBox="0 0 1 1"><path fill="currentColor" d="{d}"/>'
+                f'<path data-role="mark_accent" fill="var(--sc-mark-accent)" '
+                f'd="{d}"/></svg>'
             )
         (docs / "assets/lockup.svg").write_text(
             '<svg viewBox="0 0 1 1"><g data-role="run" fill="currentColor">'
-            f'<path d="{MARK}"/></g><g data-role="quiet" fill="currentColor">'
-            f'<path d="{MARK}"/></g></svg>'
+            f'<path d="{MARK}"/></g><g data-role="mark_accent" '
+            f'fill="currentColor"><path d="{MARK}"/></g>'
+            f'<g data-role="quiet" fill="currentColor"><path d="{MARK}"/></g></svg>'
+        )
+        (docs / "assets/nameplate.svg").write_text(
+            "<svg><!-- colors --><!-- /colors --><style>motion</style></svg>"
         )
         (docs / "package.json").write_text(
             dumps(

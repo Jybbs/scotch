@@ -19,6 +19,67 @@ from scotch.index.schemas import Export, Span
 from scotch.index.tables  import PositionIndex
 
 
+class Example(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    The first game of a PGN file a page matches against the index, and how
+    many of each game's plies the page draws.
+    """
+
+    path: Path
+    """
+    The PGN file, relative to the repository's root.
+    """
+
+    shown: NonNegativeInt
+    """
+    The plies of each game the page draws, from the position each game
+    starts at, or 0 for a line no page draws, which the JSON the site reads
+    leaves out.
+    """
+
+    def drawn(self, index: PositionIndex, root: Path) -> Showing:
+        """
+        Matches the example against `index`, reading its file under `root`.
+
+        Raises:
+            ValueError: Where the file holds no game, where its first game
+                        carries a problem, or where no stored game shares a
+                        position with it.
+        """
+        submitted = self.game(root)
+
+        if not (matches := index.matches(submitted, top=2)):
+            raise ValueError(f"No stored game shares a position with {self.path}")
+
+        match = matches[0]
+
+        return Showing(
+            next      = matches[1].span.length if len(matches) > 1 else None,
+            parting   = match.parting,
+            runs      = index.spans(index.runs(submitted).item(0, "game"), submitted),
+            span      = match.span,
+            stored    = Shown.from_game(match.game, self.shown),
+            submitted = Shown.from_game(submitted, self.shown),
+            summary   = plain(Report(match))
+        )
+
+    def exported(self, root: Path, index: PositionIndex | None = None) -> Export:
+        """
+        Reads the example's first game under `root` beside the stored game
+        `index` matches it to, as the Viewer reads a match, or the game
+        alone where no index is given.
+        """
+        submitted = self.game(root)
+
+        return Export.from_match(index.match(submitted) if index else None, submitted)
+
+    def game(self, root: Path) -> Game:
+        """
+        Reads the first game of the example's file under `root`.
+        """
+        return Game.first(root / self.path)
+
+
 class Shown(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     One game of a match as a page draws it, its tags read by the figures the
@@ -137,64 +198,3 @@ class Showing(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             "run"     : str(self.span.length),
             "start"   : str(self.span.start)
         }
-
-
-class Example(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    The first game of a PGN file a page matches against the index, and how
-    many of each game's plies the page draws.
-    """
-
-    path: Path
-    """
-    The PGN file, relative to the repository's root.
-    """
-
-    shown: NonNegativeInt
-    """
-    The plies of each game the page draws, from the position each game
-    starts at, or 0 for a line no page draws, which the JSON the site reads
-    leaves out.
-    """
-
-    def drawn(self, index: PositionIndex, root: Path) -> Showing:
-        """
-        Matches the example against `index`, reading its file under `root`.
-
-        Raises:
-            ValueError: Where the file holds no game, where its first game
-                        carries a problem, or where no stored game shares a
-                        position with it.
-        """
-        submitted = self.game(root)
-
-        if not (matches := index.matches(submitted, top=2)):
-            raise ValueError(f"No stored game shares a position with {self.path}")
-
-        match = matches[0]
-
-        return Showing(
-            next      = matches[1].span.length if len(matches) > 1 else None,
-            parting   = match.parting,
-            runs      = index.spans(index.runs(submitted).item(0, "game"), submitted),
-            span      = match.span,
-            stored    = Shown.from_game(match.game, self.shown),
-            submitted = Shown.from_game(submitted, self.shown),
-            summary   = plain(Report(match))
-        )
-
-    def exported(self, root: Path, index: PositionIndex | None = None) -> Export:
-        """
-        Reads the example's first game under `root` beside the stored game
-        `index` matches it to, as the Viewer reads a match, or the game
-        alone where no index is given.
-        """
-        submitted = self.game(root)
-
-        return Export.from_match(index.match(submitted) if index else None, submitted)
-
-    def game(self, root: Path) -> Game:
-        """
-        Reads the first game of the example's file under `root`.
-        """
-        return Game.first(root / self.path)

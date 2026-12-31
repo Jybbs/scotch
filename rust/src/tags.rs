@@ -16,7 +16,7 @@ const ROSTER: [(&str, &str); 7] = [
     ("Result", "*"),
 ];
 
-/// The names python-chess 1.11.2 reads a `Variant` tag under, the first
+/// The names python-chess 2.1.0 reads a `Variant` tag under, the first
 /// list naming standard chess and each further list a variant it reads
 /// under rules of their own.
 const VARIANTS: [&[&str]; 10] = [
@@ -134,21 +134,20 @@ impl Tags {
 
     /// Sets the tag `name` to `value`, keeping the place a tag set earlier
     /// holds.
-    pub fn set(&mut self, name: &str, value: &str) {
+    pub fn set(&mut self, name: &str, value: impl Into<String>) {
         if let Some(at) = ROSTER.iter().position(|(roster, _)| *roster == name) {
-            value.clone_into(&mut self.roster[at]);
+            self.roster[at] = value.into();
         } else if let Some((_, held)) = self.others.iter_mut().find(|(other, _)| other == name) {
-            value.clone_into(held);
+            *held = value.into();
         } else {
-            self.others.push((name.to_owned(), value.to_owned()));
+            self.others.push((name.to_owned(), value.into()));
         }
     }
 
-    /// Reads the tag line `line` as python-chess's reader matches it against
-    /// `^\[([A-Za-z0-9][A-Za-z0-9_+#=:-]*)\s+"([^\r]*)"\]\s*$`, returning the
-    /// tag's name and its value, which runs to the last `"]` that only
-    /// whitespace follows.
-    pub fn parse(line: &str) -> Option<(&str, &str)> {
+    /// Reads one tag pair and returns the rest of its line. An unescaped
+    /// quote closes the value only before a closing bracket or the line
+    /// ending, with spaces and tabs allowed between them.
+    pub fn parse(line: &str) -> Option<(&str, String, &str)> {
         let rest = line.strip_prefix('[')?;
         let named = rest
             .find(|c: char| !(c.is_ascii_alphanumeric() || "_+#=:-".contains(c)))
@@ -160,13 +159,37 @@ impl Tags {
             return None;
         }
 
-        let value = spaced.strip_prefix('"')?;
-        let close = value
-            .rmatch_indices("\"]")
-            .map(|(at, _)| at)
-            .find(|&at| value[at + 2..].chars().all(is_space))?;
+        let mut chars = spaced.strip_prefix('"')?.chars();
+        let mut value = String::new();
+        while let Some(c) = chars.next() {
+            match c {
+                '\\' => {
+                    let escaped = chars.next()?;
+                    if !matches!(escaped, '"' | '\\') {
+                        value.push('\\');
+                    }
+                    value.push(escaped);
+                }
+                '"' => {
+                    let tail = chars.as_str().trim_start_matches([' ', '\t', '\r']);
+                    if let Some(rest) = tail.strip_prefix(']') {
+                        return Some((name, value, rest));
+                    }
+                    if tail.is_empty() || tail == "\n" {
+                        return Some((name, value, ""));
+                    }
+                    value.push(c);
+                }
+                _ => value.push(c),
+            }
+        }
+        None
+    }
 
-        Some((name, &value[..close]))
+    /// Escapes backslashes and double quotes in a PGN tag value.
+    pub fn line(name: &str, value: &str) -> String {
+        let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
+        format!("[{name} \"{escaped}\"]")
     }
 
     /// Reads the rules the `Variant` tag names, as `Rules::named` reads
@@ -191,16 +214,19 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_tag_line_reads_its_name_and_value() {
+    fn a_tag_pair_leaves_the_following_pair_unread() {
         assert_eq!(
-            Tags::parse("[Event \"Linares\"]\n"),
-            Some(("Event", "Linares"))
+            Tags::parse(r#"[White "Alice"] [Black "Bob"]"#),
+            Some(("White", "Alice".to_owned(), r#" [Black "Bob"]"#))
         );
         assert_eq!(
-            Tags::parse("[White  \"Tal\"]  \r\n"),
-            Some(("White", "Tal"))
+            Tags::parse("[White  \"Tal\"  \r\n"),
+            Some(("White", "Tal".to_owned(), ""))
         );
-        assert_eq!(Tags::parse("[Site \"a\"] b\"]\n"), Some(("Site", "a\"] b")));
+        assert_eq!(
+            Tags::parse(r#"[Site "a\"] b\\c\d" ]"#),
+            Some(("Site", r#"a"] b\c\d"#.to_owned(), ""))
+        );
     }
 
     #[test]
@@ -208,8 +234,8 @@ mod tests {
         for line in [
             "[Event\"x\"]\n",
             "[_x \"y\"]\n",
-            " [Event \"x\"]\n",
-            "[Event \"x\"] y\n",
+            "[Event \"x\n",
+            r#"[Event "x\"]"#,
         ] {
             assert_eq!(Tags::parse(line), None, "{line:?}");
         }

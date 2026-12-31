@@ -525,12 +525,12 @@ def test_every_declared_output_renders_and_then_holds_its_rendering(
 ):
     """
     Asserts that each output declared without an index writes into a fresh
-    checkout whose pages hold their markers, and that each then reports
-    no drift, the pieces written in the order of their names, the favicon
-    colored in Walnut on a light ground and Cashmere on a dark one, each
-    lockup's wordmark and tagline filled in the colors their roles take in
-    its scheme, the front page's tagline filled in from the identity, and
-    the walkthrough pages holding the text their snapshot holds.
+    checkout whose pages hold their markers, and that each then reports no
+    drift, the pieces written in the order of their names, the favicon and
+    the README nameplate colored in both schemes, each lockup's wordmark and
+    tagline filled in the colors their roles take in its scheme, the front
+    page's tagline filled in from the identity, and the walkthrough pages
+    holding the text their snapshot holds.
     """
     root = checkout(
         {
@@ -614,8 +614,10 @@ def test_every_declared_output_renders_and_then_holds_its_rendering(
 
     for scheme, hexed in (
         ("dark", "#e3c3a3"),
+        ("dark", "#8db0d2"),
         ("dark", "#a1a09e"),
         ("light", "#764017"),
+        ("light", "#165587"),
         ("light", "#4f4e4e")
     ):
         with subtests.test(color=hexed, scheme=scheme):
@@ -632,10 +634,21 @@ def test_every_declared_output_renders_and_then_holds_its_rendering(
     assert loads(
         (root / "docs/.vitepress/lib/rendered/ratings.json").read_text()
     ) == {"ceiling": readers.CEILING}
+    assert (root / "docs/assets/nameplate.svg").read_text() == (
+        "<svg><!-- colors -->\n"
+        "<style>svg{--sc-page:#f2f1ee;--sc-ink:#1a1a1a;--sc-run:#764017;"
+        "--sc-mark-accent:#165587}@media (prefers-color-scheme:dark){"
+        "svg{--sc-page:#1a1a1a;--sc-ink:#f2f1ee;--sc-run:#e3c3a3;"
+        "--sc-mark-accent:#8db0d2}}</style>\n"
+        "<!-- /colors --><style>motion</style></svg>"
+    )
     assert (root / "docs/assets/favicon.svg").read_text() == (
         '<svg viewBox="0 0 1 1"><style>path{fill:#764017}'
-        "@media (prefers-color-scheme:dark){path{fill:#e3c3a3}}</style>"
-        '<path d="M0 0M0 0M0 0M0 0M0 0"/></svg>'
+        'path[data-role="mark_accent"]{fill:#165587}'
+        "@media (prefers-color-scheme:dark){path{fill:#e3c3a3}"
+        'path[data-role="mark_accent"]{fill:#8db0d2}}</style>'
+        '<path d="M1 1M1 1M1 1"/>'
+        '<path data-role="mark_accent" d="M1 1M1 1M1 1"/></svg>'
     )
 
 
@@ -651,7 +664,7 @@ def test_shipped_declares_the_files_written_from_declarations(
       Methods page's line turns in its key, the home squares of the pieces,
       the keys of each game the site serves, the marks' JSON, the pieces'
       JSON, and the terms' JSON
-    - The favicon and each lockup
+    - The favicon, each lockup, and the README nameplate's colors
     - The README's badges, then the install steps of the README and of the
       Guide's setup walkthrough
     - The setup walkthrough's install steps each beside what it does and the
@@ -682,6 +695,7 @@ def test_shipped_declares_the_files_written_from_declarations(
         (Document, "docs/assets/favicon.svg"),
         (Document, "docs/assets/lockup-dark.svg"),
         (Document, "docs/assets/lockup-light.svg"),
+        (Region, "docs/assets/nameplate.svg"),
         (Region, ".github/README.md"),
         (Region, ".github/README.md"),
         *[(Region, "docs/pages/guide/setup.md")] * 3,
