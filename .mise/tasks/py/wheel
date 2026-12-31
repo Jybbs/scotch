@@ -9,7 +9,7 @@ uv export \
   --no-emit-project \
   --output-file .cache/wheel/runtime.txt \
   --quiet
-uv run \
+uv run --exact --locked \
   --isolated \
   --no-project \
   --with "$PWD"/.cache/wheel/*.whl \
