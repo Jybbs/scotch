@@ -118,9 +118,10 @@ def inside(monkeypatch: MonkeyPatch, sample: Sample) -> Sample:
 @fixture
 def installed(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     """
-    Poses an install of `scotch` under `site-packages` beside a checkout
-    holding the same `code.txt`, with the native reader and `scotch index
-    games` read from the install and the project's root at the checkout.
+    Poses an install of `scotch` under `site-packages`, holding the only
+    `code.txt`, beside a checkout holding none, with the native reader and
+    `scotch index games` read from the install and the project's root at
+    the checkout.
     """
     package = tmp_path / "site-packages/scotch"
     listed  = (root() / "src/scotch/index/code.txt").read_bytes()
@@ -128,7 +129,8 @@ def installed(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
     for base in (package, tmp_path / "checkout/src/scotch"):
         (base / "games").mkdir(parents=True)
         (base / "index").mkdir()
-        (base / "index/code.txt").write_bytes(listed)
+
+    (package / "index/code.txt").write_bytes(listed)
 
     reader = package / "games" / Path(readers.__file__).name
     reader.write_bytes(b"reader")

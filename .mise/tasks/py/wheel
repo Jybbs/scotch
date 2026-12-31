@@ -1,8 +1,19 @@
 #!/usr/bin/env -S bash -euo pipefail
-#MISE description = "Install the wheel with only runtime dependencies and check the extension, public commands, declared dependencies, absence of repository and site tooling, citations, index builds with cached batches, and match exports"
+#MISE description = "Build the wheel, install it with only runtime dependencies and no checkout in reach, and check the extension, public commands, declared dependencies, absence of repository and site tooling, citations, index builds with cached batches, and match exports"
 #MISE sources     = ["pyproject.toml", "rust/**", "src/**", "uv.lock", "!@gitignore"]
 
-uv run --exact --locked --isolated --no-dev --no-editable --reinstall-package scotch \
+uv build --clear --out-dir .cache/wheel --quiet --wheel
+uv export \
+  --locked \
+  --no-dev \
+  --no-emit-project \
+  --output-file .cache/wheel/runtime.txt \
+  --quiet
+uv run \
+  --isolated \
+  --no-project \
+  --with "$PWD"/.cache/wheel/*.whl \
+  --with-requirements .cache/wheel/runtime.txt \
   python -I - <<'PY'
 from base64 import urlsafe_b64decode
 from importlib import import_module
