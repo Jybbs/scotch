@@ -19,10 +19,11 @@ export interface Shooting {
 }
 
 /**
- * The shooting the preview is encoded with. The concurrency of 8 is untuned,
- * and eight renders at twice the preview's width hold about 53 MiB of RGBA.
+ * The shooting the preview and the terminal are encoded with. The concurrency
+ * of 8 is untuned, and eight renders at twice the preview's width hold about
+ * 53 MiB of RGBA.
  */
-const SHOOTING: Readonly<Shooting> = { concurrency: 8, sample: 5 }
+export const SHOOTING: Readonly<Shooting> = { concurrency: 8, sample: 5 }
 
 /**
  * Draws the frames at the GIF's resolution, at most `concurrency` at once,

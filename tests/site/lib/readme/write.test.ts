@@ -23,12 +23,12 @@ describe('the README animations', () => {
   ]
 
   it.each(drawings.flatMap(({ height, maxKB, name, width }) => SCHEMES.map((scheme) => ({ height, maxKB, name, scheme, width }))))(
-    'covers the full README column at 2× in $name-$scheme within $maxKB KiB',
+    'covers its width in the README at 2× in $name-$scheme within $maxKB KiB',
     ({ height, maxKB, name, scheme, width }) => {
       const bytes = fs.readFileSync(path.join(readmeDir(import.meta.url), `${name}-${scheme}.gif`))
       const drawnWidth = bytes.readUInt16LE(6)
       const drawnHeight = bytes.readUInt16LE(8)
-      expect(drawnWidth).toBeGreaterThanOrEqual(2 * LAYOUT.width)
+      expect(drawnWidth).toBeGreaterThanOrEqual(2 * width)
       expect(drawnHeight * width).toBe(drawnWidth * height)
       expect(bytes.length).toBeLessThanOrEqual(maxKB * 1024)
     }
