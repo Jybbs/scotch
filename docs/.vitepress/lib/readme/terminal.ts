@@ -1,18 +1,23 @@
+import { DURATIONS } from '../motion/timing.ts'
 import palette from '../rendered/palette.json' with { type: 'json' }
 import runs from '../rendered/runs.json' with { type: 'json' }
 import type { Piece } from '../site/pieces.ts'
 import type { Scheme } from './preview.ts'
+import { PACE, type Pace } from './scene.ts'
 
 /**
  * The width tiers the README's terminal is drawn at, each beside the run the
- * CLI printed at its column count and the width in CSS pixels the image shows
- * at.
+ * CLI printed at its column count, the width in CSS pixels the image shows at,
+ * and the integer scale its GIF is drawn at, at least twice that width. The
+ * wide and medium tiers cover twice the full README column, and the narrow
+ * one is drawn at 4, since at 5 a frame of 1750 by 2985 took Chromium up to
+ * 16 ms to decode and scale, most of the 20 ms it shows for.
  */
 export const TIERS = {
-  medium: { pixels: 652, run: 'match-demo-medium' },
-  narrow: { pixels: 350, run: 'match-demo-narrow' },
-  wide: { pixels: 815, run: 'match-demo' }
-} as const satisfies Record<string, { pixels: number; run: keyof typeof runs }>
+  medium: { pixels: 652, run: 'match-demo-medium', scale: 3 },
+  narrow: { pixels: 350, run: 'match-demo-narrow', scale: 4 },
+  wide: { pixels: 815, run: 'match-demo', scale: 3 }
+} as const satisfies Record<string, { pixels: number; run: keyof typeof runs; scale: number }>
 
 export type Tier = keyof typeof TIERS
 
@@ -44,12 +49,40 @@ export interface Beat {
 }
 
 /**
+ * One frame of the terminal: the beat it moves from, the beat it moves to, and
+ * how many milliseconds into that move it falls, a beat moving from itself
+ * holding.
+ */
+export interface Moment {
+  beat: Beat
+  before: Beat
+  t: number
+}
+
+/**
+ * How the terminal moves from one beat to the next: the screen clearing, a
+ * character typed, the suggestion shown or taken, a part printed, or nothing.
+ */
+export type Move = (typeof MOVES)[number]
+
+/**
  * One Beat beside how long it shows in milliseconds.
  */
 export interface Step {
   beat: Beat
   hold: number
 }
+
+/**
+ * One frame of the GIF: the moment it draws and how long it shows in
+ * milliseconds.
+ */
+export interface Take {
+  delay: number
+  moment: Moment
+}
+
+export const MOVES = ['accept', 'clear', 'hold', 'print', 'suggest', 'type'] as const
 
 /**
  * What a tier's terminal shows: the command, its columns, the lines the CLI
@@ -83,16 +116,30 @@ export const GROUNDS = {
 /**
  * How long each beat of the session shows in milliseconds: the opening on the
  * finished run, the empty prompt, each character typed, the suggestion shown,
- * the suggestion taken, the command entered, each part printed, and the
- * finished run before the loop starts over.
+ * the suggestion taken, each part printed, and the finished run before the
+ * loop starts over.
  */
-const HOLDS = { accepted: 600, entered: 350, finished: 3500, opening: 1500, part: 420, prompt: 700, suggest: 1100, typed: 90 } as const
+const HOLDS = { accepted: 600, finished: 4800, opening: 1200, part: 400, prompt: 600, suggest: 800, typed: 100 } as const
 
 /**
  * The characters the shell has typed when it first suggests the rest of the
  * command from its history.
  */
 const SUGGESTS = 'scotch m'.length
+/**
+ * How long each move lasts in milliseconds: the cursor gliding to the end of
+ * the suggestion it takes, the screen wiping as the cursor glides back to the
+ * prompt, a character revealed as the cursor glides over it, the suggestion
+ * fading in, and a part's rows revealed one after the next.
+ */
+export const SPANS = {
+  accept: DURATIONS.glide,
+  clear: DURATIONS.glide,
+  hold: 0,
+  print: DURATIONS.enter,
+  suggest: DURATIONS.fade,
+  type: HOLDS.typed
+} as const satisfies Record<Move, number>
 
 export const GLYPHS: Readonly<Record<string, Piece>> = Object.fromEntries(
   [...'♔♕♖♗♘♙♚♛♜♝♞♟'].map((glyph, at) => [glyph, 'KQRBNPkqrbnp'[at]! as Piece])
@@ -159,6 +206,17 @@ export function sessionOf(tier: Tier): Session {
 }
 
 /**
+ * Names the move from one beat to the next: the screen clearing where parts go,
+ * a part printed where parts come, the suggestion shown or taken, a character
+ * typed, or a hold where nothing changes.
+ */
+export function moveOf(before: Beat, beat: Beat): Move {
+  if (beat.parts !== before.parts) return beat.parts < before.parts ? 'clear' : 'print'
+  if (beat.suggested !== before.suggested) return beat.suggested ? 'suggest' : 'accept'
+  return beat.typed > before.typed ? 'type' : 'hold'
+}
+
+/**
  * Counts the parts the session's report prints in.
  */
 export function partsOf(session: Session): number {
@@ -183,10 +241,26 @@ export function stepsOf(session: Session): Step[] {
     ...typing,
     { beat: { parts: 0, suggested: true, typed: SUGGESTS }, hold: HOLDS.suggest },
     { beat: { parts: 0, suggested: false, typed: command.length }, hold: HOLDS.accepted },
-    { beat: { parts: 0, suggested: false, typed: command.length }, hold: HOLDS.entered },
     ...Array.from({ length: all }, (_, at): Step => ({
       beat: { ...done, parts: at + 1 },
       hold: at + 1 === all ? HOLDS.finished : HOLDS.part
     }))
   ]
+}
+
+/**
+ * Lists the frames the session plays: each step's move from the beat before it
+ * a frame at a time, and the last frame of each move showing for the rest of
+ * the step's hold, the first step holding on its own beat.
+ */
+export function takesOf(steps: readonly Step[], pace: Readonly<Pace> = PACE): Take[] {
+  return steps.flatMap(({ beat, hold }, at) => {
+    const before = steps[at - 1]?.beat ?? beat
+    const span = SPANS[moveOf(before, beat)]
+    const count = Math.max(1, Math.ceil(span / pace.frame))
+    return Array.from({ length: count }, (_, step): Take => {
+      const t = Math.min(span, (step + 1) * pace.frame)
+      return { delay: step + 1 === count ? hold - step * pace.frame : pace.frame, moment: { beat, before, t } }
+    })
+  })
 }

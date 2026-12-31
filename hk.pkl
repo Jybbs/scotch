@@ -1,16 +1,20 @@
-amends "package://github.com/jdx/hk/releases/download/v1.58.1/hk@1.58.1#/Config.pkl"
-import "package://github.com/jdx/hk/releases/download/v1.58.1/hk@1.58.1#/Builtins.pkl"
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
 
 local typescript = List(".github/scripts/*.ts", "docs/.vitepress/**/*.ts", "tests/scripts/**/*.ts", "tests/site/**/*.ts")
+local fileMaxKB = 500
+local previewMaxKB = 3800
 
 local checks = new Mapping<String, Step> {
     ["check-merge-conflict"] = Builtins.check_merge_conflict
     ["check-added-large-files"] = (Builtins.check_added_large_files) {
         exclude = List("docs/assets/readme/preview-dark.gif", "docs/assets/readme/preview-light.gif")
+        check = "hk util check-added-large-files --maxkb \(fileMaxKB) {{ files }}"
     }
     ["check-preview-size"] {
+        allow_binary = true
         glob = "docs/assets/readme/preview-*.gif"
-        check = "hk util check-added-large-files --maxkb 2200 {{ files }}"
+        check = "hk util check-added-large-files --maxkb \(previewMaxKB) {{ files }}"
     }
     ["prose"] {
         glob = List(".mise/tasks/**/*.py", "src/**/*.py", "tests/py/**/*.py")

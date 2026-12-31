@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import { vi } from 'vitest'
 
+import type { Fetch } from '../../../docs/.vitepress/lib/games/store.ts'
 import { docsDir, publicDir } from '../../../docs/.vitepress/lib/site/paths.ts'
 
 /**
@@ -10,7 +11,7 @@ import { docsDir, publicDir } from '../../../docs/.vitepress/lib/site/paths.ts'
  * answered, each as its address beside the range it named.
  */
 export interface Bucket {
-  fetch: typeof globalThis.fetch
+  fetch: Fetch
   requests: string[]
 }
 
@@ -61,7 +62,7 @@ function answer(name: string, range: string | null, status: number): Response {
  */
 export function bucket(status = 206): Bucket {
   const requests: string[] = []
-  const fetch = vi.fn<typeof globalThis.fetch>((input, init) => {
+  const fetch = vi.fn<Fetch>((input, init) => {
     const url = String(input)
     const range = new Headers(init?.headers).get('Range')
     requests.push(range ? `${url} ${range}` : url)

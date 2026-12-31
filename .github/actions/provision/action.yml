@@ -46,7 +46,7 @@ runs:
         print("mbx=" + config["tools"]["mr-boxington"])
         PYTHON
     - name: Install the tools
-      uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d
+      uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28
       with:
         cache_max_age_days: '0'
         cache_save: ${{ inputs.save == 'true' && github.ref == 'refs/heads/main' }}
@@ -54,7 +54,7 @@ runs:
         version: ${{ steps.floor.outputs.version }}
     - name: Restore the compiler cache
       if: ${{ inputs.cache == 'true' }}
-      uses: jdx/mr-boxington-action@b150db08a5c8bee93ac1dd6a04088a542b425718
+      uses: jdx/mr-boxington-action@fa2438baea736deb5fc7c78eb80d1d1625f34bed
       with:
         github-cache-mode: objects
         version: ${{ steps.floor.outputs.mbx }}
@@ -101,7 +101,7 @@ runs:
         restore-keys: bun-${{ runner.os }}-${{ runner.arch }}-
     - name: Install the site's packages and select Chrome for Testing
       env:
-        CHROME_REVISION: '159.0.8154.6'
+        CHROME_REVISION: '159.0.8154.112'
       id: browser
       if: ${{ inputs.browser == 'true' }}
       shell: bash
@@ -131,7 +131,7 @@ runs:
         curl -fsSL "https://storage.googleapis.com/chrome-for-testing-public/$REVISION/linux64/chrome-headless-shell-linux64.zip" -o .cache/chrome.zip
     - name: Verify and unpack Chrome
       env:
-        CHROME_SHA256: '77a6442fd3c8acd3bef9e1067fc26f5ef464277d22f0e8cb58dc3e4077a3e458'
+        CHROME_SHA256: '698e182d4e1144476a76e1453057a7cd8b4a5532270ff8813942df620b02a802'
       if: ${{ inputs.browser == 'true' }}
       shell: bash
       run: |

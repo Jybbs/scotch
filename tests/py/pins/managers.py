@@ -1032,11 +1032,17 @@ def test_an_action_in_a_repository_folder_reads_that_repository(
         "name: Scan\non:\n  push:\n"
     )
     pinned = {
-        "actions/cache"        : ("v5.0.0", "55cc8345863c7cc4c66a329aec7e433d2d1c52a9"),
-        "actions/checkout"     : ("v7.0.1", "3d3c42e5aac5ba805825da76410c181273ba90b1"),
-        "github/codeql-action" : ("v4.1.0", "2" * 40),
-        "jdx/mise-action"      : ("v5.0.1", "7a4e45a543138629540c9a1616d08632b893e492"),
-        "jdx/mr-boxington-action": (
+        "actions/cache"           : (
+            "v5.0.0", "55cc8345863c7cc4c66a329aec7e433d2d1c52a9"
+        ),
+        "actions/checkout"        : (
+            "v7.0.1", "3d3c42e5aac5ba805825da76410c181273ba90b1"
+        ),
+        "github/codeql-action"    : ("v4.1.0", "2" * 40),
+        "jdx/mise-action"         : (
+            "v5.0.1", "7a4e45a543138629540c9a1616d08632b893e492"
+        ),
+        "jdx/mr-boxington-action" : (
             "v1.0.0", "b3ef673bd77c5426927fe8836c6185cdae04c2dd"
         )
     }
@@ -1192,26 +1198,28 @@ def test_chrome_lifts_the_archive_and_its_digest_together(fp: FakeProcess, tree:
     assert list(pins.lifts()) == []
 
 
-def test_hk_lifts_both_package_urls_with_the_tool(
+def test_hk_lifts_without_rewriting_built_in_pkl_imports(
     outdated : Callable[..., None],
     releases : Callable[..., None],
     tree     : Tree
 ):
     """
-    Checks both occurrences of the version in each Pkl package URL.
+    Asserts that lifting `hk` bumps the tool pin alone without rewriting
+    `hk.pkl`, since `hk` v2 resolves `hk:/Config.pkl` and `hk:/Builtins.pkl`
+    from the installed binary.
     """
-    config  = tree.root / "hk.pkl"
-    package = "package://github.com/jdx/hk/releases/download/v1.0/hk@1.0"
-    text    = f'amends "{package}#/Config.pkl"\nimport "{package}#/Builtins.pkl"'
+    config = tree.root / "hk.pkl"
+    text   = 'amends "hk:/Config.pkl"\nimport "hk:/Builtins.pkl"'
     config.write_text(text)
-    outdated(hk=("1.0", "1.1"))
-    releases("hk", {"version": "1.1"})
+    outdated(hk=("2.18.0", "2.19.0"))
+    releases("hk", {"version": "2.19.0"})
 
     [lift] = MisePins(tree=tree).lifts()
     lift.write(tree.root)
 
-    assert lift.bump == "hk@1.1"
-    assert config.read_text() == text.replace("1.0", "1.1")
+    assert lift.bump == "hk@2.19.0"
+    assert lift.edits == ()
+    assert config.read_text() == text
 
 
 def test_node_inside_the_major_of_the_newest_types_waits_out_the_window(

@@ -159,6 +159,24 @@ def place(location: Path) -> Text:
     return Text(str(location), PALETTE["light"])
 
 
+def plain(renderable: RenderableType, width: int = Width.WIDE) -> str:
+    """
+    Writes `renderable` as the text a pipe receives at `width` columns,
+    leaving no trailing space.
+    """
+    page = Console(
+        color_system   = None,
+        force_terminal = False,
+        highlight      = False,
+        width          = width
+    )
+
+    with page.capture() as capture:
+        page.print(renderable)
+
+    return "\n".join(line.rstrip() for line in capture.get().splitlines())
+
+
 def players(game: Game, *, narrow: bool = False) -> Text:
     """
     Writes the players of `game`, White bold, `vs.` dimmed, and Black in the
@@ -206,21 +224,3 @@ def year(game: Game) -> str:
     Reads the year of the game's `Date` tag, or nothing where it holds none.
     """
     return found if (found := game.tags["Date"][:4]).isdigit() else ""
-
-
-def plain(renderable: RenderableType, width: int = Width.WIDE) -> str:
-    """
-    Writes `renderable` as the text a pipe receives at `width` columns,
-    leaving no trailing space.
-    """
-    page = Console(
-        color_system   = None,
-        force_terminal = False,
-        highlight      = False,
-        width          = width
-    )
-
-    with page.capture() as capture:
-        page.print(renderable)
-
-    return "\n".join(line.rstrip() for line in capture.get().splitlines())

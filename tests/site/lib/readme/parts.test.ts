@@ -47,6 +47,37 @@ describe('progress', () => {
   })
 })
 
+/**
+ * Reads a mark's share of its way at each frame of a 600-millisecond slide, the
+ * frame at its start first.
+ */
+function slide(pixels: number): number[] {
+  return Array.from({ length: 31 }, (_, step) => parts.stride({ from: 0, span: 600, t: 20 * step, to: 1 }, pixels))
+}
+
+describe('stride', () => {
+  it.each([1, 7, 72, 216, 4200])('moves a mark of %i pixels one whole pixel or more each frame until it arrives', (pixels) => {
+    const shares = slide(pixels)
+    expect(shares.map((share) => Math.round(share * pixels))).toMoveUntilSettled()
+    expect(shares.map((share) => share * pixels - Math.round(share * pixels))).toAllEqual(expect.closeTo(0, 9))
+    expect(shares.at(-1)).toBe(1)
+  })
+
+  it('eases out along the glide, moving fastest in its first third and most of the way by half its time', () => {
+    const shares = slide(4200)
+    const steps = shares.slice(1).map((share, at) => share - shares[at]!)
+    expect(steps.indexOf(Math.max(...steps))).toBeLessThan(steps.length / 3)
+    expect(shares[15]).toBeGreaterThan(0.9)
+  })
+
+  it.each([
+    { expected: 1, frame: HOLD, name: 'a hold', pixels: 72 },
+    { expected: parts.progress(HALFWAY), frame: HALFWAY, name: 'a mark that travels nowhere', pixels: 0 }
+  ])('reads the glide at $name', ({ expected, frame, pixels }) => {
+    expect(parts.stride(frame, pixels)).toBe(expected)
+  })
+})
+
 describe('rect and swatch', () => {
   it('write a rectangle carrying each attribute in the order given', () => {
     expect(parts.rect({ fill: '#000', 'stroke-width': 2 })).toBe('<rect fill="#000" stroke-width="2"/>')

@@ -47,7 +47,7 @@ jobs:
       - name: Write the advisories as a SARIF log
         run: mise audit --format sarif > "$RUNNER_TEMP/advisories.sarif" || [ $? -eq 1 ] && [ -s "$RUNNER_TEMP/advisories.sarif" ]
       - name: Send the advisories to code scanning
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
           category: mise-audit
           sarif_file: ${{ runner.temp }}/advisories.sarif
