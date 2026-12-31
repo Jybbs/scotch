@@ -60,6 +60,45 @@ class Launcher(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
         return cls(path=path)
 
 
+class StandIn(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
+    """
+    A stand-in for the program `program` names that writes each argument it
+    receives to a log, one per line, and then runs the shell line its test
+    gave it, `exit 0` unless the test names another.
+    """
+
+    program: str
+    """
+    The name of the program the stand-in answers for, such as `uv`.
+    """
+
+    root: Path
+    """
+    The directory holding the stand-in and its log.
+    """
+
+    @property
+    def arguments(self) -> list[str]:
+        """
+        Reads the arguments the stand-in received, in the order it received
+        them.
+        """
+        return (self.root / "arguments.log").read_text().splitlines()
+
+    def run(self, wrapper: Wrapper, *arguments: str) -> CompletedProcess[str]:
+        """
+        Runs `wrapper` with `arguments` from the project's `tests` folder.
+        """
+        return self.start([wrapper.path, *arguments], wrapper.tests)
+
+    def start(self, command: Sequence[str | Path], cwd: Path) -> CompletedProcess[str]:
+        """
+        Starts `command` from `cwd`, where the stand-in answers for
+        `program` wherever the command reaches it by name.
+        """
+        return run(command, capture_output=True, check=False, cwd=cwd, text=True)
+
+
 class Wrapper(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     One wrapper under `.mise/bin`, beside the project and the program it
@@ -345,42 +384,3 @@ class Scratch(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             env            = {**environ, "AUDIT_IGNORE": ignore},
             text           = True
         )
-
-
-class StandIn(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
-    """
-    A stand-in for the program `program` names that writes each argument it
-    receives to a log, one per line, and then runs the shell line its test
-    gave it, `exit 0` unless the test names another.
-    """
-
-    program: str
-    """
-    The name of the program the stand-in answers for, such as `uv`.
-    """
-
-    root: Path
-    """
-    The directory holding the stand-in and its log.
-    """
-
-    @property
-    def arguments(self) -> list[str]:
-        """
-        Reads the arguments the stand-in received, in the order it received
-        them.
-        """
-        return (self.root / "arguments.log").read_text().splitlines()
-
-    def run(self, wrapper: Wrapper, *arguments: str) -> CompletedProcess[str]:
-        """
-        Runs `wrapper` with `arguments` from the project's `tests` folder.
-        """
-        return self.start([wrapper.path, *arguments], wrapper.tests)
-
-    def start(self, command: Sequence[str | Path], cwd: Path) -> CompletedProcess[str]:
-        """
-        Starts `command` from `cwd`, where the stand-in answers for
-        `program` wherever the command reaches it by name.
-        """
-        return run(command, capture_output=True, check=False, cwd=cwd, text=True)

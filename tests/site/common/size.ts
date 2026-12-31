@@ -5,7 +5,7 @@ import { type ShallowRef, shallowRef } from 'vue'
  * The width every chart a stand-in measures reads, 600 pixels unless a case
  * narrows it.
  */
-export const width = shallowRef(600)
+const width = shallowRef(600)
 
 /**
  * Measures every chart the stand-in measures at `pixels` until the case ends,

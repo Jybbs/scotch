@@ -54,7 +54,8 @@ async function trackOf(shot: parts.Shot): Promise<string> {
   track.drawTrack(sketch.context, colors, 'white', scene.loaded)
   const wide = parts.LAYOUT.columns * track.TRACK.column
   const head = track.headOf(scene.loaded)
-  const x = (frame.from + (frame.to - frame.from) * parts.progress(frame)) * track.TRACK.column
+  const travel = Math.abs(frame.to - frame.from) * track.TRACK.column * parts.SCALE
+  const x = (frame.from + (frame.to - frame.from) * parts.stride(frame, travel)) * track.TRACK.column
   const left = Math.round((parts.LAYOUT.width - parts.LAYOUT.swatch - wide) / 2)
   const swatches = (['submitted', 'stored'] as const)
     .map((game) => parts.swatch(colors[game], 0, track.ROWS[game] + track.GLYPH / 2 - 4))
@@ -66,7 +67,7 @@ async function trackOf(shot: parts.Shot): Promise<string> {
     stroke: colors.ink,
     'stroke-width': 2,
     width: head.width + 2,
-    x: (x - 1).toFixed(2),
+    x: parts.snap(x) - 1,
     y: head.top - 1
   })
   const fade =

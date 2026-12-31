@@ -18,6 +18,17 @@ expect.extend({
     }
   },
 
+  toMoveUntilSettled(received: readonly unknown[]) {
+    const last = received.at(-1)
+    const stalled = received.findIndex((each, at) => at > 0 && this.equals(each, received[at - 1]) && !this.equals(each, last))
+    return {
+      message: () =>
+        `expected ${this.utils.printReceived(received)} ${this.isNot ? 'to repeat' : 'never to repeat'} ` +
+        `a value before reaching its last${stalled > 0 ? `, as it does at ${stalled}` : ''}`,
+      pass: received.length > 1 && !this.equals(received[0], last) && stalled < 0
+    }
+  },
+
   toReadAsProse(received: string) {
     const found = BANNED.find((pattern) => pattern.test(received))
     return {
@@ -30,6 +41,7 @@ expect.extend({
 declare module 'vitest' {
   interface Matchers<R extends void | Promise<void> = void | Promise<void>, T = unknown> {
     toAllEqual: (expected: unknown) => R
+    toMoveUntilSettled: () => R
     toReadAsProse: () => R
   }
 }

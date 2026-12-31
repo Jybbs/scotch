@@ -1,9 +1,9 @@
 """
 Pins the isolation the suite keeps from the machine running it, covering
 the shell variables each test starts without, the terminal's type and width
-it starts with, the home directory it reads, the block that stops a test
-without the `network` mark from opening a connection, and the mark that lets
-a `network` test open one.
+it starts with, the home directory and the system mise configuration it
+reads, the block that stops a test without the `network` mark from opening a
+connection, and the mark that lets a `network` test open one.
 """
 
 from collections.abc  import Iterator
@@ -58,6 +58,15 @@ def test_home_is_an_empty_directory():
     dotfile from the developer's home.
     """
     assert list(Path.home().iterdir()) == []
+
+
+def test_mise_reads_no_system_config():
+    """
+    Asserts that `MISE_SYSTEM_CONFIG_DIR` names an empty directory, so a
+    `mise run` a test starts neither installs nor locks a tool the machine's
+    own mise configuration pins.
+    """
+    assert list(Path(environ["MISE_SYSTEM_CONFIG_DIR"]).iterdir()) == []
 
 
 def test_the_shell_carries_no_variable_that_changes_a_result(name: str):

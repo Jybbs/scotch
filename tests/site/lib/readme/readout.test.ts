@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { readoutOf } from '../../../../docs/.vitepress/lib/readme/readout.ts'
-import { scene, shotAt } from '../../common/shots.ts'
+import { scene, shotAt, slidesOf } from '../../common/shots.ts'
 
 const { part } = scene.loaded.shared!
 
@@ -14,6 +14,11 @@ describe('readoutOf', () => {
     const svg = await readoutOf(shotAt(0))
     expect(svg).toContain('[MEET]')
     expect(svg).toContain('[PART]')
+  })
+
+  it.each(slidesOf())('slides the head one device pixel or more each frame of slide $name until it lands', async ({ frames }) => {
+    const drawn = await Promise.all(frames.map((frame) => readoutOf({ ...shotAt(0), frame })))
+    expect(drawn.map((svg) => /<rect fill="none"[^>]*rx="6"[^>]*\/>/u.exec(svg)?.[0])).toMoveUntilSettled()
   })
 
   it('swatches each game beside its row of the track', async () => {

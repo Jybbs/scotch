@@ -1,34 +1,27 @@
-import { renderAsync } from '@resvg/resvg-js'
+import { type RenderedImage, renderAsync } from '@resvg/resvg-js'
+import { Readable } from 'node:stream'
 
 import { facesOf } from '../cards/faces.ts'
 import * as gif from './gif.ts'
 import { Outliner } from './outline.ts'
 import type * as preview from './preview.ts'
+import { SHOOTING, type Shooting } from './reel.ts'
 import * as terminal from './terminal.ts'
 import * as typeset from './typeset.ts'
 
 /**
- * Converts an RGBA image to the RGB bytes the encoder takes.
- */
-function opaque(rgba: Uint8Array): Uint8Array {
-  const out = new Uint8Array((rgba.length / 4) * 3)
-  for (let at = 0; at < rgba.length / 4; at++) out.set(rgba.subarray(4 * at, 4 * at + 3), 3 * at)
-  return out
-}
-
-/**
- * Encodes the README's terminal in one scheme and tier as a GIF at twice its
- * size, opening on the finished run, beside a PNG of the finished run at the
- * same size, which the README shows where the reader asks for less motion.
- * Each beat is drawn once and held for its own delay, every beat's colors
- * counted into one palette that keeps the scheme's own colors exact.
+ * Renders the terminal at its tier's scale, a frame for each take of the
+ * session at its delay. One
+ * rendering of the finished run supplies the palette, both ends of the loop,
+ * and the reduced-motion PNG.
  *
  * Args:
- *   metaUrl : The `import.meta.url` of the module calling, which the faces are
- *     found from.
- *   scheme  : The color scheme the terminal is drawn in.
- *   tier    : The width tier, which names the run the CLI printed at its
+ *   metaUrl  : The `import.meta.url` of the module calling, which the faces
+ *     are found from.
+ *   scheme   : The color scheme the terminal is drawn in.
+ *   tier     : The width tier, which names the run the CLI printed at its
  *     columns.
+ *   shooting : How many frames are drawn at once.
  *
  * Returns:
  *   The GIF's bytes and the PNG's.
@@ -36,27 +29,31 @@ function opaque(rgba: Uint8Array): Uint8Array {
 export async function encodeTerminal(
   metaUrl: string,
   scheme: preview.Scheme,
-  tier: terminal.Tier
+  tier: terminal.Tier,
+  shooting: Readonly<Shooting> = SHOOTING
 ): Promise<{ gif: Buffer; still: Buffer }> {
   const outliner = new Outliner(facesOf(metaUrl))
   const session = terminal.sessionOf(tier)
-  const steps = terminal.stepsOf(session)
-  const images = await Promise.all(
-    steps.map(async ({ beat }) =>
-      renderAsync(await typeset.drawBeat(session, beat, scheme, outliner), { fitTo: { mode: 'width', value: 2 * session.width } })
-    )
-  )
-  const pixels = images.map((image) => opaque(image.pixels))
-  const counts = new Map<number, number>()
-  for (const frame of pixels) {
-    for (let at = 0; at < frame.length; at += 3) {
-      const color = gif.packed(frame, at)
-      counts.set(color, (counts.get(color) ?? 0) + 1)
-    }
-  }
+  const takes = terminal.takesOf(terminal.stepsOf(session))
+  const { scale } = terminal.TIERS[tier]
   const { ground, rule, text } = terminal.GROUNDS[scheme]
+  const draw = async (moment: terminal.Moment): Promise<RenderedImage> => {
+    const svg = await typeset.drawMoment(session, moment, scheme, outliner, scale)
+    return renderAsync(svg, { background: ground, fitTo: { mode: 'zoom', value: scale }, font: { loadSystemFonts: false } })
+  }
+  const [first, last] = [takes[0]!, takes.at(-1)!]
+  const still = await draw(first.moment)
+  const finished = still.pixels
+  const counts = new Map<number, number>()
+  gif.countColors(counts, finished)
   const fixed = [ground, rule, text, ...terminal.colorsOf()].map((hex) => Number.parseInt(hex.slice(1), 16))
-  const encoder = new gif.Encoder(10, images[0]!.height, gif.paletteOf(counts, fixed), images[0]!.width)
-  for (const [at, frame] of pixels.entries()) encoder.add(frame, steps[at]!.hold)
-  return { gif: encoder.bytes(), still: images.at(-1)!.asPng() }
+  const encoder = new gif.Encoder(first.delay, session.height * scale, gif.paletteOf(counts, fixed), session.width * scale)
+  encoder.add(finished)
+  const frames: AsyncIterable<{ delay: number; pixels: Uint8Array }> = Readable.from(takes.slice(1, -1)).map(
+    async ({ delay, moment }: terminal.Take) => ({ delay, pixels: (await draw(moment)).pixels }),
+    { concurrency: shooting.concurrency }
+  )
+  for await (const { delay, pixels } of frames) encoder.add(pixels, delay)
+  encoder.add(finished, last.delay)
+  return { gif: encoder.bytes(), still: still.asPng() }
 }
