@@ -56,7 +56,7 @@ Every task the repository declares sits below beside its alias and its descripti
 | `py:format` | `format` | Rewrite the Python source to the house style, passing any further arguments to the formatter |
 | `py:full` |  | Run every test under pytest-testmon, exiting zero where tests fail so `py:affected` reruns them, and skipping the run while no file testmon cannot trace, and no file under `src/scotch/cli/` whose docstrings the help snapshots read, has changed since the last run that passed or failed its tests |
 | `py:test` | `test` | Run the test suite, passing any further arguments to pytest |
-| `py:wheel` |  | Install the wheel with only runtime dependencies and check the extension, public commands, and absence of repository tooling |
+| `py:wheel` |  | Build the wheel, install it with only runtime dependencies and no checkout in reach, and check the extension, public commands, declared dependencies, absence of repository and site tooling, citations, index builds with cached batches, and match exports |
 
 ### `repo`
 

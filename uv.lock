@@ -634,23 +634,22 @@ source = { editable = "." }
 dependencies = [
     { name = "bibtexparser" },
     { name = "cyclopts" },
-    { name = "markdown-it-py" },
-    { name = "mdit-py-plugins" },
-    { name = "more-itertools" },
-    { name = "packaging" },
     { name = "polars" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "requests" },
     { name = "rich" },
-    { name = "tomlkit" },
     { name = "urllib3" },
 ]
 
 [package.dev-dependencies]
 dev = [
     { name = "chess" },
+    { name = "markdown-it-py" },
+    { name = "mdit-py-plugins" },
     { name = "minijinja" },
+    { name = "more-itertools" },
+    { name = "packaging" },
     { name = "prose-formatter" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -662,29 +661,29 @@ dev = [
     { name = "pyyaml" },
     { name = "responses" },
     { name = "syrupy" },
+    { name = "tomlkit" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "bibtexparser" },
     { name = "cyclopts" },
-    { name = "markdown-it-py" },
-    { name = "mdit-py-plugins" },
-    { name = "more-itertools" },
-    { name = "packaging" },
     { name = "polars" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "requests" },
     { name = "rich" },
-    { name = "tomlkit" },
     { name = "urllib3" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "chess" },
+    { name = "markdown-it-py" },
+    { name = "mdit-py-plugins" },
     { name = "minijinja" },
+    { name = "more-itertools" },
+    { name = "packaging" },
     { name = "prose-formatter" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -696,6 +695,7 @@ dev = [
     { name = "pyyaml" },
     { name = "responses" },
     { name = "syrupy" },
+    { name = "tomlkit" },
 ]
 
 [[package]]

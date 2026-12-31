@@ -41,9 +41,9 @@ from sys        import stdlib_module_names
 from tokenize   import COMMENT, generate_tokens
 from typing     import ClassVar
 
-from scotch.docs.project  import addresses
-from scotch.docs.stops    import Stops
-from scotch.repo.checkout import Checkout
+from scotch.docs.stops       import Stops
+from scotch.imports.metadata import addresses
+from scotch.repo.checkout    import Checkout
 from scotch.repo.schemas  import (
     Cache,
     Finding,

@@ -27,6 +27,7 @@ from scotch.cli.settings    import Settings, root
 from scotch.cli.style       import (
     PALETTE, console, counted, gutter, place, sheet
 )
+from scotch.games           import readers
 from scotch.index.schemas   import Note
 from scotch.index.tables    import Batch, PositionIndex
 from scotch.sources.schemas import Manifest, Sources
@@ -261,15 +262,22 @@ class Tally(NamedTuple):
 
 def code() -> str:
     """
-    Digests the code a batch runs under, the files `code.txt` in
-    `scotch.index` lists as globs from the project's root, less the paths
-    it marks with a leading `!`, so a batch kept under one digest is never
-    read as another's and a built extension, which two builds of one source
-    do not share bytes in, never enters it. The `♟️ Deploy` key and the
-    `data:index` task read the same list.
+    Digests the code a batch runs under. A checkout uses the sources and
+    locks in `code.txt`, the same list as `data:index` and the deploy cache.
+    A wheel uses the listed Python modules and the native reader installed
+    alongside them, wherever the command runs.
     """
-    base  = root()
-    lines = (base / "src/scotch/index/code.txt").read_text().split()
+    base    = root()
+    package = Path(__file__).parents[1]
+    lines   = (package / "index/code.txt").read_text().split()
+    if package != base / "src/scotch":
+        base  = package
+        lines = [
+            line.removeprefix("src/scotch/")
+            for line in lines if line.startswith("src/scotch/")
+        ]
+        lines.append(str(Path(readers.__file__).relative_to(package)))
+
     paths = {
         path
         for line in lines

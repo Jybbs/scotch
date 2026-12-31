@@ -19,9 +19,10 @@ from types           import SimpleNamespace
 from typing          import Self
 
 from scotch.citations.schemas import References
-from scotch.cli.settings      import Settings
+from scotch.cli.settings      import Settings, root
 from scotch.docs.inventory    import Outputs
 from scotch.docs.outputs      import Document
+from scotch.games             import readers
 from scotch.games.schemas     import Game, Origin
 from scotch.index.tables      import PositionIndex
 from scotch.pins.schemas      import Failure, Lift
@@ -112,6 +113,32 @@ def inside(monkeypatch: MonkeyPatch, sample: Sample) -> Sample:
         monkeypatch.setattr(f"scotch.cli.{command}.root", lambda: sample.root)
 
     return sample
+
+
+@fixture
+def installed(monkeypatch: MonkeyPatch, tmp_path: Path) -> Path:
+    """
+    Poses an install of `scotch` under `site-packages`, holding the only
+    `code.txt`, beside a checkout holding none, with the native reader and
+    `scotch index games` read from the install and the project's root at
+    the checkout.
+    """
+    package = tmp_path / "site-packages/scotch"
+    listed  = (root() / "src/scotch/index/code.txt").read_bytes()
+
+    for base in (package, tmp_path / "checkout/src/scotch"):
+        (base / "games").mkdir(parents=True)
+        (base / "index").mkdir()
+
+    (package / "index/code.txt").write_bytes(listed)
+
+    reader = package / "games" / Path(readers.__file__).name
+    reader.write_bytes(b"reader")
+    monkeypatch.setattr(readers, "__file__", str(reader))
+    monkeypatch.setattr("scotch.cli.index.__file__", str(package / "cli/index.py"))
+    monkeypatch.setattr("scotch.cli.index.root", lambda: tmp_path / "checkout")
+
+    return package
 
 
 @fixture

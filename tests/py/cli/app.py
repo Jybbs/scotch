@@ -54,16 +54,12 @@ def test_help_text(
     assert capsys.readouterr().out == snapshot
 
 
-def test_the_help_imports_no_group_module(help_modules: frozenset[str]):
+def test_a_checkout_keeps_the_commands_behind_the_repository_tasks():
     """
-    Asserts that `scotch --help` imports none of the modules under `cli/`
-    holding a verb's group, of which the app registers at least one, each by
-    its import path.
+    Asserts that the development install registers the commands that read
+    the repository and generate the site.
     """
-    groups = {f"scotch.cli.{verb}" for verb in app if not verb.startswith("-")}
-
-    assert groups
-    assert help_modules & groups == set()
+    assert {"apply", "audit", "lift", "render"} <= set(app)
 
 
 @mark.parametrize(
@@ -72,9 +68,7 @@ def test_the_help_imports_no_group_module(help_modules: frozenset[str]):
         module
         for module, distributions in packages_distributions().items()
         if {*map(normalized, distributions)}
-        & {*map(normalized, requires("scotch"))} - {
-            "cyclopts", "markdown-it-py", "rich"
-        }
+        & {*map(normalized, requires("scotch"))} - {"cyclopts", "rich"}
     )
 )
 def test_the_help_loads_no_package_behind_the_commands(
@@ -124,6 +118,18 @@ def test_an_install_recording_no_directory_runs_outside_any_project(
 
     assert ran.returncode == 0
     assert printed in " ".join(ran.stdout.split())
+
+
+def test_the_help_imports_no_group_module(help_modules: frozenset[str]):
+    """
+    Asserts that `scotch --help` imports none of the modules under `cli/`
+    holding a verb's group, of which the app registers at least one, each by
+    its import path.
+    """
+    groups = {f"scotch.cli.{verb}" for verb in app if not verb.startswith("-")}
+
+    assert groups
+    assert help_modules & groups == set()
 
 
 def test_the_scotch_script_loads_the_app():
