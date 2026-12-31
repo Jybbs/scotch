@@ -1,24 +1,26 @@
 # Marks
 
-The mark, the wordmark, and the lockup are drawn from one path, which the drawings below set at each size the site uses and then measure. Each reads the tracked SVG through `mise run docs:render`, and the table folded beneath each one holds every value it shows.
+The mark, the wordmark, and the lockup are drawn from one counterchanged, diagonal-split S in two tones, which the drawings below set at each size the site uses and then measure. Each drawing uses the original SVGs, and the table folded beneath it lists every measurement.
 
 ## The Marks
 
-One S sets every mark, from the tab of a browser to the card a shared link shows. The S is the same path in the mark, the wordmark, and the lockup, so each size draws the same curves.
+One two-tone S sets every mark, from the tab of a browser to the card a shared link shows. Heights of 32 pixels and below use a bolder small-size optical cut with a wider split channel and broader crowns, while display sizes pair the full cut with matching cobalt accents on the wordmark's `t` and `h`.
+
+The README nameplate uses the same wordmark. In both light and dark schemes, the background, text, and two wordmark colors come from the [palette and roles](palette.md). The animation pauses when readers prefer reduced motion.
 
 <!-- marks -->
 | **Mark** | **Width** | **Height** | **Where** |
 |---|---|---|---|
-| Favicon | 12 | 16 | The favicon is the S alone at 16 pixels tall, in the browser's tab. |
-| Nav mark | 17 | 24 | The nav mark is the same S at 24 pixels tall, beside the site's name. |
-| Wordmark | 384 | 102 | The front page sets the wordmark at 24rem wide, the letters added beside the same S. |
+| Favicon | 12 | 16 | The favicon is the small-size S cut at 16 pixels tall, in the browser's tab. |
+| Nav mark | 17 | 24 | The nav mark is the same small-size S cut at 24 pixels tall, beside the site's name. |
+| Wordmark | 384 | 102 | The front page sets the wordmark at 24rem wide, the accented letters added beside the display-cut S. |
 | Link card | 400 | 200 | The drawing shows a link card at a third of its 1200 by 600 pixels, with the wordmark at 60 of the drawing's 400 and at 180 on the card, above the section's name and the two games' rails. |
 | Lockup | 560 | 186 | The drawing shows the lockup at 560 pixels wide, with the tagline set under the wordmark and within its width. |
 <!-- /marks -->
 
 ## The Mark's Construction
 
-The mark is an S whose openings cut a double-headed king, a half-turn apart, from one compound path. Each length is measured in the units of the tracked SVG, so a change to the path changes the figure.
+The mark splits an S along a straight diagonal channel into two rotationally symmetric halves, one in the run color and one in the cobalt accent, each carrying a detached beveled collar bar and a faceted Staunton crown. Each length is measured in the units of the tracked SVG, so a change to either path changes the figure.
 
 <!-- construction -->
 | **Length** | **Units** | **Measured** |
@@ -27,9 +29,9 @@ The mark is an S whose openings cut a double-headed king, a half-turn apart, fro
 | The S's height | 791 | From the top arc to the foot of the lower bowl |
 | The drop under the baseline | 11 | How far the lower bowl passes the baseline |
 | The margin beside the ink | 40 | From the viewBox's edge to the ink |
-| The kings' reach | 749 | From the top cross to the bottom cross, a half-turn apart |
-| The cross, across | 80 | The width of the arms |
-| The cross, up | 60 | From the top of the cross to the foot of its arms |
-| The waist, across | 144 | The widest the two kings stand where they meet |
-| The waist, up | 249 | The span the two bodies share |
+| The kings' reach | 562 | From the top cross to the bottom cross, a half-turn apart |
+| The crown, across | 132 | The widest span of a faceted crown |
+| The crown, up | 140 | From the top of the cross to the base of the crown |
+| The collar, across | 122 | The width of a detached beveled collar bar |
+| The collar, up | 20 | The height of a detached beveled collar bar |
 <!-- /construction -->

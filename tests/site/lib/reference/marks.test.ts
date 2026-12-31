@@ -71,6 +71,26 @@ describe('the nameplate', () => {
     const tag = `<img src="../docs/assets/nameplate.svg" alt="${label}" width="${width}">`
     expect(read('.github/README.md')).toContain(tag)
   })
+
+  it('uses both colors of the wordmark for the split S and the letters', () => {
+    const drawn = read('docs/assets/nameplate.svg')
+    const paths = [...drawn.matchAll(/<path d="([^"]+)"[^>]*style="fill:var\(--sc-([\w-]+)\)"/gu)]
+    expect(paths.map(([, d, role]) => [d, role])).toEqual([
+      [MARKS.wordmark.paths[0], 'run'],
+      [MARKS.wordmark.paths[1], 'mark-accent'],
+      [MARKS.wordmark.paths[2], 'run'],
+      [MARKS.wordmark.paths[3], 'mark-accent']
+    ])
+  })
+
+  it('loops only when the reader allows motion', () => {
+    const drawn = read('docs/assets/nameplate.svg')
+    const loops = [...drawn.matchAll(/class="a(\w+)"/gu)].map(([, id]) => `.a${id}{animation:k${id} 9000ms linear infinite}`)
+    const motion = `@media (prefers-reduced-motion:no-preference){${loops.join('')}}`
+    expect(loops.length).toBeGreaterThan(0)
+    expect(drawn).toContain(motion)
+    expect(drawn.replace(motion, '')).not.toContain('animation:')
+  })
 })
 
 describe('the stops', () => {

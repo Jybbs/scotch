@@ -46,9 +46,9 @@ def test_subpaths_reads_each_subpaths_points(
 
 def test_a_drawing_reads_its_view_and_paths_and_scales_by_its_ratio(tmp_path: Path):
     """
-    Asserts that a drawing reads its `viewBox` and each path's data, each
-    box around one subpath of the first, and that it rounds a size at its
-    ratio.
+    Asserts that a drawing reads its `viewBox` and both paths, measures a
+    box for each subpath in order, and rounds scaled dimensions to whole
+    units.
     """
     svg = tmp_path / "a.svg"
     svg.write_text(
@@ -71,6 +71,12 @@ def test_a_drawing_reads_its_view_and_paths_and_scales_by_its_ratio(tmp_path: Pa
             left   = 4,
             right  = 6,
             top    = 5
+        ),
+        Box(
+            bottom = 1,
+            left   = 1,
+            right  = 1,
+            top    = 1
         )
     ]
     assert (drawing.height(5), drawing.width(5)) == (10, 2)
@@ -79,40 +85,47 @@ def test_a_drawing_reads_its_view_and_paths_and_scales_by_its_ratio(tmp_path: Pa
 def test_each_length_is_measured_from_the_marks_subpaths(marks: Marks):
     """
     Asserts each length of the tracked mark, in the order the construction
-    draws them, the mark holding one compound path of five subpaths.
+    draws them, the mark holding two rotational halves of three subpaths
+    apiece beside its small-size optical cut.
     """
-    assert len(marks.mark.paths) == 1
-    assert len(marks.mark.boxes) == 5
+    assert len(marks.mark.paths) == 2
+    assert len(marks.mark_small.paths) == 2
+    assert marks.mark_small.paths != marks.mark.paths
+    assert len(marks.mark.boxes) == 6
     assert [guide.length for guide in marks.guides] == [
-        553, 791, 11, 40, 749,
-        80, 60, 144, 249
+        553, 791, 11, 40, 562,
+        132, 140, 122, 20
     ]
 
 
 def test_guides_name_subpaths_the_mark_holds(marks: Marks, subtests: Subtests):
     """
     Asserts that each guide of the mark names at least one subpath of the
-    five it holds, the kings' reach naming the cross and the lower opening.
+    six it holds, the kings' reach naming the upper and lower crowns.
     """
     for place, guide in enumerate(marks.guides):
         with subtests.test(guide=place):
             assert guide.owners
-            assert set(guide.owners) <= set(range(5))
+            assert set(guide.owners) <= set(range(6))
 
-    assert marks.guides[4].owners == (4, 2)
+    assert marks.guides[4].owners == (4, 1)
 
 
 def test_subpaths_samples_a_curve_along_its_length():
     """
-    Asserts that a quadratic curve yields its 64 samples, ending on its far
-    point, its middle where the curve's formula puts it rather than at its
+    Asserts that quadratic and cubic curves each yield 64 samples ending
+    on their far point, with their midpoint on the curve rather than at a
     control point.
     """
-    [points] = subpaths("M0 0Q10 20 20 0")
+    [quad]  = subpaths("M0 0Q10 20 20 0")
+    [cubic] = subpaths("M0 0C0 16 16 16 16 0")
 
-    assert len(points) == 65
-    assert points[32] == (10, 10)
-    assert points[-1] == (20, 0)
+    assert len(quad) == 65
+    assert quad[32] == (10, 10)
+    assert quad[-1] == (20, 0)
+    assert len(cubic) == 65
+    assert cubic[32] == (8, 12)
+    assert cubic[-1] == (16, 0)
 
 
 def test_the_stops_run_by_width_each_size_read_from_its_svg(marks: Marks):

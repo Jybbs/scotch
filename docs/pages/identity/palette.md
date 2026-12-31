@@ -13,9 +13,9 @@ Every color on the site comes from this palette or from white and black, alone o
 | Near Black | `dark` | `#1a1a1a` | The dark ground, and body text on the light ground. | `ink`, `page`, mixed in `alert`, `data_black`, `data_edge`, `glyph_dark`, `glyph_light`, `lit_number`, `quiet`, `raised`, `rule`, `side`, `start_stored`, `start_submitted`, `tint` |
 | Cararra | `ground` | `#f2f1ee` | The light ground, and light text on the dark ground. | `ink`, `page`, mixed in `alert`, `data_edge`, `glyph_dark`, `glyph_light`, `lit_number`, `quiet`, `raised`, `rule`, `side`, `start_stored`, `start_submitted`, `submitted`, `tint` |
 | Cashmere | `light` | `#e3c3a3` | The board's light squares, and the lead on the dark ground. | `run`, mixed in `glyph_dark`, `glyph_light`, `tint` |
-| Walnut | `primary` | `#764017` | The lead color, the logo's piece, links on the light ground, and the board's dark squares. | `run`, mixed in `glyph_dark`, `tint` |
+| Walnut | `primary` | `#764017` | The lead color, one half of the mark and links on the light ground, and the board's dark squares. | `run`, mixed in `glyph_dark`, `tint` |
 | Persian Green | `series_1` | `#009b98` | The first series color. | No role, a chart series |
-| Matisse | `series_2` | `#1e69a6` | The second series color. | mixed in `start_submitted`, `submitted` |
+| Matisse | `series_2` | `#1e69a6` | The second series color. | mixed in `mark_accent`, `start_submitted`, `submitted` |
 | Buttered Rum | `series_3` | `#a17b0d` | The third series color, the clock's brass. | `stored`, mixed in `start_stored` |
 | Ube | `series_4` | `#8a80cb` | The fourth series color. | No role, a chart series |
 | Forest Green | `series_5` | `#1e7634` | The fifth series color. | No role, a chart series |
@@ -52,6 +52,7 @@ A page never names a color, because each part takes a role that resolves to one 
 | `glyph_light` | fill | The glyph a light square draws under a page's text. | `#eee4d9`, ground 72% light, 1.11:1 | `#403a35`, dark 78% light, 1.55:1 |
 | `ink` | text | The text of a page. | `#1a1a1a`, dark, 15.41:1 | `#f2f1ee`, ground, 15.41:1 |
 | `lit_number` | text | The move number heading the row the cursor stands on. | `#4f4e4e`, dark 72% ground, 7.34:1 | `#a5a5a3`, ground 68% dark, 7.05:1 |
+| `mark_accent` | mark | The complementary cobalt accent paired with the run color in the mark and the wordmark. | `#165587`, series_2 86% black, 6.93:1 | `#8db0d2`, series_2 52% white, 7.69:1 |
 | `page` | ground | The ground of a page. | `#f2f1ee`, ground, 1.00:1 | `#1a1a1a`, dark, 1.00:1 |
 | `quiet` | text | The text of a caption or a label. | `#4f4e4e`, dark 72% ground, 7.34:1 | `#a1a09e`, ground 66% dark, 6.66:1 |
 | `raised` | ground | The ground of a card standing over a page. | `#f9f9f7`, ground 45% white, 1.07:1 | `#252525`, dark 94% white, 1.14:1 |

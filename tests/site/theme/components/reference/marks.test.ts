@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, vi } from 'vitest'
 
 import { PLACED } from '../../../../../docs/.vitepress/lib/markdown/placements.ts'
-import { MARKS } from '../../../../../docs/.vitepress/lib/reference/marks.ts'
+import * as marks from '../../../../../docs/.vitepress/lib/reference/marks.ts'
 import { cardOf } from '../../../../../docs/.vitepress/lib/site/routes.ts'
 import { Marks } from '../../../../../docs/.vitepress/theme/components/reference/marks.ts'
 import { test } from '../../../common/clock.ts'
@@ -15,6 +15,8 @@ vi.mock('@vueuse/core', async (original) => ({
   ...(await original<typeof import('@vueuse/core')>()),
   useElementSize: (await import('../../../common/size.ts')).useElementSize
 }))
+
+const { MARKS, frameAt } = marks
 
 function settled(clock: typeof vi): ReturnType<typeof mount> {
   onScreen()
@@ -53,9 +55,26 @@ describe('Marks', () => {
 
   test('follows the range to any place, reading the size at that scale', async ({ clock }) => {
     const drawn = settled(clock)
+    const paths = () => drawn.findAll('svg g > path:not([clip-path])').map((path) => path.attributes('d'))
+    expect(paths()).toEqual(MARKS.mark.paths)
     await drawn.find('input').setValue(0)
     expect(`${drawn.find('b').text()} ${drawn.find('small').text()}`).toBe('Favicon 12 by 16 px')
     expect(drawn.find('[data-at] > p').text()).toBe(MARKS.stops[0]!.sentence)
+    expect(paths()).toEqual(MARKS.mark_small.paths)
+    await drawn.find('input').setValue(100)
+    expect(`${drawn.find('b').text()} ${drawn.find('small').text()}`).toBe('Nav mark 17 by 24 px')
+    expect(paths()).toEqual(MARKS.mark_small.paths)
+    expect(drawn.findAll('svg g > path.fill-mark-accent')).toHaveLength(2)
+    await drawn.find('input').setValue(120)
+    expect(paths()).toEqual(MARKS.mark_small.paths)
+    await drawn.find('input').setValue(121)
+    expect(paths()).toEqual(MARKS.mark.paths)
+  })
+
+  test('keeps the small cut at exactly 32 pixels tall', ({ clock }) => {
+    vi.spyOn(marks, 'frameAt').mockImplementation((...args) => ({ ...frameAt(...args), unitsH: 32 }))
+    const paths = settled(clock).findAll('svg g > path:not([clip-path])')
+    expect(paths.map((path) => path.attributes('d'))).toEqual(MARKS.mark_small.paths)
   })
 })
 

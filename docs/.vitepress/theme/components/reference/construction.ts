@@ -164,13 +164,16 @@ function guide(state: Drafting, index: number): VNode {
   )
 }
 
+const LEAD_SUBPATHS = MARKS.mark.paths[0]!.split(/(?=M)/u).length
+
 /**
  * Draws one subpath's outline, lit while the length on show measures it.
  */
 function outlineOf(state: Drafting, d: string, index: number): VNode {
   const lit = state.named.value && GUIDES[state.at.value]!.owners.includes(index)
+  const stroke = index < LEAD_SUBPATHS ? 'stroke-run' : 'stroke-mark-accent'
   return h('path', {
-    class: 'fill-none stroke-run [stroke-width:3.5] transition-[stroke-width,opacity]',
+    class: ['fill-none [stroke-width:3.5] transition-[stroke-width,opacity]', stroke],
     d: d,
     pathLength: 1,
     ref: index === 0 ? state.first : undefined,
@@ -204,6 +207,13 @@ function drawing(state: Drafting, id: string): VNode {
         class: 'fill-run transition-[fill-opacity] duration-enter',
         'clip-path': `url(#${id}-rise)`,
         d: MARKS.mark.paths[0]!,
+        'fill-rule': 'nonzero',
+        style: { fillOpacity: state.faint.value ? 0.14 : 1 }
+      }),
+      h('path', {
+        class: 'fill-mark-accent transition-[fill-opacity] duration-enter',
+        'clip-path': `url(#${id}-rise)`,
+        d: MARKS.mark.paths[1]!,
         'fill-rule': 'nonzero',
         style: { fillOpacity: state.faint.value ? 0.14 : 1 }
       }),
@@ -241,7 +251,7 @@ function beside(state: Drafting): VNode {
     h('div', { class: 'grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3.5 gap-y-0.5' }, [
       h('b', { class: 'font-display text-[3rem]/none font-normal tabular-nums', style: { minWidth: `${DIGITS}ch` } }, String(measured)),
       stacked(
-        [titled('The outline', 'One compound path, drawn from its five subpaths'), ...GUIDES.map((item) => titled(item.name, item.note))],
+        [titled('The outline', 'Two rotational halves, six subpaths in all'), ...GUIDES.map((item) => titled(item.name, item.note))],
         named ? at + 1 : 0
       )
     ]),

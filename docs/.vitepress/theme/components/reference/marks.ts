@@ -82,13 +82,16 @@ function useWalk(chart: NodeRef): Walk {
 function drawing(id: string, frame: MarkFrame, width: number): VNode {
   const y = HEIGHT - 14
   const middle = width / 2
+  const mark = frame.unitsH <= 32 ? MARKS.mark_small.paths : MARKS.mark.paths
   return h('svg', { 'aria-hidden': 'true', class: 'absolute inset-0 size-full', viewBox: `0 0 ${width} ${HEIGHT}` }, [
     h('clipPath', { id: `${id}-letters` }, h('rect', { height: 1100, width: 3000 * frame.letters, x: 600, y: -900 })),
     h('clipPath', { id: `${id}-tagline` }, h('rect', { height: 400, width: 3700 * frame.tagline, x: -120, y: 60 })),
-    h('g', { class: 'fill-run', style: { opacity: 1 - frame.card }, transform: frame.transform }, [
-      h('path', { d: MARKS.mark.paths[0]!, 'fill-rule': 'nonzero' }),
-      h('path', { 'clip-path': `url(#${id}-letters)`, d: MARKS.wordmark.paths[1]!, 'fill-rule': 'nonzero' }),
-      h('path', { 'clip-path': `url(#${id}-tagline)`, d: MARKS.lockup.paths[2]!, 'fill-rule': 'nonzero' })
+    h('g', { style: { opacity: 1 - frame.card }, transform: frame.transform }, [
+      h('path', { class: 'fill-run', d: mark[0]!, 'fill-rule': 'nonzero' }),
+      h('path', { class: 'fill-mark-accent', d: mark[1]!, 'fill-rule': 'nonzero' }),
+      h('path', { class: 'fill-run', 'clip-path': `url(#${id}-letters)`, d: MARKS.wordmark.paths[2]!, 'fill-rule': 'nonzero' }),
+      h('path', { class: 'fill-mark-accent', 'clip-path': `url(#${id}-letters)`, d: MARKS.wordmark.paths[3]!, 'fill-rule': 'nonzero' }),
+      h('path', { class: 'fill-quiet', 'clip-path': `url(#${id}-tagline)`, d: MARKS.lockup.paths[4]!, 'fill-rule': 'nonzero' })
     ]),
     h('path', {
       class: 'fill-none stroke-ink stroke-1',

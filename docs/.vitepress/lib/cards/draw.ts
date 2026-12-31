@@ -7,9 +7,9 @@ import * as rails from './rails.ts'
 type Child = Tree | string
 
 /**
- * What every card states about the site: the host and the version the manifest
- * declares, the wordmark's SVG drawn in `currentColor`, and the run the rails
- * draw, its start and length read from an example the index matched.
+ * Every card shows the host and version from the manifest, the SVG wordmark
+ * in `currentColor` and `var(--sc-mark-accent)`, and a run on the rails.
+ * The run's start and length come from an example the index matched.
  */
 export interface Edition {
   host: string
@@ -39,6 +39,7 @@ export const CARD = { height: IDENTITY.card.height, width: IDENTITY.card.width }
  */
 const COLORS = {
   ink: resolve(ROLES.ink.dark),
+  markAccent: resolve(ROLES.mark_accent.dark),
   page: resolve(ROLES.page.dark),
   run: resolve(ROLES.run.dark),
   stored: resolve(ROLES.stored.dark),
@@ -141,7 +142,7 @@ function twoDigits(value: number): string {
 
 function wordmark(svg: string, width: number): Tree {
   const box = /viewBox="[^ ]+ [^ ]+ ([^ ]+) ([^"]+)"/u.exec(svg)
-  const colored = svg.replaceAll('currentColor', COLORS.run)
+  const colored = svg.replaceAll('currentColor', COLORS.run).replaceAll('var(--sc-mark-accent)', COLORS.markAccent)
   return {
     type: 'img',
     props: {

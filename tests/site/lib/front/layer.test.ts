@@ -6,6 +6,9 @@ import { LAYER_TUNING, MarkLayer, useMarkLayer } from '../../../../docs/.vitepre
 import { type Mosaic, mosaicOf } from '../../../../docs/.vitepress/lib/front/mosaic.ts'
 import { POUR_TUNING, Pour } from '../../../../docs/.vitepress/lib/front/pour.ts'
 import { glyphsOf } from '../../../../docs/.vitepress/lib/front/sprites.ts'
+import { ROLES, resolve } from '../../../../docs/.vitepress/lib/identity/roles.ts'
+import { identitySheet } from '../../../../docs/.vitepress/lib/identity/sheet.ts'
+import { rolesSheet } from '../../../../docs/.vitepress/lib/identity/roles.ts'
 import { MOTION_KEY, type Motion, useMotion } from '../../../../docs/.vitepress/lib/motion/control.ts'
 import { drawnPixels } from '../../common/pixels.ts'
 
@@ -119,8 +122,54 @@ beforeEach(() => {
   sessionStorage.clear()
 })
 
+/**
+ * Parses a hex color (`#rrggbb`) into its three byte channels.
+ */
+function rgbOf(hex: string): [number, number, number] {
+  const value = Number.parseInt(hex.slice(1), 16)
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255]
+}
+
+/**
+ * Computes the sRGB byte channels of `ink` drawn at `strength` alpha over
+ * `page`, matching canvas 2D alpha compositing.
+ */
+function blended(page: string, ink: string, strength: number): [number, number, number] {
+  const bg = rgbOf(page)
+  const fg = rgbOf(ink)
+  return [0, 1, 2].map((channel) => Math.round(bg[channel]! * (1 - strength) + fg[channel]! * strength)) as [number, number, number]
+}
+
+/**
+ * Reads pixels at mark coordinates in the centered, fully poured layer.
+ */
+function pixelsOf(canvas: HTMLCanvasElement, box: Mosaic['box']) {
+  const { width, height } = canvas
+  const scale = LAYER_TUNING.fill * Math.min(height / box.height, width / box.width)
+  const left = (width - box.width * scale) / 2
+  const top = (height - box.height * scale) / 2
+  const context = canvas.getContext('2d')!
+  return (mx: number, my: number) => {
+    const x = Math.floor(left + (mx - box.x) * scale)
+    const y = Math.floor(top + (my - box.y) * scale)
+    return context.getImageData(x, y, 1, 1).data
+  }
+}
+
+/**
+ * Installs the identity and role custom properties with `light-dark()` scheme
+ * switching on `:root`, returning a cleanup handle.
+ */
+function installTheme(): HTMLStyleElement {
+  const style = document.createElement('style')
+  style.textContent = `:root { color-scheme: light; } :root.dark { color-scheme: dark; }\n${identitySheet()}${rolesSheet()}`
+  document.head.append(style)
+  return style
+}
+
 afterEach(() => {
   document.body.replaceChildren()
+  document.documentElement.classList.remove('dark')
 })
 
 let glyphs: Awaited<ReturnType<typeof glyphsOf>>
@@ -148,20 +197,55 @@ describe('MarkLayer', () => {
     const layer = new MarkLayer(canvas, glyphs, mosaic)
     layer.pour.advance(0, false, 0, 1)
     layer.paint(true, 1)
-    const { box, size } = mosaic
-    const scale = LAYER_TUNING.fill * Math.min(600 / box.height, 800 / box.width)
-    const alphas = mosaic.cells.map(
-      (cell) =>
-        canvas
-          .getContext('2d')!
-          .getImageData(
-            Math.round((800 - box.width * scale) / 2 + (cell.left - box.x) * scale + (size * scale) / 2),
-            Math.round((600 - box.height * scale) / 2 + (cell.top - box.y) * scale + (size * scale) / 2),
-            1,
-            1
-          ).data[3]
-    )
-    expect(alphas.every((alpha) => alpha! > 0)).toBe(true)
+    const pixelAt = pixelsOf(canvas, mosaic.box)
+    expect(mosaic.cells.every(({ x, y }) => pixelAt(x, y)[3]! > 0)).toBe(true)
+  })
+})
+
+describe('MarkLayer inks', () => {
+  const mosaic = mosaicOf()
+
+  it.each([
+    ['light', 1280, 800],
+    ['dark', 1280, 800],
+    ['light', 390, 844],
+    ['dark', 390, 844]
+  ] as const)('fills each tile in its %s ink at %i pixels wide and leaves the split clear', (scheme, width, height) => {
+    const style = installTheme()
+    try {
+      const dark = scheme === 'dark'
+      document.documentElement.classList.toggle('dark', dark)
+      const { canvas } = canvasOf(width, height)
+      const strength = LAYER_TUNING.inks[scheme].strength
+      const layer = new MarkLayer(canvas, glyphs, mosaic, {
+        ...LAYER_TUNING,
+        inks: {
+          dark: { glyph: 0, strength: LAYER_TUNING.inks.dark.strength },
+          light: { glyph: 0, strength: LAYER_TUNING.inks.light.strength }
+        }
+      })
+      layer.pour.advance(0, false, 0, 1)
+      layer.paint(dark, 2)
+
+      const expected = {
+        accent: blended(resolve(ROLES.page[scheme]), resolve(ROLES.mark_accent[scheme]), strength),
+        run: blended(resolve(ROLES.page[scheme]), resolve(ROLES.run[scheme]), strength)
+      }
+      const pixelAt = pixelsOf(canvas, mosaic.box)
+      for (const { x, y, tone } of mosaic.cells) {
+        const [r, g, b, a] = pixelAt(x, y)
+        const want = expected[tone]
+        expect(a).toBe(255)
+        expect(Math.abs(r! - want[0])).toBeLessThanOrEqual(2)
+        expect(Math.abs(g! - want[1])).toBeLessThanOrEqual(2)
+        expect(Math.abs(b! - want[2])).toBeLessThanOrEqual(2)
+      }
+      expect(pixelAt(268.5, -457.5)[3]).toBe(0)
+      expect(pixelAt(322.5, -384.5)[3]).toBe(0)
+      expect(pixelAt(368.5, -307.5)[3]).toBe(0)
+    } finally {
+      style.remove()
+    }
   })
 })
 

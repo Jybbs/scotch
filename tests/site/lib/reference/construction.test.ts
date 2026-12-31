@@ -4,8 +4,8 @@ import { SUBPATHS, guidePath } from '../../../../docs/.vitepress/lib/reference/c
 import { MARKS } from '../../../../docs/.vitepress/lib/reference/marks.ts'
 
 describe('SUBPATHS', () => {
-  it('splits the one compound path into a path per part', () => {
-    expect(SUBPATHS.join('')).toBe(MARKS.mark.paths[0])
+  it('splits both rotational halves into a path per part', () => {
+    expect(SUBPATHS.join('')).toBe(MARKS.mark.paths.join(''))
   })
 })
 

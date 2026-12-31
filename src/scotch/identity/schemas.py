@@ -8,7 +8,7 @@ is drawn at, and the `Identity` gathering them beside the tagline, which
 
 from math     import cbrt, floor, sumprod
 from pydantic import BaseModel, Field, computed_field
-from re       import sub
+from re       import findall, sub
 from typing   import Literal, Self
 
 type Paint = str | tuple[str, int, str]
@@ -307,8 +307,8 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
 
     primary: Color = Color(hex="#764017", name="Walnut")
     """
-    The lead color, the logo's piece, links on the light ground, and the
-    board's dark squares.
+    The lead color, one half of the mark and links on the light ground,
+    and the board's dark squares.
     """
 
     series_1: Color = Color(hex="#009b98", name="Persian Green")
@@ -368,19 +368,6 @@ class Palette(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=T
             case "white" : return Color(hex="#ffffff", name="White")
             case _       : return getattr(self, paint)
 
-    def schemed(self, svg: str) -> str:
-        """
-        Colors an SVG drawn in `currentColor` in the lead of each color
-        scheme, Walnut on a light ground and Cashmere on a dark one, through
-        a stylesheet the SVG carries, since a browser drawing an SVG as an
-        image or an icon gives `currentColor` no color of its own.
-        """
-        head, _, rest = svg.partition(">")
-        dark  = f"@media (prefers-color-scheme:dark){{path{{fill:{self.light.hex}}}}}"
-        style = f"<style>path{{fill:{self.primary.hex}}}{dark}</style>"
-
-        return f"{head}>{style}{rest.replace('fill=\"currentColor\" ', '')}"
-
 
 class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
@@ -438,6 +425,16 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     )
     """
     The move number heading the row the cursor stands on.
+    """
+
+    mark_accent: Role = Role(
+        dark  = ("series_2", 52, "white"),
+        kind  = "mark",
+        light = ("series_2", 86, "black")
+    )
+    """
+    The complementary cobalt accent paired with the run color in the mark
+    and the wordmark.
     """
 
     page: Role = Role(dark="dark", kind="ground", light="ground")
@@ -528,6 +525,13 @@ class Roles(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=Tru
     """
 
 
+def stylesheet(dark: str, light: str) -> str:
+    """
+    Pairs the light and dark rules of a standalone SVG.
+    """
+    return f"<style>{light}@media (prefers-color-scheme:dark){{{dark}}}</style>"
+
+
 class Identity(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=True):
     """
     The palette, the faces, the roles, the card's size, and the tagline the
@@ -592,3 +596,50 @@ class Identity(BaseModel, extra="forbid", frozen=True, use_attribute_docstrings=
             }
             for part in ("faces", "palette", "roles")
         }
+
+    def nameplate(self) -> str:
+        """
+        Writes the README nameplate's colors in both schemes, leaving the
+        paths and motion in the SVG.
+        """
+        def rules(scheme: Literal["dark", "light"]) -> str:
+            """
+            Sets one custom property per role the nameplate uses.
+            """
+            colors = ";".join(
+                f"--sc-{role.replace('_', '-')}:{self.colored(role, scheme).hex}"
+                for role in ("page", "ink", "run", "mark_accent")
+            )
+            return f"svg{{{colors}}}"
+
+        return stylesheet(rules("dark"), rules("light"))
+
+    def schemed(self, svg: str) -> str:
+        """
+        Colors an SVG drawn in `currentColor` and custom-property roles in
+        each color scheme's colors, `run` by default and each `data-role` in
+        its own role, through a stylesheet the SVG carries, since a browser
+        drawing an SVG as an image or an icon gives neither a color of its
+        own.
+        """
+        head, _, rest = svg.partition(">")
+        roles         = list(dict.fromkeys(findall(r'data-role="(\w+)"', rest)))
+
+        def rules(scheme: Literal["dark", "light"]) -> str:
+            """
+            Writes the CSS fill rules for `scheme`.
+            """
+            return "".join(
+                (
+                    f"path{{fill:{self.colored('run', scheme).hex}}}",
+                    *(
+                        f'path[data-role="{role}"]'
+                        f"{{fill:{self.colored(role, scheme).hex}}}"
+                        for role in roles
+                    )
+                )
+            )
+
+        cleaned = sub(r'fill="(?:currentColor|var\(--sc-[\w-]+\))" ', "", rest)
+
+        return f"{head}>{stylesheet(rules('dark'), rules('light'))}{cleaned}"

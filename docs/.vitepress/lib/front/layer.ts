@@ -11,8 +11,8 @@ import * as sprites from './sprites.ts'
  * How the layer behind the front page draws the mark: the share of the layer's
  * height and width the mark fills at most, the share of the scroll down the
  * page past which every piece has poured in, the share of the hero's height
- * over which its board fades as the page scrolls past it, and the share of a
- * game's color and the opacity of the pieces in each scheme.
+ * over which its board fades as the page scrolls past it, and the share of each
+ * mark ink and the opacity of the pieces in each scheme.
  */
 export interface LayerTuning {
   fade: number
@@ -82,7 +82,7 @@ export class MarkLayer {
   #build(dark: boolean, height: number, ratio: number, scale: number, width: number): void {
     const key = `${width}x${height}@${ratio}:${dark}`
     if (key === this.#built) return
-    const colors = resolved(this.#canvas, { page: 'page', stored: 'stored', submitted: 'submitted' })
+    const colors = resolved(this.#canvas, { accent: 'mark_accent', page: 'page', run: 'run' })
     const ink = { ...colors, ...this.#tuning.inks[dark ? 'dark' : 'light'] }
     this.#sprites = sprites.spritesOf(this.#glyphs, ink, this.#mosaic, ratio, scale)
     this.#canvas.width = Math.round(width * ratio)

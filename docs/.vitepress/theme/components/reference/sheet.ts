@@ -1,6 +1,6 @@
 import { type VNode, h } from 'vue'
 
-import mark from '../../../../assets/mark.svg?raw'
+import mark from '../../../../assets/mark-small.svg?raw'
 import { contrast } from '../../../lib/identity/colors.ts'
 import { ROLES } from '../../../lib/identity/roles.ts'
 import * as palette from '../../../lib/reference/palette.ts'
@@ -77,7 +77,8 @@ function side(): VNode {
           'in-data-narrow:m-0 in-data-narrow:h-[18px] in-data-narrow:w-[13px]'
         ],
         'data-role': 'run-mark',
-        innerHTML: mark
+        innerHTML: mark,
+        style: { '--sc-mark-accent': 'var(--sc-ref-mark-accent)' }
       }),
       colored('span', 'quiet', 'Terms', ENTRY),
       h('span', { class: ENTRY, style: { color: 'var(--sc-ref-quiet)' } }, 'Tasks'),
